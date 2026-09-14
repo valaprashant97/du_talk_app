@@ -1,30 +1,247 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:du_talk_app/main.dart';
+import 'package:get/get.dart';
+import 'package:du_talk_app/controllers/achievements_controller.dart';
+import 'package:du_talk_app/controllers/home_controller.dart';
+import 'package:du_talk_app/controllers/profile_controller.dart';
+import 'package:du_talk_app/controllers/progress_controller.dart';
+import 'package:du_talk_app/controllers/session_controller.dart';
+import 'package:du_talk_app/controllers/settings_controller.dart';
+import 'package:du_talk_app/core/app_constants.dart';
+import 'package:du_talk_app/core/app_theme.dart';
+import 'package:du_talk_app/middleware/auth_middleware.dart';
+import 'package:du_talk_app/middleware/route_log_middleware.dart';
+import 'package:du_talk_app/routes/app_pages.dart';
+import 'package:du_talk_app/routes/app_routes.dart';
+import 'package:du_talk_app/screens/home_screen.dart';
+import 'package:du_talk_app/screens/widgets/desktop_header.dart';
+import 'package:du_talk_app/screens/widgets/sidebar_toggle_icon.dart';
+import 'package:du_talk_app/screens/widgets/theme_toggle_tile.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() {
+    Get.reset();
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  tearDown(() {
+    Get.reset();
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('DuTalk Desktop Shell loads Sessions by default with no top app bar', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Brand Title
+    expect(find.text(AppConstants.appName), findsOneWidget);
+
+    // Verify Default Screen is Sessions screen
+    expect(find.text('This is Session screen'), findsOneWidget);
+
+    // Verify App Bar is REMOVED from Sessions screen
+    expect(find.byType(DesktopHeader), findsNothing);
+
+    // Verify Navigation Items are present
+    expect(find.text('Sessions'), findsOneWidget);
+    expect(find.text('Progress'), findsOneWidget);
+    expect(find.text('Achievements'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+
+    // Verify Dark/Light Mode toggle is present in header when expanded
+    expect(find.byTooltip('Switch to Dark Mode'), findsOneWidget);
+  });
+
+  testWidgets('DuTalk Desktop Shell navigates between screens and only Settings has header', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Initial: Sessions (No app bar)
+    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsNothing);
+
+    // 2. Navigate to Progress (No app bar)
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Progress screen'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsNothing);
+
+    // 3. Navigate to Achievements (No app bar)
+    await tester.tap(find.text('Achievements'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Achievements screen'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsNothing);
+
+    // 4. Navigate to Profile (No app bar)
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Profile screen'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsNothing);
+
+    // 5. Navigate to Settings (Header present)
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Settings screen'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsOneWidget);
+
+    // 6. Navigate back to Sessions (No app bar)
+    await tester.tap(find.text('Sessions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsNothing);
+  });
+
+  testWidgets('DuTalk Desktop Sidebar theme toggle toggles mode', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.light,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // In expanded mode: theme toggle is in the header, ThemeToggleTile is NOT at the bottom
+    expect(find.byType(ThemeToggleTile), findsNothing);
+    final themeToggleBtn = find.byTooltip('Switch to Dark Mode');
+    expect(themeToggleBtn, findsOneWidget);
+
+    // Tap theme toggle in header
+    await tester.tap(themeToggleBtn);
+    await tester.pumpAndSettle();
+
+    // Now in dark mode
+    expect(find.byTooltip('Switch to Light Mode'), findsOneWidget);
+
+    // Collapse sidebar
+    await tester.tap(find.byTooltip('Collapse sidebar'));
+    await tester.pumpAndSettle();
+
+    // In collapsed mode: theme toggle is at the bottom via ThemeToggleTile
+    expect(find.byType(ThemeToggleTile), findsOneWidget);
+  });
+
+  testWidgets('DuTalk Desktop Sidebar collapse and expand with logo hover', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final controller = Get.find<HomeController>();
+    expect(controller.isCollapsed.value, isFalse);
+
+    // Verify SidebarToggleIcon is present in expanded mode
+    expect(find.byType(SidebarToggleIcon), findsWidgets);
+
+    // Tap collapse button
+    final collapseBtn = find.byTooltip('Collapse sidebar');
+    expect(collapseBtn, findsOneWidget);
+    await tester.tap(collapseBtn);
+    await tester.pumpAndSettle();
+
+    expect(controller.isCollapsed.value, isTrue);
+
+    // Verify DuTalk logo is shown at the top of the collapsed sidebar by default
+    final expandBtn = find.byTooltip('Expand sidebar');
+    expect(expandBtn, findsOneWidget);
+    expect(find.byKey(const ValueKey('dutalk_logo')), findsOneWidget);
+
+    // Hover over the logo to reveal the Expand Sidebar icon
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    await gesture.moveTo(tester.getCenter(expandBtn));
+    await tester.pumpAndSettle();
+
+    // Verify Expand Sidebar icon appears on hover
+    expect(find.byKey(const ValueKey('expand_icon')), findsOneWidget);
+
+    // Tap expand button
+    await tester.tap(expandBtn);
+    await tester.pumpAndSettle();
+
+    expect(controller.isCollapsed.value, isFalse);
+    expect(find.byType(SidebarToggleIcon), findsWidgets);
+  });
+
+  testWidgets('Responsive auto-collapse on narrow desktop window', (tester) async {
+    tester.view.physicalSize = const Size(700, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final controller = Get.find<HomeController>();
+    expect(controller.isCollapsed.value, isTrue);
+  });
+
+  testWidgets('Named route navigation with AppPages, Bindings, and Middlewares', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialRoute: AppRoutes.home,
+        getPages: AppPages.routes,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(Get.isRegistered<HomeController>(), isTrue);
+    expect(Get.isRegistered<SessionController>(), isTrue);
+    expect(Get.isRegistered<ProgressController>(), isTrue);
+    expect(Get.isRegistered<AchievementsController>(), isTrue);
+    expect(Get.isRegistered<ProfileController>(), isTrue);
+    expect(Get.isRegistered<SettingsController>(), isTrue);
+
+    // Test middleware priority
+    final authMw = AuthMiddleware();
+    final logMw = RouteLogMiddleware();
+    expect(authMw.priority, equals(1));
+    expect(logMw.priority, equals(2));
+    expect(authMw.redirect('/home'), isNull);
   });
 }

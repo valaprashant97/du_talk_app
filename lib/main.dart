@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'ui/screens/splash_screen.dart';
-
+import 'core/app_constants.dart';
+import 'core/app_theme.dart';
+import 'routes/app_pages.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +18,12 @@ void main() async {
     try {
       await windowManager.ensureInitialized();
       await windowManager.setAsFrameless();
+      await windowManager.setMinimumSize(
+        const Size(
+          AppConstants.minDesktopWidth,
+          AppConstants.minDesktopHeight,
+        ),
+      );
     } catch (e) {
       debugPrint('Error initializing window manager: $e');
     }
@@ -29,13 +37,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return GetMaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'DuTalk',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const SplashScreen(),
+      title: AppConstants.appName,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
+      initialRoute: AppPages.initial,
+      getPages: AppPages.routes,
     );
   }
 }

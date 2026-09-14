@@ -83,7 +83,7 @@ class _SplashScreenState extends State<SplashScreen> {
           duration: const Duration(milliseconds: 600),
           curve: Curves.easeInOut,
           child: Image.asset(
-            'assets/app_logo/dutalk_logo.png',
+            'assets/app_logo/logo.png',
             width: 120,
             height: 120,
             fit: BoxFit.contain,
