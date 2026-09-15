@@ -7,7 +7,6 @@ import 'profile.dart';
 import 'progress.dart';
 import 'session.dart';
 import 'settings.dart';
-import 'widgets/desktop_header.dart';
 import 'widgets/desktop_sidebar.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -49,9 +48,8 @@ class HomeScreen extends StatelessWidget {
               Expanded(
                 child: Obx(() {
                   final currentTab = controller.selectedTab.value;
-                  final showHeader = currentTab == SidebarTab.settings;
 
-                  final content = AnimatedSwitcher(
+                  return AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
                     transitionBuilder: (child, animation) {
                       return FadeTransition(
@@ -64,17 +62,6 @@ class HomeScreen extends StatelessWidget {
                       child: _buildContent(currentTab),
                     ),
                   );
-
-                  if (showHeader) {
-                    return Column(
-                      children: [
-                        const DesktopHeader(),
-                        Expanded(child: content),
-                      ],
-                    );
-                  }
-
-                  return content;
                 }),
               ),
             ],

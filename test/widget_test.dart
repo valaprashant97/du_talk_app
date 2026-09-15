@@ -62,7 +62,7 @@ void main() {
     expect(find.byTooltip('Switch to Dark Mode'), findsOneWidget);
   });
 
-  testWidgets('DuTalk Desktop Shell navigates between screens and only Settings has header', (tester) async {
+  testWidgets('DuTalk Desktop Shell navigates between screens without top app bar', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -98,11 +98,12 @@ void main() {
     expect(find.text('This is Profile screen'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
-    // 5. Navigate to Settings (Header present)
+    // 5. Navigate to Settings (No app bar)
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Settings screen'), findsOneWidget);
-    expect(find.byType(DesktopHeader), findsOneWidget);
+    expect(find.text('Appearance & Theme'), findsOneWidget);
+    expect(find.text('AI Coach Voice'), findsOneWidget);
+    expect(find.byType(DesktopHeader), findsNothing);
 
     // 6. Navigate back to Sessions (No app bar)
     await tester.tap(find.text('Sessions').first);
@@ -243,5 +244,92 @@ void main() {
     expect(authMw.priority, equals(1));
     expect(logMw.priority, equals(2));
     expect(authMw.redirect('/home'), isNull);
+  });
+
+  testWidgets('DuTalk Desktop Settings screen interactions (Appearance & AI Coach Voice)', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.system,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to Settings
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    final settingsCtrl = Get.find<SettingsController>();
+
+    // 1. Verify Appearance & Theme options exist
+    expect(find.text('Appearance & Theme'), findsOneWidget);
+    expect(find.text('System Default'), findsOneWidget);
+    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Dark'), findsOneWidget);
+
+    // Tap 'Dark' theme card
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.themeMode.value, equals(ThemeMode.dark));
+
+    // Tap 'Light' theme card
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.themeMode.value, equals(ThemeMode.light));
+
+    // Tap 'System Default' theme card
+    await tester.tap(find.text('System Default'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.themeMode.value, equals(ThemeMode.system));
+
+    // 2. Verify AI Coach Voice options exist
+    expect(find.text('AI Coach Voice'), findsOneWidget);
+    expect(find.text('Male Voice'), findsOneWidget);
+    expect(find.text('Female Voice'), findsOneWidget);
+    expect(find.text('Voice Volume'), findsOneWidget);
+    expect(find.text('Speech Speed'), findsOneWidget);
+    expect(find.text('Test Voice'), findsOneWidget);
+
+    // Test Voice Selection
+    expect(settingsCtrl.selectedVoice.value, equals(CoachVoiceGender.male));
+    await tester.ensureVisible(find.text('Female Voice'));
+    await tester.tap(find.text('Female Voice'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.selectedVoice.value, equals(CoachVoiceGender.female));
+
+    // Test Voice Playback Toggle
+    expect(settingsCtrl.isPlayingTestVoice.value, isFalse);
+    final testVoiceBtn = find.text('Test Voice');
+    await tester.ensureVisible(testVoiceBtn);
+    await tester.tap(testVoiceBtn);
+    await tester.pump();
+    expect(settingsCtrl.isPlayingTestVoice.value, isTrue);
+    expect(find.text('Stop Voice'), findsOneWidget);
+
+    // Stop Voice Playback
+    await tester.tap(find.text('Stop Voice'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.isPlayingTestVoice.value, isFalse);
+    expect(find.text('Test Voice'), findsOneWidget);
+
+    // Test Preset Speed Chip (e.g. 1.25x)
+    await tester.ensureVisible(find.text('1.25x'));
+    await tester.tap(find.text('1.25x'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.speechSpeed.value, equals(1.25));
+
+    // Test Reset Defaults
+    await tester.ensureVisible(find.text('Reset Defaults'));
+    await tester.tap(find.text('Reset Defaults'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.selectedVoice.value, equals(CoachVoiceGender.male));
+    expect(settingsCtrl.speechSpeed.value, equals(1.0));
+    expect(settingsCtrl.voiceVolume.value, equals(0.80));
   });
 }

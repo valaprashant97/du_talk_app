@@ -29,6 +29,7 @@ class AppSpacing {
   static const SizedBox h16 = SizedBox(height: lg);
   static const SizedBox h20 = SizedBox(height: xl);
   static const SizedBox h24 = SizedBox(height: xxl);
+  static const SizedBox h32 = SizedBox(height: xxxl);
 
   static const SizedBox w4 = SizedBox(width: xs);
   static const SizedBox w8 = SizedBox(width: sm);
@@ -36,4 +37,5 @@ class AppSpacing {
   static const SizedBox w16 = SizedBox(width: lg);
   static const SizedBox w20 = SizedBox(width: xl);
   static const SizedBox w24 = SizedBox(width: xxl);
+  static const SizedBox w32 = SizedBox(width: xxxl);
 }
