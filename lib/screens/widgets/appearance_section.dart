@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/settings_controller.dart';
-import '../../core/app_colors.dart';
 import '../../core/app_spacing.dart';
-import '../../core/app_typography.dart';
 import 'settings_card.dart';
 import 'settings_section_header.dart';
 import 'theme_mode_card.dart';
@@ -13,8 +11,6 @@ class AppearanceSection extends GetView<SettingsController> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

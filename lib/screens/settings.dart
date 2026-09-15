@@ -16,9 +16,9 @@ class SettingsScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
   
     // Ensure controller is registered
-    if (!Get.isRegistered<SettingsController>()) {
-      Get.put(SettingsController());
-    }
+    final controller = Get.isRegistered<SettingsController>()
+        ? Get.find<SettingsController>()
+        : Get.put(SettingsController());
 
     final scrollController = ScrollController();
 
@@ -41,7 +41,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   // Page Header Intro
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
@@ -70,6 +70,40 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                       AppSpacing.w16,
+                      Tooltip(
+                        message: 'Reset all settings to default',
+                        child: OutlinedButton.icon(
+                          onPressed: () => controller.resetDefaults(),
+                          label: Text(
+                            'Reset Defaults',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: isDark
+                                  ? AppColors.darkTextPrimary
+                                  : AppColors.lightTextPrimary,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: isDark
+                                ? AppColors.darkSurface
+                                : AppColors.lightSurface,
+                            side: BorderSide(
+                              color: isDark
+                                  ? AppColors.darkBorder
+                                  : AppColors.lightBorder,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusSm),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
 

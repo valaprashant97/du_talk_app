@@ -78,6 +78,13 @@ class SettingsController extends GetxController {
     stopTestVoice();
   }
 
+  void resetDefaults() {
+    setThemeMode(ThemeMode.system);
+    resetVoiceSettings();
+  }
+
+  void resetSettings() => resetDefaults();
+
   @override
   void onClose() {
     _testVoiceTimer?.cancel();
