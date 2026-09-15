@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/settings_controller.dart';
+import '../../core/app_colors.dart';
 import '../../core/app_spacing.dart';
 import 'settings_card.dart';
 import 'settings_section_header.dart';
@@ -11,22 +12,24 @@ class AppearanceSection extends GetView<SettingsController> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SettingsSectionHeader(
-          icon: Icons.palette_outlined,
-          title: 'Appearance & Theme',
-          subtitle:
-              'Customize DuTalk’s interface theme to match your desktop environment',
-          badgeText: 'Interface',
-        ),
-        AppSpacing.h16,
-        SettingsCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Obx(() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+
+    return SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SettingsSectionHeader(
+            icon: Icons.palette_outlined,
+            title: 'Appearance & Theme',
+            subtitle:
+                'Customize DuTalk’s interface theme to match your desktop environment',
+            badgeText: 'Interface',
+          ),
+          AppSpacing.h20,
+          Divider(height: 1, thickness: 1, color: dividerColor),
+          AppSpacing.h20,
+          Obx(() {
                 final currentMode = controller.themeMode.value;
 
                 return LayoutBuilder(
@@ -91,8 +94,6 @@ class AppearanceSection extends GetView<SettingsController> {
               }),
             ],
           ),
-        ),
-      ],
-    );
+        );
   }
 }
