@@ -150,9 +150,7 @@ class DesktopSidebar extends GetView<HomeController> {
                     }).toList(),
                   ),
 
-                  AppSpacing.h8,
-                  Divider(height: 1, thickness: 1, color: borderColor),
-                  AppSpacing.h8,
+                  AppSpacing.h12,
 
                   // --- ALL CHATS / RECENT CHATS HISTORY ---
                   Expanded(
@@ -160,8 +158,6 @@ class DesktopSidebar extends GetView<HomeController> {
                       isCollapsed: isCollapsed,
                     ),
                   ),
-
-                  Divider(height: 1, thickness: 1, color: borderColor),
 
                   AppSpacing.h8,
 
