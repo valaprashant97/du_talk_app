@@ -383,4 +383,53 @@ void main() {
     await tester.pump(const Duration(milliseconds: 650));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('DuTalk Desktop Sidebar Chat History Section interactions',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Get.reset();
+    final homeCtrl = Get.put(HomeController());
+    Get.put(SessionController());
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.dark,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Verify Recent Chats Header & Items
+    expect(find.text('RECENT CHATS'), findsOneWidget);
+    expect(find.text('Software Engineer Mock'), findsOneWidget);
+    expect(find.text('Daily Fluency & Idioms'), findsOneWidget);
+
+    // 2. Select a chat
+    await tester.tap(find.text('Software Engineer Mock'));
+    await tester.pumpAndSettle();
+    expect(homeCtrl.activeChatId.value, equals('chat_1'));
+
+    // 3. Tap "+" / New Practice Session button
+    final newSessionBtn = find.byTooltip('New Practice Session');
+    expect(newSessionBtn, findsOneWidget);
+    await tester.tap(newSessionBtn);
+    await tester.pumpAndSettle();
+    expect(homeCtrl.activeChatId.value, isNull);
+
+    // 4. Rename chat
+    homeCtrl.renameChat('chat_1', 'Senior Flutter Engineer Mock');
+    await tester.pumpAndSettle();
+    expect(find.text('Senior Flutter Engineer Mock'), findsOneWidget);
+
+    // 5. Delete chat
+    homeCtrl.deleteChat('chat_2');
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Fluency & Idioms'), findsNothing);
+  });
 }

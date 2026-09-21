@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/app_constants.dart';
 import '../../core/app_spacing.dart';
 import '../../core/app_typography.dart';
+import 'chat_history_section.dart';
 import 'collapsed_header_button.dart';
 import 'sidebar_item_tile.dart';
 import 'sidebar_toggle_icon.dart';
@@ -133,17 +134,30 @@ class DesktopSidebar extends GetView<HomeController> {
                   AppSpacing.h8,
 
                   // --- MAIN NAVIGATION ITEMS ---
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: controller.mainTabs.map((tab) {
+                      final isTabSelected = selectedTab == tab &&
+                          (tab != SidebarTab.sessions ||
+                              controller.activeChatId.value == null);
+
+                      return SidebarItemTile(
+                        tab: tab,
+                        isSelected: isTabSelected,
+                        isCollapsed: isCollapsed,
+                        onTap: () => controller.changeTab(tab),
+                      );
+                    }).toList(),
+                  ),
+
+                  AppSpacing.h8,
+                  Divider(height: 1, thickness: 1, color: borderColor),
+                  AppSpacing.h8,
+
+                  // --- ALL CHATS / RECENT CHATS HISTORY ---
                   Expanded(
-                    child: ListView(
-                      padding: EdgeInsets.zero,
-                      children: controller.mainTabs.map((tab) {
-                        return SidebarItemTile(
-                          tab: tab,
-                          isSelected: selectedTab == tab,
-                          isCollapsed: isCollapsed,
-                          onTap: () => controller.changeTab(tab),
-                        );
-                      }).toList(),
+                    child: ChatHistorySection(
+                      isCollapsed: isCollapsed,
                     ),
                   ),
 
