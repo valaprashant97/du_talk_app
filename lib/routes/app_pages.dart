@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 import '../bindings/app_bindings.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/route_log_middleware.dart';
-import '../screens/achievements.dart';
 import '../screens/home_screen.dart';
 import '../screens/profile.dart';
 import '../screens/progress.dart';
@@ -48,15 +47,6 @@ class AppPages {
       name: AppRoutes.progress,
       page: () => const ProgressScreen(),
       binding: ProgressBinding(),
-      middlewares: [
-        AuthMiddleware(),
-        RouteLogMiddleware(),
-      ],
-    ),
-    GetPage(
-      name: AppRoutes.achievements,
-      page: () => const AchievementsScreen(),
-      binding: AchievementsBinding(),
       middlewares: [
         AuthMiddleware(),
         RouteLogMiddleware(),

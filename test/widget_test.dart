@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:du_talk_app/controllers/achievements_controller.dart';
 import 'package:du_talk_app/controllers/home_controller.dart';
 import 'package:du_talk_app/controllers/profile_controller.dart';
 import 'package:du_talk_app/controllers/progress_controller.dart';
@@ -54,7 +53,7 @@ void main() {
     // Verify Navigation Items are present
     expect(find.text('Sessions'), findsOneWidget);
     expect(find.text('Progress'), findsOneWidget);
-    expect(find.text('Achievements'), findsOneWidget);
+    expect(find.text('Achievements'), findsNothing);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
@@ -86,26 +85,20 @@ void main() {
     expect(find.text('This is Progress screen'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
-    // 3. Navigate to Achievements (No app bar)
-    await tester.tap(find.text('Achievements'));
-    await tester.pumpAndSettle();
-    expect(find.text('This is Achievements screen'), findsOneWidget);
-    expect(find.byType(DesktopHeader), findsNothing);
-
-    // 4. Navigate to Profile (No app bar)
+    // 3. Navigate to Profile (No app bar)
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('This is Profile screen'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
-    // 5. Navigate to Settings (No app bar)
+    // 4. Navigate to Settings (No app bar)
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Appearance & Theme'), findsOneWidget);
     expect(find.text('AI Coach Voice'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
-    // 6. Navigate back to Sessions (No app bar)
+    // 5. Navigate back to Sessions (No app bar)
     await tester.tap(find.text('Sessions').first);
     await tester.pumpAndSettle();
     expect(find.text('This is Session screen'), findsOneWidget);
@@ -234,7 +227,6 @@ void main() {
     expect(Get.isRegistered<HomeController>(), isTrue);
     expect(Get.isRegistered<SessionController>(), isTrue);
     expect(Get.isRegistered<ProgressController>(), isTrue);
-    expect(Get.isRegistered<AchievementsController>(), isTrue);
     expect(Get.isRegistered<ProfileController>(), isTrue);
     expect(Get.isRegistered<SettingsController>(), isTrue);
 

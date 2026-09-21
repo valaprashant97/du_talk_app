@@ -9,7 +9,6 @@ class HomeController extends GetxController {
   final List<SidebarTab> mainTabs = const [
     SidebarTab.sessions,
     SidebarTab.progress,
-    SidebarTab.achievements,
     SidebarTab.profile,
   ];
 

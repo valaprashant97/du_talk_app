@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/home_controller.dart';
 import '../core/app_constants.dart';
-import 'achievements.dart';
 import 'profile.dart';
 import 'progress.dart';
 import 'session.dart';
@@ -18,8 +17,6 @@ class HomeScreen extends StatelessWidget {
         return const SessionScreen();
       case SidebarTab.progress:
         return const ProgressScreen();
-      case SidebarTab.achievements:
-        return const AchievementsScreen();
       case SidebarTab.profile:
         return const ProfileScreen();
       case SidebarTab.settings:
