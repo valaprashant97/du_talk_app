@@ -129,8 +129,6 @@ class DesktopSidebar extends GetView<HomeController> {
                           ),
                   ),
 
-                  Divider(height: 1, thickness: 1, color: borderColor),
-
                   AppSpacing.h8,
 
                   // --- MAIN NAVIGATION ITEMS ---

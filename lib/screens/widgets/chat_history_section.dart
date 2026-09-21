@@ -26,83 +26,33 @@ class ChatHistorySection extends StatelessWidget {
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     if (isCollapsed) {
-      return Obx(() {
-        final chats = controller.recentChats;
-
-        return Column(
-          children: [
-            // "+" quick action button when collapsed
-            Tooltip(
-              message: 'New Practice Session',
-              preferBelow: false,
-              verticalOffset: 20,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: IconButton(
-                  icon: Icon(
-                    Icons.add_rounded,
-                    size: 20,
-                    color: isDark
-                        ? AppColors.darkTextPrimary
-                        : AppColors.lightTextPrimary,
-                  ),
-                  onPressed: controller.startNewSession,
-                  splashRadius: 18,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      return Column(
+        children: [
+          // "+" quick action button when collapsed
+          Tooltip(
+            message: 'New Practice Session',
+            preferBelow: false,
+            verticalOffset: 20,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: IconButton(
+                icon: Icon(
+                  Icons.add_rounded,
+                  size: 20,
+                  color: isDark
+                      ? AppColors.darkTextPrimary
+                      : AppColors.lightTextPrimary,
                 ),
+                onPressed: controller.startNewSession,
+                splashRadius: 18,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               ),
             ),
-            const SizedBox(height: 6),
-            // Compact recent chat icons with tooltips
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                itemCount: chats.length,
-                itemBuilder: (context, index) {
-                  final chat = chats[index];
-                  final isActive = controller.activeChatId.value == chat.id;
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Tooltip(
-                      message: chat.title,
-                      preferBelow: false,
-                      verticalOffset: 20,
-                      child: InkWell(
-                        onTap: () => controller.selectChat(chat.id),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: isActive
-                                ? (isDark
-                                    ? AppColors.darkActiveItemBg
-                                    : AppColors.lightActiveItemBg)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 16,
-                              color: isActive
-                                  ? (isDark
-                                      ? AppColors.darkTextPrimary
-                                      : AppColors.lightTextPrimary)
-                                  : iconColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      });
+          ),
+          const Spacer(),
+        ],
+      );
     }
 
     // --- EXPANDED SIDEBAR VIEW (ChatGPT Minimalist Style) ---
@@ -376,7 +326,7 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
               if (_isHovered || widget.isActive)
                 PopupMenuButton<String>(
                   icon: Icon(
-                    Icons.more_horiz_rounded,
+                    Icons.more_vert_outlined,
                     size: 16,
                     color: actionIconColor,
                   ),

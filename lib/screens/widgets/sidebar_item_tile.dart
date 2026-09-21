@@ -117,16 +117,6 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
           ),
           child: Row(
             children: [
-              if (widget.isSelected)
-                Container(
-                  width: 3.5,
-                  height: 18,
-                  margin: const EdgeInsets.only(right: AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: primaryColor,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                  ),
-                ),
               Icon(
                 widget.isSelected ? widget.tab.icon : widget.tab.outlinedIcon,
                 size: 20,
