@@ -45,7 +45,10 @@ void main() {
     expect(find.text(AppConstants.appName), findsOneWidget);
 
     // Verify Default Screen is Sessions screen
-    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(find.text('Start Practice Session'), findsOneWidget);
+    expect(find.text('Mock Interview'), findsWidgets);
+    expect(find.text('English Conversation'), findsOneWidget);
+    expect(find.text('Start Practice'), findsOneWidget);
 
     // Verify App Bar is REMOVED from Sessions screen
     expect(find.byType(DesktopHeader), findsNothing);
@@ -76,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Initial: Sessions (No app bar)
-    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(find.text('Start Practice Session'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
     // 2. Navigate to Progress (No app bar)
@@ -101,7 +104,7 @@ void main() {
     // 5. Navigate back to Sessions (No app bar)
     await tester.tap(find.text('Sessions').first);
     await tester.pumpAndSettle();
-    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(find.text('Start Practice Session'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
   });
 
@@ -223,7 +226,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('This is Session screen'), findsOneWidget);
+    expect(find.text('Start Practice Session'), findsOneWidget);
     expect(Get.isRegistered<HomeController>(), isTrue);
     expect(Get.isRegistered<SessionController>(), isTrue);
     expect(Get.isRegistered<ProgressController>(), isTrue);
@@ -323,5 +326,61 @@ void main() {
     expect(settingsCtrl.selectedVoice.value, equals(CoachVoiceGender.male));
     expect(settingsCtrl.speechSpeed.value, equals(1.0));
     expect(settingsCtrl.voiceVolume.value, equals(0.80));
+  });
+
+  testWidgets('DuTalk Desktop Session Setup screen interactions', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sessionCtrl = Get.find<SessionController>();
+
+    // 1. Initial State: Mock Interview is selected
+    expect(sessionCtrl.selectedModule.value, equals(PracticeModule.mockInterview));
+    expect(find.text('Mock Interview Configuration'), findsOneWidget);
+    expect(find.text('Education / Course'), findsOneWidget);
+    expect(find.text('B.Tech (CSE)'), findsOneWidget);
+    expect(find.text('Interview Type'), findsOneWidget);
+    expect(find.text('Target Job Role'), findsOneWidget);
+    expect(find.text('Soft Skills Evaluation Focus'), findsOneWidget);
+    expect(find.text('Technical Skills & Stack'), findsOneWidget);
+
+    // 2. Switch to English Conversation
+    await tester.tap(find.text('English Conversation'));
+    await tester.pumpAndSettle();
+
+    expect(sessionCtrl.selectedModule.value, equals(PracticeModule.englishConversation));
+    expect(find.text('English Conversation Configuration'), findsOneWidget);
+    expect(find.text('Conversation Topic'), findsOneWidget);
+    expect(find.text('AI Coach Personality'), findsOneWidget);
+    expect(find.text('Language / Dialect'), findsOneWidget);
+    expect(find.text('Correction Mode'), findsOneWidget);
+    expect(find.text('Conversation Style'), findsOneWidget);
+    expect(find.text('AI Response Style'), findsOneWidget);
+    expect(find.text('Fluency & Vocabulary Difficulty'), findsOneWidget);
+
+    // 3. Test Difficulty Pill selection in English Conversation
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    expect(sessionCtrl.englishDifficulty.value, equals(DifficultyLevel.advanced));
+
+    // 4. Test Start Practice CTA
+    final startBtn = find.text('Start Practice');
+    expect(startBtn, findsOneWidget);
+    await tester.ensureVisible(startBtn);
+    await tester.tap(startBtn);
+    await tester.pump();
+    expect(sessionCtrl.isStarting.value, isTrue);
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pumpAndSettle();
   });
 }
