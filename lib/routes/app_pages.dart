@@ -3,6 +3,7 @@ import '../bindings/app_bindings.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/route_log_middleware.dart';
 import '../screens/home_screen.dart';
+import '../screens/interview_session_screen.dart';
 import '../screens/profile.dart';
 import '../screens/progress.dart';
 import '../screens/session.dart';
@@ -69,6 +70,17 @@ class AppPages {
         AuthMiddleware(),
         RouteLogMiddleware(),
       ],
+    ),
+    GetPage(
+      name: AppRoutes.interviewSession,
+      page: () => const InterviewSessionScreen(),
+      binding: HomeBinding(),
+      middlewares: [
+        AuthMiddleware(),
+        RouteLogMiddleware(),
+      ],
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 250),
     ),
   ];
 }

@@ -22,8 +22,6 @@ class ChatHistorySection extends StatelessWidget {
 
     final headerColor =
         isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final iconColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     if (isCollapsed) {
       return Column(

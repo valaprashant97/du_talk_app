@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../core/app_constants.dart';
 import '../models/chat_session_item.dart';
+import '../routes/app_routes.dart';
 import 'session_controller.dart';
 
 class HomeController extends GetxController {
@@ -66,6 +67,9 @@ class HomeController extends GetxController {
     if (selectedTab.value != SidebarTab.sessions) {
       selectedTab.value = SidebarTab.sessions;
     }
+    if (Get.currentRoute == AppRoutes.interviewSession) {
+      Get.back();
+    }
   }
 
   void deleteChat(String id) {
@@ -96,6 +100,9 @@ class HomeController extends GetxController {
       if (tab != SidebarTab.sessions) {
         activeChatId.value = null;
       }
+    }
+    if (Get.currentRoute == AppRoutes.interviewSession) {
+      Get.back();
     }
   }
 

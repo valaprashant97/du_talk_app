@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../core/app_colors.dart';
+import '../routes/app_routes.dart';
 
 enum PracticeModule {
   mockInterview,
@@ -364,33 +364,45 @@ class SessionController extends GetxController {
     }
   }
 
+  String get selectedModulesMarqueeText {
+    final items = <String>[];
+    if (selectedModule.value == PracticeModule.mockInterview) {
+      items.add(selectedModule.value.title);
+      if (targetJobRole.value.isNotEmpty) items.add(targetJobRole.value);
+      items.add(selectedInterviewType.value.label);
+      if (selectedEducation.value.isNotEmpty) items.add(selectedEducation.value);
+      if (selectedTechnicalSkills.isNotEmpty) {
+        items.add(selectedTechnicalSkills.join(', '));
+      }
+      final company = targetCompanyController.text.trim();
+      if (company.isNotEmpty) items.add(company);
+      items.add(mockDifficulty.value.label);
+    } else {
+      items.add(selectedModule.value.title);
+      final topic = isCustomTopic
+          ? (customTopicController.text.trim().isNotEmpty
+              ? customTopicController.text.trim()
+              : 'Custom Topic')
+          : selectedTopic.value;
+      items.add(topic);
+      items.add(selectedPersonality.value.label);
+      items.add(selectedDialect.value.label);
+      items.add(selectedCorrectionMode.value.label);
+      items.add(selectedConversationStyle.value.label);
+      items.add(selectedResponseStyle.value.label);
+      items.add(englishDifficulty.value.label);
+    }
+    return items.join(' • ');
+  }
+
   Timer? _startTimer;
 
   void startPractice() {
     isStarting.value = true;
-    final moduleName = selectedModule.value.title;
-    final summary = summaryText;
-
-    Get.showSnackbar(
-      GetSnackBar(
-        title: 'Starting $moduleName',
-        message: 'Configured: $summary',
-        icon: Icon(
-          selectedModule.value.icon,
-          color: Colors.white,
-          size: 20,
-        ),
-        duration: const Duration(seconds: 3),
-        backgroundColor: AppColors.primaryDark,
-        borderRadius: 8,
-        margin: const EdgeInsets.all(16),
-        snackPosition: SnackPosition.BOTTOM,
-      ),
-    );
-
     _startTimer?.cancel();
-    _startTimer = Timer(const Duration(milliseconds: 600), () {
+    _startTimer = Timer(const Duration(milliseconds: 300), () {
       isStarting.value = false;
+      Get.toNamed(AppRoutes.interviewSession);
     });
   }
 

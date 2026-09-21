@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../controllers/session_controller.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/app_spacing.dart';
-import '../../../core/app_typography.dart';
 
 /// Large modern desktop module selector card for DuTalk practice session setup.
 class ModuleSelectorCard extends StatefulWidget {

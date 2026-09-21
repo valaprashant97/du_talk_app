@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import '../../controllers/settings_controller.dart';
 import '../../core/app_colors.dart';
 import '../../core/app_spacing.dart';
-import '../../core/app_typography.dart';
 import 'settings_card.dart';
 import 'settings_section_header.dart';
 import 'test_voice_tile.dart';
