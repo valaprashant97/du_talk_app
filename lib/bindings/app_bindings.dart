@@ -1,5 +1,4 @@
 import 'package:get/get.dart';
-import '../controllers/achievements_controller.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/progress_controller.dart';
@@ -12,7 +11,6 @@ class HomeBinding extends Bindings {
     Get.lazyPut<HomeController>(() => HomeController());
     Get.lazyPut<SessionController>(() => SessionController());
     Get.lazyPut<ProgressController>(() => ProgressController());
-    Get.lazyPut<AchievementsController>(() => AchievementsController());
     Get.lazyPut<ProfileController>(() => ProfileController());
     Get.lazyPut<SettingsController>(() => SettingsController());
   }
@@ -29,13 +27,6 @@ class ProgressBinding extends Bindings {
   @override
   void dependencies() {
     Get.lazyPut<ProgressController>(() => ProgressController());
-  }
-}
-
-class AchievementsBinding extends Bindings {
-  @override
-  void dependencies() {
-    Get.lazyPut<AchievementsController>(() => AchievementsController());
   }
 }
 

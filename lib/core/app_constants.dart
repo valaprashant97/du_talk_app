@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 enum SidebarTab {
   sessions,
   progress,
-  achievements,
   profile,
   settings;
 
@@ -13,8 +12,6 @@ enum SidebarTab {
         return 'Sessions';
       case SidebarTab.progress:
         return 'Progress';
-      case SidebarTab.achievements:
-        return 'Achievements';
       case SidebarTab.profile:
         return 'Profile';
       case SidebarTab.settings:
@@ -28,8 +25,6 @@ enum SidebarTab {
         return Icons.people_alt_rounded;
       case SidebarTab.progress:
         return Icons.auto_awesome_rounded;
-      case SidebarTab.achievements:
-        return Icons.emoji_events_rounded;
       case SidebarTab.profile:
         return Icons.person_rounded;
       case SidebarTab.settings:
@@ -43,8 +38,6 @@ enum SidebarTab {
         return Icons.people_outline_rounded;
       case SidebarTab.progress:
         return Icons.auto_awesome_outlined;
-      case SidebarTab.achievements:
-        return Icons.emoji_events_outlined;
       case SidebarTab.profile:
         return Icons.person_outline_rounded;
       case SidebarTab.settings:
@@ -58,8 +51,6 @@ enum SidebarTab {
         return 'This is Session screen';
       case SidebarTab.progress:
         return 'This is Progress screen';
-      case SidebarTab.achievements:
-        return 'This is Achievements screen';
       case SidebarTab.profile:
         return 'This is Profile screen';
       case SidebarTab.settings:

@@ -5,7 +5,7 @@ class AppRoutes {
   static const String home = '/home';
   static const String sessions = '/sessions';
   static const String progress = '/progress';
-  static const String achievements = '/achievements';
   static const String profile = '/profile';
   static const String settings = '/settings';
+  static const String interviewSession = '/interview-session';
 }
