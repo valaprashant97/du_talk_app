@@ -1,0 +1,116 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../controllers/interview_session_controller.dart';
+import '../../../core/colors/app_colors.dart';
+import '../../../core/constants/app_spacing.dart';
+import '../../../data/enums/practice_enums.dart';
+import '../../home/widgets/desktop_sidebar.dart';
+import '../../session/controllers/session_controller.dart';
+import '../widgets/interview_main_panel.dart';
+import '../widgets/interview_transcript_panel.dart';
+
+class InterviewSessionView extends GetView<InterviewSessionController> {
+  const InterviewSessionView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final bgColor =
+        isDark ? AppColors.darkBackground : AppColors.lightBackground;
+
+    final sessionCtrl = Get.isRegistered<SessionController>()
+        ? Get.find<SessionController>()
+        : null;
+
+    return Scaffold(
+      backgroundColor: bgColor,
+      body: Row(
+        children: [
+          const DesktopSidebar(),
+
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 860;
+
+                final isEnglish = sessionCtrl?.selectedModule.value ==
+                    PracticeModule.englishConversation;
+
+                final marqueeText = sessionCtrl != null
+                    ? sessionCtrl.selectedModulesMarqueeText
+                    : 'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart';
+
+                final questionText = isEnglish
+                    ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
+                    : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?';
+
+                final interviewerRole =
+                    isEnglish ? 'Fluency Coach' : 'Technical Interviewer';
+
+                if (isCompact) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      children: [
+                        InterviewMainPanel(
+                          selectedModulesText: marqueeText,
+                          questionText: questionText,
+                          interviewerRole: interviewerRole,
+                          questionNumber: 3,
+                          totalQuestions: 8,
+                          onMicToggle: controller.toggleListening,
+                        ),
+                        AppSpacing.h16,
+                        SizedBox(
+                          height: 480,
+                          child: Obx(
+                            () => InterviewTranscriptPanel(
+                              isListening: controller.isListening.value,
+                              onEndSession: () => Get.back(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: InterviewMainPanel(
+                          selectedModulesText: marqueeText,
+                          questionText: questionText,
+                          interviewerRole: interviewerRole,
+                          questionNumber: 3,
+                          totalQuestions: 8,
+                          onMicToggle: controller.toggleListening,
+                        ),
+                      ),
+
+                      AppSpacing.w20,
+
+                      SizedBox(
+                        width: constraints.maxWidth > 1200 ? 380 : 320,
+                        child: Obx(
+                          () => InterviewTranscriptPanel(
+                            isListening: controller.isListening.value,
+                            onEndSession: () => Get.back(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
