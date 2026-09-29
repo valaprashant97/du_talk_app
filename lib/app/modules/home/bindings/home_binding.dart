@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../../../data/services/stt_service.dart';
 import '../../../data/services/tts_service.dart';
 import '../controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
@@ -11,6 +12,9 @@ class HomeBinding extends Bindings {
   void dependencies() {
     if (!Get.isRegistered<TtsService>()) {
       Get.lazyPut<TtsService>(() => TtsService());
+    }
+    if (!Get.isRegistered<SttService>()) {
+      Get.lazyPut<SttService>(() => SttService());
     }
     Get.lazyPut<HomeController>(() => HomeController());
     Get.lazyPut<SessionController>(() => SessionController());

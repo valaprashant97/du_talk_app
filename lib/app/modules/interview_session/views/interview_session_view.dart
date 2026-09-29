@@ -65,7 +65,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                           height: 480,
                           child: Obx(
                             () => InterviewTranscriptPanel(
-                              isListening: controller.isListening.value,
+                              isListening: controller.isListening,
                               onEndSession: () => Get.back(),
                             ),
                           ),
@@ -98,7 +98,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         width: constraints.maxWidth > 1200 ? 380 : 320,
                         child: Obx(
                           () => InterviewTranscriptPanel(
-                            isListening: controller.isListening.value,
+                            isListening: controller.isListening,
                             onEndSession: () => Get.back(),
                           ),
                         ),
