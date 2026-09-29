@@ -57,7 +57,10 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -94,12 +97,12 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
           child: Stack(
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: 52,
-                    height: 52,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       gradient: widget.isSelected
                           ? LinearGradient(
@@ -113,7 +116,7 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                       color: widget.isSelected
                           ? null
                           : (isDark ? AppColors.darkCard : AppColors.lightCard),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                       border: Border.all(
                         color: widget.isSelected
                             ? (isDark ? const Color(0xFF475569) : const Color(0xFF384054))
@@ -122,36 +125,37 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                     ),
                     child: Icon(
                       widget.module.icon,
-                      size: 26,
+                      size: 22,
                       color: widget.isSelected
                           ? Colors.white
                           : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
                     ),
                   ),
 
-                  AppSpacing.w16,
+                  AppSpacing.w12,
 
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           widget.module.title,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w700,
                             color: titleColor,
                             letterSpacing: -0.2,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 3),
                         Text(
                           widget.module.description,
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w400,
                             color: descColor,
-                            height: 1.35,
+                            height: 1.3,
                           ),
                         ),
                       ],
