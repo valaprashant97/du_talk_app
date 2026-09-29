@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../data/services/tts_service.dart';
 
 class TranscriptMessage {
   final String id;
@@ -412,8 +414,10 @@ class _TranscriptBubble extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 2,
               children: [
                 Text(
                   message.senderName,
@@ -425,7 +429,6 @@ class _TranscriptBubble extends StatelessWidget {
                         : AppColors.lightTextSecondary,
                   ),
                 ),
-                const SizedBox(width: 6),
                 Text(
                   message.timestamp,
                   style: TextStyle(
@@ -433,6 +436,49 @@ class _TranscriptBubble extends StatelessWidget {
                     color: metaColor,
                   ),
                 ),
+                if (isAi)
+                  Obx(() {
+                    if (!Get.isRegistered<TtsService>()) return const SizedBox.shrink();
+                    final tts = TtsService.to;
+                    final isSpeakingThis = tts.isSpeaking.value && tts.currentSpeakingId.value == message.id;
+
+                    return InkWell(
+                      onTap: () {
+                        if (isSpeakingThis) {
+                          tts.stop();
+                        } else {
+                          tts.speak(message.text, id: message.id);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isSpeakingThis ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                              size: 14,
+                              color: isSpeakingThis
+                                  ? AppColors.primary
+                                  : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+                            ),
+                            if (isSpeakingThis) ...[
+                              const SizedBox(width: 3),
+                              const Text(
+                                'Speaking',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
               ],
             ),
           ),

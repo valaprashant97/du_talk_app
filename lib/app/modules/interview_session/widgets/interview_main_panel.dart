@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../data/services/tts_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
@@ -30,7 +32,6 @@ class InterviewMainPanel extends StatefulWidget {
 class _InterviewMainPanelState extends State<InterviewMainPanel>
     with TickerProviderStateMixin {
   bool _isListening = false;
-  bool _isPlayingVoice = false;
   bool _isMicHovered = false;
 
   late AnimationController _pulseController;
@@ -62,12 +63,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       _isListening = !_isListening;
     });
     widget.onMicToggle?.call(_isListening);
-  }
-
-  void _togglePlayVoice() {
-    setState(() {
-      _isPlayingVoice = !_isPlayingVoice;
-    });
   }
 
   @override
@@ -315,63 +310,66 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color borderColor,
     Color primaryTextColor,
   ) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: InkWell(
-        onTap: _togglePlayVoice,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: _isPlayingVoice
-                ? (isDark
-                    ? const Color(0xFF222736)
-                    : const Color(0xFFE2E8F0))
-                : (isDark ? AppColors.darkCard : Colors.white),
-            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-            border: Border.all(
-              color: _isPlayingVoice
+    return Obx(() {
+      final isSpeaking = Get.isRegistered<TtsService>() &&
+          TtsService.to.isSpeaking.value &&
+          TtsService.to.currentSpeakingId.value == 'main_question';
+
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: InkWell(
+          onTap: () {
+            if (!Get.isRegistered<TtsService>()) return;
+            if (isSpeaking) {
+              TtsService.to.stop();
+            } else {
+              TtsService.to.speak(widget.questionText, id: 'main_question');
+            }
+          },
+          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: isSpeaking
                   ? (isDark
-                      ? AppColors.primaryLight
-                      : AppColors.primary)
-                  : borderColor,
+                      ? const Color(0xFF222736)
+                      : const Color(0xFFE2E8F0))
+                  : (isDark ? AppColors.darkCard : Colors.white),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+              border: Border.all(
+                color: isSpeaking
+                    ? (isDark
+                        ? AppColors.primaryLight
+                        : AppColors.primary)
+                    : borderColor,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSpeaking
+                      ? Icons.stop_rounded
+                      : Icons.volume_up_rounded,
+                  size: 16,
+                  color: isSpeaking ? AppColors.primary : primaryTextColor,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isSpeaking ? 'Stop Audio' : 'Play Question Audio',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isSpeaking ? AppColors.primary : primaryTextColor,
+                  ),
+                ),
+              ],
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _isPlayingVoice
-                    ? Icons.pause_rounded
-                    : Icons.volume_up_rounded,
-                size: 16,
-                color: primaryTextColor,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _isPlayingVoice ? 'Pause Audio' : 'Play Question Audio',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: primaryTextColor,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '• 0:14',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark
-                      ? AppColors.darkTextMuted
-                      : AppColors.lightTextMuted,
-                ),
-              ),
-            ],
-          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _buildListeningStateVisualizer(
