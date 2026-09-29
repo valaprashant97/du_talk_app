@@ -1,13 +1,12 @@
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'core/app_constants.dart';
-import 'core/app_theme.dart';
-import 'routes/app_pages.dart';
+import 'app/core/constants/app_constants.dart';
+import 'app/core/theme/app_theme.dart';
+import 'app/routes/app_pages.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
