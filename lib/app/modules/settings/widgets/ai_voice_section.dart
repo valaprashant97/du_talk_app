@@ -107,7 +107,7 @@ class AiVoiceSection extends GetView<SettingsController> {
 
           Obx(
             () => TestVoiceTile(
-              isPlaying: controller.isPlayingTestVoice.value,
+              isPlaying: controller.isPlayingTestVoice,
               selectedVoice: controller.selectedVoice.value,
               volume: controller.voiceVolume.value,
               speed: controller.speechSpeed.value,

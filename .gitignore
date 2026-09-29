@@ -51,3 +51,4 @@ app.*.map.json
 # Large ML/STT Models
 assets/stt_modal/
 *.bin
+
