@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app/core/constants/app_constants.dart';
 import 'app/core/theme/app_theme.dart';
+import 'app/data/services/ai_api_service.dart';
 import 'app/data/services/stt_service.dart';
 import 'app/data/services/tts_service.dart';
 import 'app/routes/app_pages.dart';
@@ -17,6 +18,7 @@ void main() async {
   await GetStorage.init();
   Get.put(TtsService(), permanent: true);
   Get.put(SttService(), permanent: true);
+  Get.put(AiApiService(), permanent: true);
 
   if (!kIsWeb &&
       !Platform.environment.containsKey('FLUTTER_TEST') &&
