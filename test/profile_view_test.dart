@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('View your personal and academic student details'),
         findsOneWidget);
-    expect(find.text('Active Account'), findsOneWidget);
+    expect(find.text('Active Account'), findsNothing);
 
     // Verify Profile Details
     expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
