@@ -86,7 +86,8 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Profile screen'), findsOneWidget);
+    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
+    expect(find.text('24010101294'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
     await tester.tap(find.text('Settings'));
@@ -422,7 +423,7 @@ void main() {
     // Switch to Profile
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Profile screen'), findsOneWidget);
+    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
 
     // Switch back to Progress
     await tester.tap(find.text('Progress'));
@@ -432,7 +433,7 @@ void main() {
     // Switch back to Profile
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Profile screen'), findsOneWidget);
+    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
   });
 }
 
