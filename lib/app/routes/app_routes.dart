@@ -8,4 +8,5 @@ abstract class AppRoutes {
   static const String profile = '/profile';
   static const String settings = '/settings';
   static const String interviewSession = '/interview-session';
+  static const String reviewFeedback = '/review-feedback';
 }

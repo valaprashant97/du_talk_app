@@ -4,6 +4,7 @@ import '../controllers/interview_session_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../data/enums/practice_enums.dart';
+import '../../../routes/app_routes.dart';
 import '../../home/widgets/desktop_sidebar.dart';
 import '../../session/controllers/session_controller.dart';
 import '../widgets/interview_main_panel.dart';
@@ -66,7 +67,8 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                           child: Obx(
                             () => InterviewTranscriptPanel(
                               isListening: controller.isListening.value,
-                              onEndSession: () => Get.back(),
+                              onEndSession: () =>
+                                  Get.toNamed(AppRoutes.reviewFeedback),
                             ),
                           ),
                         ),
@@ -99,7 +101,8 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         child: Obx(
                           () => InterviewTranscriptPanel(
                             isListening: controller.isListening.value,
-                            onEndSession: () => Get.back(),
+                            onEndSession: () =>
+                                Get.toNamed(AppRoutes.reviewFeedback),
                           ),
                         ),
                       ),

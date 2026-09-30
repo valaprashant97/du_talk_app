@@ -13,6 +13,8 @@ import '../modules/session/bindings/session_binding.dart';
 import '../modules/session/views/session_view.dart';
 import '../modules/settings/bindings/settings_binding.dart';
 import '../modules/settings/views/settings_view.dart';
+import '../modules/review_feedback/bindings/review_feedback_binding.dart';
+import '../modules/review_feedback/views/review_feedback_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
 import 'app_routes.dart';
@@ -82,6 +84,17 @@ class AppPages {
       name: AppRoutes.interviewSession,
       page: () => const InterviewSessionView(),
       binding: InterviewSessionBinding(),
+      middlewares: [
+        AuthMiddleware(),
+        RouteLogMiddleware(),
+      ],
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 250),
+    ),
+    GetPage(
+      name: AppRoutes.reviewFeedback,
+      page: () => const ReviewFeedbackView(),
+      binding: ReviewFeedbackBinding(),
       middlewares: [
         AuthMiddleware(),
         RouteLogMiddleware(),
