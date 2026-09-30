@@ -30,7 +30,6 @@ class InterviewMainPanel extends StatefulWidget {
 class _InterviewMainPanelState extends State<InterviewMainPanel>
     with TickerProviderStateMixin {
   bool _isListening = false;
-  bool _isPlayingVoice = false;
   bool _isMicHovered = false;
 
   late AnimationController _pulseController;
@@ -62,12 +61,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       _isListening = !_isListening;
     });
     widget.onMicToggle?.call(_isListening);
-  }
-
-  void _togglePlayVoice() {
-    setState(() {
-      _isPlayingVoice = !_isPlayingVoice;
-    });
   }
 
   @override
@@ -114,14 +107,9 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 isDark,
                 borderColor,
                 primaryTextColor,
-                secondaryTextColor,
               ),
 
-              AppSpacing.h20,
-
-              _buildPlayVoiceButton(isDark, borderColor, primaryTextColor),
-
-              AppSpacing.h32,
+              AppSpacing.h24,
 
               _buildListeningStateVisualizer(
                 isDark,
@@ -255,7 +243,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     bool isDark,
     Color borderColor,
     Color primaryTextColor,
-    Color secondaryTextColor,
   ) {
     return Container(
       width: double.infinity,
@@ -281,94 +268,16 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 )
               ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Icon(
-              Icons.format_quote_rounded,
-              size: 24,
-              color: isDark
-                  ? AppColors.darkBorder
-                  : const Color(0xFFCBD5E1),
-            ),
-          ),
-          AppSpacing.h4,
-          Text(
-            widget.questionText,
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              letterSpacing: -0.2,
-              color: primaryTextColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPlayVoiceButton(
-    bool isDark,
-    Color borderColor,
-    Color primaryTextColor,
-  ) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: InkWell(
-        onTap: _togglePlayVoice,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: _isPlayingVoice
-                ? (isDark
-                    ? const Color(0xFF222736)
-                    : const Color(0xFFE2E8F0))
-                : (isDark ? AppColors.darkCard : Colors.white),
-            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-            border: Border.all(
-              color: _isPlayingVoice
-                  ? (isDark
-                      ? AppColors.primaryLight
-                      : AppColors.primary)
-                  : borderColor,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _isPlayingVoice
-                    ? Icons.pause_rounded
-                    : Icons.volume_up_rounded,
-                size: 16,
-                color: primaryTextColor,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _isPlayingVoice ? 'Pause Audio' : 'Play Question Audio',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: primaryTextColor,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '• 0:14',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark
-                      ? AppColors.darkTextMuted
-                      : AppColors.lightTextMuted,
-                ),
-              ),
-            ],
-          ),
+      alignment: Alignment.center,
+      child: Text(
+        widget.questionText,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 16.5,
+          fontWeight: FontWeight.w600,
+          height: 1.5,
+          letterSpacing: -0.2,
+          color: primaryTextColor,
         ),
       ),
     );
