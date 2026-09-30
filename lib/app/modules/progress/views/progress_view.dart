@@ -3,8 +3,12 @@ import 'package:get/get.dart';
 import '../controllers/progress_controller.dart';
 import '../../../core/typography/app_typography.dart';
 
-class ProgressView extends GetView<ProgressController> {
+class ProgressView extends StatelessWidget {
   const ProgressView({super.key});
+
+  ProgressController get controller => Get.isRegistered<ProgressController>()
+      ? Get.find<ProgressController>()
+      : Get.put(ProgressController());
 
   @override
   Widget build(BuildContext context) {

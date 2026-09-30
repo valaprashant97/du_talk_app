@@ -67,8 +67,9 @@ class HomeController extends GetxController {
     if (selectedTab.value != SidebarTab.sessions) {
       selectedTab.value = SidebarTab.sessions;
     }
-    if (Get.currentRoute == AppRoutes.interviewSession) {
-      Get.back();
+    if (Get.currentRoute == AppRoutes.interviewSession ||
+        Get.currentRoute == AppRoutes.reviewFeedback) {
+      Get.until((route) => route.settings.name == AppRoutes.home);
     }
   }
 
@@ -101,8 +102,9 @@ class HomeController extends GetxController {
         activeChatId.value = null;
       }
     }
-    if (Get.currentRoute == AppRoutes.interviewSession) {
-      Get.back();
+    if (Get.currentRoute == AppRoutes.interviewSession ||
+        Get.currentRoute == AppRoutes.reviewFeedback) {
+      Get.until((route) => route.settings.name == AppRoutes.home);
     }
   }
 

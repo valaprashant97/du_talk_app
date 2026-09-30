@@ -3,8 +3,12 @@ import 'package:get/get.dart';
 import '../controllers/profile_controller.dart';
 import '../../../core/typography/app_typography.dart';
 
-class ProfileView extends GetView<ProfileController> {
+class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
+
+  ProfileController get controller => Get.isRegistered<ProfileController>()
+      ? Get.find<ProfileController>()
+      : Get.put(ProfileController());
 
   @override
   Widget build(BuildContext context) {

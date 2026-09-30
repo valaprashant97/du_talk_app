@@ -397,4 +397,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Daily Fluency & Idioms'), findsNothing);
   });
+
+  testWidgets('Progress and Profile screens render safely without controller errors across tab switches', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialBinding: HomeBinding(),
+        getPages: AppPages.routes,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const HomeView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Switch to Progress
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Progress screen'), findsOneWidget);
+
+    // Switch to Profile
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Profile screen'), findsOneWidget);
+
+    // Switch back to Progress
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Progress screen'), findsOneWidget);
+
+    // Switch back to Profile
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('This is Profile screen'), findsOneWidget);
+  });
 }
+
