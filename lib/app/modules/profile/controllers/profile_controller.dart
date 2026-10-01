@@ -28,15 +28,15 @@ class ProfileController extends GetxController {
   final Rxn<DateTime> selectedDate = Rxn<DateTime>();
   final RxInt selectedCount = 0.obs;
 
-  /// Dynamic 12-month window: today is maxDate, 364 days ago is minDate
+  /// Full calendar year: January 1 to December 31
   DateTime get maxDate {
     final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
+    return DateTime(now.year, 12, 31);
   }
 
   DateTime get minDate {
     final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day).subtract(const Duration(days: 364));
+    return DateTime(now.year, 1, 1);
   }
 
   /// Calculates actual contribution entries from the app's session data

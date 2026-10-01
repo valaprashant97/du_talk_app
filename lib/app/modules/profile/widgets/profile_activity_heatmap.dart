@@ -88,7 +88,7 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
             ),
             const SizedBox(height: 3),
             Text(
-              'Practice sessions and interview activities over the last 12 months',
+              'Practice sessions and interview activities from January to December',
               style: AppTypography.cardSubtitle.copyWith(
                 color: secondaryTextColor,
               ),
@@ -161,7 +161,7 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
                           vertical: 8,
                         ),
                         showMonthLabels: true,
-                        weekdayLabel: WeekdayLabel.githubLike,
+                        weekdayLabel: WeekdayLabel.full,
                         startWeekday: DateTime.monday,
                         customColorScale: (value) =>
                             _getContributionColor(value, isDark),

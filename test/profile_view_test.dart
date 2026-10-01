@@ -107,10 +107,11 @@ void main() {
     // ProfileController dynamically reflects the updated total count
     expect(profileController.totalContributions, equals(6));
 
-    // Dynamic 12-month range calculations
-    expect(profileController.maxDate.day, equals(today.day));
-    expect(profileController.maxDate.month, equals(today.month));
-    expect(profileController.maxDate.year, equals(today.year));
+    // Calendar year range calculations (January 1 to December 31)
+    expect(profileController.minDate.month, equals(1));
+    expect(profileController.minDate.day, equals(1));
+    expect(profileController.maxDate.month, equals(12));
+    expect(profileController.maxDate.day, equals(31));
     expect(
       profileController.minDate.isBefore(profileController.maxDate),
       isTrue,
