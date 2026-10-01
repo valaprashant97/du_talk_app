@@ -40,63 +40,21 @@ class ProfileDetailsSection extends GetView<ProfileController> {
             // Section Card Header
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Student Information',
-                          style: AppTypography.sectionTitle.copyWith(
-                            color: primaryTextColor,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Official academic records and enrollment details',
-                          style: AppTypography.cardSubtitle.copyWith(
-                            color: secondaryTextColor,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Student Information',
+                    style: AppTypography.sectionTitle.copyWith(
+                      color: primaryTextColor,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.primary.withValues(alpha: 0.15)
-                          : AppColors.primaryMuted,
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: isDark ? 0.3 : 0.15),
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.lock_outline_rounded,
-                          size: 12,
-                          color: isDark ? AppColors.primaryLight : AppColors.primaryDark,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Read-Only',
-                          style: AppTypography.badgeText.copyWith(
-                            fontSize: 11,
-                            color: isDark
-                                ? AppColors.primaryLight
-                                : AppColors.primaryDark,
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 3),
+                  Text(
+                    'Official academic records and enrollment details',
+                    style: AppTypography.cardSubtitle.copyWith(
+                      color: secondaryTextColor,
                     ),
                   ),
                 ],

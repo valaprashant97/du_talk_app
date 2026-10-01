@@ -58,8 +58,8 @@ void main() {
     // Verify Avatar Initials
     expect(find.text('VP'), findsOneWidget);
 
-    // Verify Read-Only badge and ensure NO action buttons (Edit, Delete, Update, Save)
-    expect(find.text('Read-Only'), findsOneWidget);
+    // Verify Read-Only badge is removed and ensure NO action buttons (Edit, Delete, Update, Save)
+    expect(find.text('Read-Only'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Delete'), findsNothing);
     expect(find.text('Update'), findsNothing);
