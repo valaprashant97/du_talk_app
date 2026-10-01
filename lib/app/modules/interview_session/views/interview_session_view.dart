@@ -55,7 +55,6 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         Obx(
                           () => InterviewMainPanel(
                             selectedModulesText: marqueeText,
-                            startTimeText: controller.formattedStartTime,
                             elapsedTimeText: controller.formattedElapsedTimer,
                             questionText: questionText,
                             interviewerRole: interviewerRole,
@@ -71,7 +70,6 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                             () => InterviewTranscriptPanel(
                               isListening: controller.isListening.value,
                               timerText: controller.formattedElapsedTimer,
-                              startTimeText: controller.formattedStartTime,
                               onEndSession: controller.endSession,
                             ),
                           ),
@@ -91,7 +89,6 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         child: Obx(
                           () => InterviewMainPanel(
                             selectedModulesText: marqueeText,
-                            startTimeText: controller.formattedStartTime,
                             elapsedTimeText: controller.formattedElapsedTimer,
                             questionText: questionText,
                             interviewerRole: interviewerRole,
@@ -110,7 +107,6 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                           () => InterviewTranscriptPanel(
                             isListening: controller.isListening.value,
                             timerText: controller.formattedElapsedTimer,
-                            startTimeText: controller.formattedStartTime,
                             onEndSession: controller.endSession,
                           ),
                         ),

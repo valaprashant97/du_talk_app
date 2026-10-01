@@ -278,8 +278,8 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
     final actionIconColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-    final tooltipMessage = widget.chat.startTime != null && widget.chat.endTime != null
-        ? '${widget.chat.title}\nTime: ${widget.chat.formattedTimeRange} (${widget.chat.formattedDuration})'
+    final tooltipMessage = widget.chat.duration != Duration.zero
+        ? '${widget.chat.title} • ${widget.chat.formattedDuration}'
         : widget.chat.title;
 
     return MouseRegion(

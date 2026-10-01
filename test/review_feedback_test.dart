@@ -41,10 +41,15 @@ void main() {
     ReviewFeedbackBinding().dependencies();
     await tester.pumpAndSettle();
 
-    // Verify Title & Module badge
+    // Verify Title & Module badge & Duration icon
     expect(find.text('Review & Feedback'), findsOneWidget);
     expect(find.text('Mock Interview'), findsWidgets);
+    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
     expect(find.text('OVERALL'), findsOneWidget);
+
+    // Verify Start and End time are removed
+    expect(find.text('SESSION START'), findsNothing);
+    expect(find.text('SESSION END'), findsNothing);
 
     // Verify Interview mode specific 10 metrics
     expect(find.text('Confidence'), findsOneWidget);
@@ -62,11 +67,6 @@ void main() {
     expect(find.text('Key Strengths'), findsOneWidget);
     expect(find.text('Areas to Improve'), findsOneWidget);
     expect(find.text('Improvement Tips'), findsOneWidget);
-
-    // Verify Session Start and End time banner
-    expect(find.text('SESSION START'), findsOneWidget);
-    expect(find.text('SESSION END'), findsOneWidget);
-    expect(find.text('TOTAL DURATION'), findsOneWidget);
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
@@ -98,10 +98,15 @@ void main() {
     reviewCtrl.loadFeedbackData();
     await tester.pumpAndSettle();
 
-    // Verify Title & Module badge
+    // Verify Title & Module badge & Duration icon
     expect(find.text('Review & Feedback'), findsOneWidget);
     expect(find.text('English Conversation'), findsWidgets);
+    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
     expect(find.text('OVERALL'), findsOneWidget);
+
+    // Verify Start and End time are removed
+    expect(find.text('SESSION START'), findsNothing);
+    expect(find.text('SESSION END'), findsNothing);
 
     // Verify English Conversation mode specific 10 metrics
     expect(find.text('English Fluency'), findsOneWidget);
@@ -119,11 +124,6 @@ void main() {
     expect(find.text('Key Strengths'), findsOneWidget);
     expect(find.text('Areas to Improve'), findsOneWidget);
     expect(find.text('Improvement Tips'), findsOneWidget);
-
-    // Verify Session Start and End time banner
-    expect(find.text('SESSION START'), findsOneWidget);
-    expect(find.text('SESSION END'), findsOneWidget);
-    expect(find.text('TOTAL DURATION'), findsOneWidget);
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);

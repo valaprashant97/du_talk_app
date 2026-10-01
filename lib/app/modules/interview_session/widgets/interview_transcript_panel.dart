@@ -21,14 +21,12 @@ class TranscriptMessage {
 class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
   final String? timerText;
-  final String? startTimeText;
   final VoidCallback? onEndSession;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
     this.timerText,
-    this.startTimeText,
     this.onEndSession,
   });
 

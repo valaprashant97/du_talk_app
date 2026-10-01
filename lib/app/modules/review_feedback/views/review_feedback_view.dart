@@ -52,18 +52,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                               borderColor,
                             ),
 
-                            AppSpacing.h16,
-
-                            // Session Timing Banner (Start Time, End Time, Duration)
-                            _buildSessionTimingBanner(
-                              isDark,
-                              cardBg,
-                              borderColor,
-                              primaryTextColor,
-                              secondaryTextColor,
-                            ),
-
-                            AppSpacing.h20,
+                            AppSpacing.h24,
 
                             // 2. Overall Score Card
                             _buildOverallScoreCard(
@@ -204,6 +193,35 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                       ],
                     ),
                   ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                      border: Border.all(
+                        color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 13,
+                          color: isDark ? AppColors.primaryLight : AppColors.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          controller.formattedDuration,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? AppColors.primaryLight : AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -267,161 +285,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           ),
         ),
       ],
-    );
-  }
-
-  // --- SESSION TIMING BANNER (START, END & DURATION) ---
-  Widget _buildSessionTimingBanner(
-    bool isDark,
-    Color cardBg,
-    Color borderColor,
-    Color primaryTextColor,
-    Color secondaryTextColor,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161A24) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: Border.all(color: borderColor),
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 20,
-        runSpacing: 10,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  size: 16,
-                  color: AppColors.success,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'SESSION START',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    controller.formattedStartTime,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: primaryTextColor,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.stop_rounded,
-                  size: 16,
-                  color: AppColors.error,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'SESSION END',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    controller.formattedEndTime,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: primaryTextColor,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.timer_outlined,
-                  size: 16,
-                  color: isDark ? AppColors.primaryLight : AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'TOTAL DURATION',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    controller.formattedDuration,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? AppColors.primaryLight : AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 
