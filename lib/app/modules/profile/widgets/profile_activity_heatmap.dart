@@ -1,4 +1,6 @@
-import 'package:contribution_heatmap/contribution_heatmap.dart';
+import 'dart:math' as math;
+import 'package:contribution_heatmap/contribution_heatmap.dart'
+    hide ContributionHeatmap;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
@@ -6,8 +8,30 @@ import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
 import '../controllers/profile_controller.dart';
 
-class ProfileActivityHeatmap extends GetView<ProfileController> {
+class ProfileActivityHeatmap extends StatefulWidget {
   const ProfileActivityHeatmap({super.key});
+
+  @override
+  State<ProfileActivityHeatmap> createState() => _ProfileActivityHeatmapState();
+}
+
+class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
+  late final ScrollController _horizontalScrollController;
+  DateTime? _hoveredDate;
+  int _hoveredCount = 0;
+  Rect? _hoveredCellRect;
+
+  @override
+  void initState() {
+    super.initState();
+    _horizontalScrollController = ScrollController();
+  }
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
+  }
 
   Color _getContributionColor(int count, bool isDark) {
     if (count <= 0) {
@@ -16,7 +40,7 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
     return isDark ? const Color(0xFF22C55E) : const Color(0xFF242936);
   }
 
-  int _computeTotalColumns(DateTime minDate, DateTime maxDate) {
+  List<DateTime?> _buildDateSequence(DateTime minDate, DateTime maxDate) {
     final startWeekday = DateTime.monday;
     final diffStart = (minDate.weekday - startWeekday + 7) % 7;
     final firstDayAligned = DateTime.utc(
@@ -32,13 +56,57 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
       maxDate.day,
     ).add(Duration(days: diffEnd));
 
-    int count = 0;
+    final minUtc = DateTime.utc(minDate.year, minDate.month, minDate.day);
+    final maxUtc = DateTime.utc(maxDate.year, maxDate.month, maxDate.day);
+
+    final sequence = <DateTime?>[];
     DateTime cursor = firstDayAligned;
     while (!cursor.isAfter(lastDayAligned)) {
-      count++;
+      if (cursor.isBefore(minUtc) || cursor.isAfter(maxUtc)) {
+        sequence.add(null);
+      } else {
+        sequence.add(cursor);
+      }
       cursor = cursor.add(const Duration(days: 1));
     }
-    return (count / 7).ceil();
+    while (sequence.length % 7 != 0) {
+      sequence.add(null);
+    }
+    return sequence;
+  }
+
+  String _formatTooltipDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    const weekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
+    final weekday = weekdays[date.weekday - 1];
+    return '$weekday, ${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  String _formatContributionCount(int count) {
+    if (count == 0) return 'No practice activity';
+    if (count == 1) return '1 practice session';
+    return '$count practice sessions';
   }
 
   @override
@@ -55,10 +123,22 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
     final mutedTextColor =
         isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
-    final horizontalScrollController = ScrollController();
+    final controller = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>()
+        : Get.put(ProfileController());
 
     return Obx(() {
       final entries = controller.contributionEntries;
+      final minDate = controller.minDate;
+      final maxDate = controller.maxDate;
+      final dateSequence = _buildDateSequence(minDate, maxDate);
+      final totalCols = (dateSequence.length / 7).ceil();
+
+      final countMap = <DateTime, int>{
+        for (final entry in entries)
+          DateTime.utc(entry.date.year, entry.date.month, entry.date.day):
+              entry.count,
+      };
 
       return Container(
         width: double.infinity,
@@ -102,10 +182,6 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final availableWidth = constraints.maxWidth;
-                final totalCols = _computeTotalColumns(
-                  controller.minDate,
-                  controller.maxDate,
-                );
 
                 final weekdayStyle = TextStyle(
                   fontSize: 10,
@@ -113,16 +189,48 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
                   fontWeight: FontWeight.w500,
                 );
 
-                final textPainter = TextPainter(
-                  text: TextSpan(text: 'Wed', style: weekdayStyle),
-                  textDirection: TextDirection.ltr,
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout();
+                final monthStyle = TextStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
+                  fontWeight: FontWeight.w500,
+                );
 
-                final labelWidth = textPainter.width + 8.0;
+                final textScaler = MediaQuery.textScalerOf(context);
+
+                // Measure weekday label width
+                final weekdayNames = [
+                  'Mon',
+                  'Tue',
+                  'Wed',
+                  'Thu',
+                  'Fri',
+                  'Sat',
+                  'Sun'
+                ];
+                double maxWeekdayWidth = 0;
+                for (final name in weekdayNames) {
+                  final tp = TextPainter(
+                    text: TextSpan(text: name, style: weekdayStyle),
+                    textDirection: TextDirection.ltr,
+                    textScaler: textScaler,
+                  )..layout();
+                  maxWeekdayWidth = math.max(maxWeekdayWidth, tp.width);
+                }
+                final leftLabelWidth = maxWeekdayWidth + 8.0;
+
+                // Measure month label height
+                final monthTp = TextPainter(
+                  text: TextSpan(text: 'MMM', style: monthStyle),
+                  textDirection: TextDirection.ltr,
+                  textScaler: textScaler,
+                )..layout();
+                final topLabelHeight = monthTp.height + 6.0;
+
                 const horizontalPadding = 8.0; // padding 4 on left and right
                 final availableGridWidth =
-                    availableWidth - labelWidth - horizontalPadding;
+                    availableWidth - leftLabelWidth - horizontalPadding;
 
                 double cellSpacing = 3.0;
                 double cellSize = totalCols > 0
@@ -135,48 +243,218 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
                   cellSpacing = 3.0;
                 } else {
                   cellSpacing = (cellSize * 0.22).clamp(3.0, 5.0);
-                  cellSize = (availableGridWidth - (totalCols - 1) * cellSpacing) /
-                      totalCols;
+                  cellSize =
+                      (availableGridWidth - (totalCols - 1) * cellSpacing) /
+                          totalCols;
                 }
 
                 final cellRadius = (cellSize * 0.16).clamp(2.0, 4.0);
 
+                final totalHeatmapWidth = horizontalPadding +
+                    leftLabelWidth +
+                    totalCols * cellSize +
+                    (totalCols - 1) * cellSpacing;
+
+                void handleHover(Offset localPos) {
+                  final gridLeft = 4.0 + leftLabelWidth;
+                  final gridTop = 8.0 + topLabelHeight;
+
+                  final gridX = localPos.dx - gridLeft;
+                  final gridY = localPos.dy - gridTop;
+
+                  if (gridX < 0 || gridY < 0) {
+                    if (_hoveredDate != null) {
+                      setState(() {
+                        _hoveredDate = null;
+                        _hoveredCellRect = null;
+                      });
+                    }
+                    return;
+                  }
+
+                  final cellWithSpacing = cellSize + cellSpacing;
+                  final col = gridX ~/ cellWithSpacing;
+                  final row = gridY ~/ cellWithSpacing;
+
+                  if (col < 0 || col >= totalCols || row < 0 || row >= 7) {
+                    if (_hoveredDate != null) {
+                      setState(() {
+                        _hoveredDate = null;
+                        _hoveredCellRect = null;
+                      });
+                    }
+                    return;
+                  }
+
+                  final withinX = gridX - col * cellWithSpacing;
+                  final withinY = gridY - row * cellWithSpacing;
+
+                  if (withinX > cellSize || withinY > cellSize) {
+                    if (_hoveredDate != null) {
+                      setState(() {
+                        _hoveredDate = null;
+                        _hoveredCellRect = null;
+                      });
+                    }
+                    return;
+                  }
+
+                  final index = col * 7 + row;
+                  if (index >= dateSequence.length ||
+                      dateSequence[index] == null) {
+                    if (_hoveredDate != null) {
+                      setState(() {
+                        _hoveredDate = null;
+                        _hoveredCellRect = null;
+                      });
+                    }
+                    return;
+                  }
+
+                  final date = dateSequence[index]!;
+                  final dateKey = DateTime.utc(date.year, date.month, date.day);
+                  final count = countMap[dateKey] ?? 0;
+                  final rect = Rect.fromLTWH(
+                    gridLeft + col * cellWithSpacing,
+                    gridTop + row * cellWithSpacing,
+                    cellSize,
+                    cellSize,
+                  );
+
+                  if (_hoveredDate != date || _hoveredCellRect != rect) {
+                    setState(() {
+                      _hoveredDate = date;
+                      _hoveredCount = count;
+                      _hoveredCellRect = rect;
+                    });
+                  }
+                }
+
+                void handleExit() {
+                  if (_hoveredDate != null) {
+                    setState(() {
+                      _hoveredDate = null;
+                      _hoveredCellRect = null;
+                    });
+                  }
+                }
+
                 return Scrollbar(
-                  controller: horizontalScrollController,
+                  controller: _horizontalScrollController,
                   thumbVisibility: false,
                   child: SingleChildScrollView(
-                    controller: horizontalScrollController,
+                    controller: _horizontalScrollController,
                     scrollDirection: Axis.horizontal,
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: ContributionHeatmap(
-                        entries: entries,
-                        minDate: controller.minDate,
-                        maxDate: controller.maxDate,
-                        cellSize: cellSize,
-                        cellSpacing: cellSpacing,
-                        cellRadius: cellRadius,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 8,
-                        ),
-                        showMonthLabels: true,
-                        weekdayLabel: WeekdayLabel.full,
-                        startWeekday: DateTime.monday,
-                        customColorScale: (value) =>
-                            _getContributionColor(value, isDark),
-                        monthTextStyle: TextStyle(
-                          fontSize: (cellSize * 0.85).clamp(10.0, 13.0),
-                          color: isDark
-                              ? AppColors.darkTextSecondary
-                              : AppColors.lightTextSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        weekdayTextStyle: TextStyle(
-                          fontSize: (cellSize * 0.8).clamp(9.0, 12.0),
-                          color: mutedTextColor,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          MouseRegion(
+                            onHover: (event) =>
+                                handleHover(event.localPosition),
+                            onExit: (_) => handleExit(),
+                            child: ContributionHeatmap(
+                              entries: entries,
+                              minDate: minDate,
+                              maxDate: maxDate,
+                              cellSize: cellSize,
+                              cellSpacing: cellSpacing,
+                              cellRadius: cellRadius,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 8,
+                              ),
+                              showMonthLabels: true,
+                              weekdayLabel: WeekdayLabel.full,
+                              startWeekday: DateTime.monday,
+                              customColorScale: (value) =>
+                                  _getContributionColor(value, isDark),
+                              monthTextStyle: TextStyle(
+                                fontSize: (cellSize * 0.85).clamp(10.0, 13.0),
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.lightTextSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              weekdayTextStyle: TextStyle(
+                                fontSize: (cellSize * 0.8).clamp(9.0, 12.0),
+                                color: mutedTextColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              leftLabelWidth: leftLabelWidth,
+                              topLabelHeight: topLabelHeight,
+                              dateSequence: dateSequence,
+                            ),
+                          ),
+
+                          // --- HOVER TOOLTIP BALLOON ---
+                          if (_hoveredDate != null && _hoveredCellRect != null)
+                            Positioned(
+                              left: (_hoveredCellRect!.center.dx - 85).clamp(
+                                4.0,
+                                math.max(4.0, totalHeatmapWidth - 174),
+                              ),
+                              top: _hoveredCellRect!.top >= 52
+                                  ? _hoveredCellRect!.top - 50
+                                  : _hoveredCellRect!.bottom + 8,
+                              child: IgnorePointer(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1E2430)
+                                        : const Color(0xFF0F172A),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF374151)
+                                          : const Color(0xFF334155),
+                                      width: 1,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: isDark ? 0.45 : 0.25,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _formatTooltipDate(_hoveredDate!),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _formatContributionCount(_hoveredCount),
+                                        style: TextStyle(
+                                          color: _hoveredCount > 0
+                                              ? const Color(0xFF4ADE80)
+                                              : const Color(0xFF94A3B8),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -187,5 +465,228 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
         ),
       );
     });
+  }
+}
+
+/// Custom painted heatmap widget that strictly renders only valid Jan 1 - Dec 31 cells
+class ContributionHeatmap extends StatelessWidget {
+  final List<ContributionEntry> entries;
+  final DateTime minDate;
+  final DateTime maxDate;
+  final double cellSize;
+  final double cellSpacing;
+  final double cellRadius;
+  final EdgeInsets padding;
+  final bool showMonthLabels;
+  final WeekdayLabel weekdayLabel;
+  final int startWeekday;
+  final Color Function(int value) customColorScale;
+  final TextStyle monthTextStyle;
+  final TextStyle weekdayTextStyle;
+  final double leftLabelWidth;
+  final double topLabelHeight;
+  final List<DateTime?> dateSequence;
+
+  const ContributionHeatmap({
+    super.key,
+    required this.entries,
+    required this.minDate,
+    required this.maxDate,
+    required this.cellSize,
+    required this.cellSpacing,
+    required this.cellRadius,
+    required this.padding,
+    required this.showMonthLabels,
+    required this.weekdayLabel,
+    required this.startWeekday,
+    required this.customColorScale,
+    required this.monthTextStyle,
+    required this.weekdayTextStyle,
+    required this.leftLabelWidth,
+    required this.topLabelHeight,
+    required this.dateSequence,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final totalCols = (dateSequence.length / 7).ceil();
+    final gridWidth =
+        totalCols * cellSize + math.max(0, totalCols - 1) * cellSpacing;
+    final gridHeight = 7 * cellSize + 6 * cellSpacing;
+
+    final totalWidth = padding.horizontal + leftLabelWidth + gridWidth;
+    final totalHeight = padding.vertical + topLabelHeight + gridHeight;
+
+    final countMap = <DateTime, int>{
+      for (final entry in entries)
+        DateTime.utc(entry.date.year, entry.date.month, entry.date.day):
+            entry.count,
+    };
+
+    return CustomPaint(
+      size: Size(totalWidth, totalHeight),
+      painter: _ContributionHeatmapPainter(
+        dateSequence: dateSequence,
+        countMap: countMap,
+        minDate: minDate,
+        maxDate: maxDate,
+        cellSize: cellSize,
+        cellSpacing: cellSpacing,
+        cellRadius: cellRadius,
+        padding: padding,
+        showMonthLabels: showMonthLabels,
+        weekdayLabel: weekdayLabel,
+        startWeekday: startWeekday,
+        customColorScale: customColorScale,
+        monthTextStyle: monthTextStyle,
+        weekdayTextStyle: weekdayTextStyle,
+        leftLabelWidth: leftLabelWidth,
+        topLabelHeight: topLabelHeight,
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
+    );
+  }
+}
+
+class _ContributionHeatmapPainter extends CustomPainter {
+  final List<DateTime?> dateSequence;
+  final Map<DateTime, int> countMap;
+  final DateTime minDate;
+  final DateTime maxDate;
+  final double cellSize;
+  final double cellSpacing;
+  final double cellRadius;
+  final EdgeInsets padding;
+  final bool showMonthLabels;
+  final WeekdayLabel weekdayLabel;
+  final int startWeekday;
+  final Color Function(int value) customColorScale;
+  final TextStyle monthTextStyle;
+  final TextStyle weekdayTextStyle;
+  final double leftLabelWidth;
+  final double topLabelHeight;
+  final TextScaler textScaler;
+
+  _ContributionHeatmapPainter({
+    required this.dateSequence,
+    required this.countMap,
+    required this.minDate,
+    required this.maxDate,
+    required this.cellSize,
+    required this.cellSpacing,
+    required this.cellRadius,
+    required this.padding,
+    required this.showMonthLabels,
+    required this.weekdayLabel,
+    required this.startWeekday,
+    required this.customColorScale,
+    required this.monthTextStyle,
+    required this.weekdayTextStyle,
+    required this.leftLabelWidth,
+    required this.topLabelHeight,
+    required this.textScaler,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridOrigin =
+        Offset(padding.left + leftLabelWidth, padding.top + topLabelHeight);
+
+    // 1. Paint Weekday Labels (Mon, Tue, Wed, Thu, Fri, Sat, Sun)
+    final weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    for (int r = 0; r < 7; r++) {
+      final name = weekdayNames[r];
+      final tp = TextPainter(
+        text: TextSpan(text: name, style: weekdayTextStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout();
+
+      final y = gridOrigin.dy +
+          r * (cellSize + cellSpacing) +
+          (cellSize - tp.height) / 2;
+      tp.paint(canvas, Offset(padding.left, y));
+    }
+
+    // 2. Paint Month Labels (Jan, Feb, ..., Dec)
+    if (showMonthLabels) {
+      const monthNames = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ];
+      int lastPaintedMonth = -1;
+      final totalCols = dateSequence.length ~/ 7;
+
+      for (int c = 0; c < totalCols; c++) {
+        DateTime? firstValidDateInCol;
+        for (int r = 0; r < 7; r++) {
+          final idx = c * 7 + r;
+          if (idx < dateSequence.length && dateSequence[idx] != null) {
+            firstValidDateInCol = dateSequence[idx];
+            break;
+          }
+        }
+
+        if (firstValidDateInCol != null) {
+          final m = firstValidDateInCol.month;
+          if (m != lastPaintedMonth && firstValidDateInCol.day <= 7) {
+            lastPaintedMonth = m;
+            final mName = monthNames[m - 1];
+            final tp = TextPainter(
+              text: TextSpan(text: mName, style: monthTextStyle),
+              textDirection: TextDirection.ltr,
+              textScaler: textScaler,
+            )..layout();
+
+            final x = gridOrigin.dx + c * (cellSize + cellSpacing);
+            tp.paint(canvas, Offset(x, padding.top));
+          }
+        }
+      }
+    }
+
+    // 3. Paint Daily Activity Cells (STRICTLY ONLY for Jan 1 - Dec 31 dates, no other boxes!)
+    final paint = Paint()..isAntiAlias = true;
+    final rrectRadius = Radius.circular(cellRadius);
+
+    for (int i = 0; i < dateSequence.length; i++) {
+      final date = dateSequence[i];
+      if (date == null) continue; // SKIP! Other boxes are NOT drawn!
+
+      final c = i ~/ 7;
+      final r = i % 7;
+
+      final cellX = gridOrigin.dx + c * (cellSize + cellSpacing);
+      final cellY = gridOrigin.dy + r * (cellSize + cellSpacing);
+      final cellRect = Rect.fromLTWH(cellX, cellY, cellSize, cellSize);
+
+      final count =
+          countMap[DateTime.utc(date.year, date.month, date.day)] ?? 0;
+      paint.color = customColorScale(count);
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(cellRect, rrectRadius),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ContributionHeatmapPainter oldDelegate) {
+    return oldDelegate.cellSize != cellSize ||
+        oldDelegate.cellSpacing != cellSpacing ||
+        oldDelegate.countMap != countMap ||
+        oldDelegate.minDate != minDate ||
+        oldDelegate.maxDate != maxDate;
   }
 }
