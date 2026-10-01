@@ -16,6 +16,31 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
     return isDark ? const Color(0xFF22C55E) : const Color(0xFF242936);
   }
 
+  int _computeTotalColumns(DateTime minDate, DateTime maxDate) {
+    final startWeekday = DateTime.monday;
+    final diffStart = (minDate.weekday - startWeekday + 7) % 7;
+    final firstDayAligned = DateTime.utc(
+      minDate.year,
+      minDate.month,
+      minDate.day,
+    ).subtract(Duration(days: diffStart));
+
+    final diffEnd = (startWeekday + 6 - maxDate.weekday + 7) % 7;
+    final lastDayAligned = DateTime.utc(
+      maxDate.year,
+      maxDate.month,
+      maxDate.day,
+    ).add(Duration(days: diffEnd));
+
+    int count = 0;
+    DateTime cursor = firstDayAligned;
+    while (!cursor.isAfter(lastDayAligned)) {
+      count++;
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    return (count / 7).ceil();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -74,45 +99,89 @@ class ProfileActivityHeatmap extends GetView<ProfileController> {
             AppSpacing.h12,
 
             // --- CONTRIBUTION HEATMAP VIEWPORT ---
-            Scrollbar(
-              controller: horizontalScrollController,
-              thumbVisibility: false,
-              child: SingleChildScrollView(
-                controller: horizontalScrollController,
-                scrollDirection: Axis.horizontal,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: ContributionHeatmap(
-                    entries: entries,
-                    minDate: controller.minDate,
-                    maxDate: controller.maxDate,
-                    cellSize: 12.0,
-                    cellSpacing: 3.0,
-                    cellRadius: 2.0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    showMonthLabels: true,
-                    weekdayLabel: WeekdayLabel.githubLike,
-                    startWeekday: DateTime.monday,
-                    customColorScale: (value) =>
-                        _getContributionColor(value, isDark),
-                    monthTextStyle: TextStyle(
-                      fontSize: 11,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    weekdayTextStyle: TextStyle(
-                      fontSize: 10,
-                      color: mutedTextColor,
-                      fontWeight: FontWeight.w500,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final availableWidth = constraints.maxWidth;
+                final totalCols = _computeTotalColumns(
+                  controller.minDate,
+                  controller.maxDate,
+                );
+
+                final weekdayStyle = TextStyle(
+                  fontSize: 10,
+                  color: mutedTextColor,
+                  fontWeight: FontWeight.w500,
+                );
+
+                final textPainter = TextPainter(
+                  text: TextSpan(text: 'Wed', style: weekdayStyle),
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout();
+
+                final labelWidth = textPainter.width + 8.0;
+                const horizontalPadding = 8.0; // padding 4 on left and right
+                final availableGridWidth =
+                    availableWidth - labelWidth - horizontalPadding;
+
+                double cellSpacing = 3.0;
+                double cellSize = totalCols > 0
+                    ? (availableGridWidth - (totalCols - 1) * cellSpacing) /
+                        totalCols
+                    : 12.0;
+
+                if (cellSize < 12.0 || availableGridWidth <= 0) {
+                  cellSize = 12.0;
+                  cellSpacing = 3.0;
+                } else {
+                  cellSpacing = (cellSize * 0.22).clamp(3.0, 5.0);
+                  cellSize = (availableGridWidth - (totalCols - 1) * cellSpacing) /
+                      totalCols;
+                }
+
+                final cellRadius = (cellSize * 0.16).clamp(2.0, 4.0);
+
+                return Scrollbar(
+                  controller: horizontalScrollController,
+                  thumbVisibility: false,
+                  child: SingleChildScrollView(
+                    controller: horizontalScrollController,
+                    scrollDirection: Axis.horizontal,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: ContributionHeatmap(
+                        entries: entries,
+                        minDate: controller.minDate,
+                        maxDate: controller.maxDate,
+                        cellSize: cellSize,
+                        cellSpacing: cellSpacing,
+                        cellRadius: cellRadius,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 8,
+                        ),
+                        showMonthLabels: true,
+                        weekdayLabel: WeekdayLabel.githubLike,
+                        startWeekday: DateTime.monday,
+                        customColorScale: (value) =>
+                            _getContributionColor(value, isDark),
+                        monthTextStyle: TextStyle(
+                          fontSize: (cellSize * 0.85).clamp(10.0, 13.0),
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.lightTextSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        weekdayTextStyle: TextStyle(
+                          fontSize: (cellSize * 0.8).clamp(9.0, 12.0),
+                          color: mutedTextColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),
