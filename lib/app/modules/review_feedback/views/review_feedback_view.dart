@@ -64,19 +64,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                               secondaryTextColor,
                             ),
 
-                            AppSpacing.h32,
-
-                            // 3. Performance Breakdown Section
-                            _buildSectionHeader(
-                              title: 'Performance Breakdown',
-                              subtitle: controller.currentModule.value == PracticeModule.mockInterview
-                                  ? 'Detailed evaluation of your interview responses across 10 core competencies.'
-                                  : 'Comprehensive analysis of your spoken English proficiency across 10 key metrics.',
-                              primaryTextColor: primaryTextColor,
-                              secondaryTextColor: secondaryTextColor,
-                            ),
-
-                            AppSpacing.h16,
+                            AppSpacing.h24,
 
                             // Metrics Grid
                             _buildMetricsGrid(
@@ -88,19 +76,9 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                               secondaryTextColor,
                             ),
 
-                            AppSpacing.h32,
+                            AppSpacing.h24,
 
-                            // 4. Insights Section (Strengths, Areas to Improve, Tips)
-                            _buildSectionHeader(
-                              title: 'Performance Insights & Guidance',
-                              subtitle:
-                                  'Actionable observations to help you refine your performance for subsequent sessions.',
-                              primaryTextColor: primaryTextColor,
-                              secondaryTextColor: secondaryTextColor,
-                            ),
-
-                            AppSpacing.h16,
-
+                            // Insights Section (Strengths, Areas to Improve, Tips)
                             _buildInsightsSection(
                               isDark,
                               isWide,
@@ -468,37 +446,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           style: TextStyle(
             fontSize: 14,
             height: 1.5,
-            color: secondaryTextColor,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- SECTION HEADER ---
-  Widget _buildSectionHeader({
-    required String title,
-    required String subtitle,
-    required Color primaryTextColor,
-    required Color secondaryTextColor,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
-            color: primaryTextColor,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 12.5,
             color: secondaryTextColor,
           ),
         ),
