@@ -53,6 +53,8 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                             ),
 
                             AppSpacing.h24,
+                            Divider(height: 1, thickness: 1, color: borderColor),
+                            AppSpacing.h24,
 
                             // 2. Overall Score Card
                             _buildOverallScoreCard(
