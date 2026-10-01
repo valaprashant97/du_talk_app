@@ -59,7 +59,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                             // 2. Overall Score Card
                             _buildOverallScoreCard(
                               isDark,
-                              isWide,
+                              isMedium,
                               cardBg,
                               borderColor,
                               primaryTextColor,
@@ -122,9 +122,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     Color secondaryTextColor,
     Color borderColor,
   ) {
-    final module = controller.currentModule.value;
-    final isInterview = module == PracticeModule.mockInterview;
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -132,84 +129,21 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    'Review & Feedback',
-                    style: TextStyle(
-                      fontSize: isMedium ? 26 : 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: primaryTextColor,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isInterview ? Icons.business_center_rounded : Icons.translate_rounded,
-                          size: 13,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          module.title,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                      border: Border.all(
-                        color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.timer_outlined,
-                          size: 13,
-                          color: isDark ? AppColors.primaryLight : AppColors.primary,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          controller.formattedDuration,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? AppColors.primaryLight : AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              Text(
+                'Review & Feedback',
+                style: TextStyle(
+                  fontSize: isMedium ? 26 : 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                  color: primaryTextColor,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
-                controller.sessionSubtitle.value,
+                'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w400,
                   color: secondaryTextColor,
                 ),
               ),
@@ -271,7 +205,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
   // --- OVERALL SCORE CARD ---
   Widget _buildOverallScoreCard(
     bool isDark,
-    bool isWide,
+    bool isMedium,
     Color cardBg,
     Color borderColor,
     Color primaryTextColor,
@@ -295,7 +229,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           ),
         ],
       ),
-      child: isWide
+      child: isMedium
           ? Row(
               children: [
                 _buildScoreCircle(score, scoreColor, isDark),
@@ -305,6 +239,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                     primaryTextColor,
                     secondaryTextColor,
                     scoreColor,
+                    borderColor,
                     isDark,
                   ),
                 ),
@@ -313,55 +248,106 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    _buildScoreCircle(score, scoreColor, isDark),
-                    AppSpacing.w20,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: scoreColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                              border: Border.all(color: scoreColor.withValues(alpha: 0.3)),
-                            ),
-                            child: Text(
-                              controller.overallGrade.value,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: scoreColor,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            controller.sessionRoleOrTopic.value,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: primaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                _buildScoreCircle(score, scoreColor, isDark),
                 AppSpacing.h16,
-                Text(
-                  controller.performanceSummary.value,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: secondaryTextColor,
-                  ),
+                _buildScoreDetails(
+                  primaryTextColor,
+                  secondaryTextColor,
+                  scoreColor,
+                  borderColor,
+                  isDark,
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _buildScoreBadges(
+    Color scoreColor,
+    Color borderColor,
+    bool isDark,
+  ) {
+    final module = controller.currentModule.value;
+    final isInterview = module == PracticeModule.mockInterview;
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: scoreColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+            border: Border.all(color: scoreColor.withValues(alpha: 0.3)),
+          ),
+          child: Text(
+            controller.overallGrade.value,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: scoreColor,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isInterview ? Icons.business_center_rounded : Icons.translate_rounded,
+                size: 13,
+                color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                module.title,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+            border: Border.all(
+              color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.timer_outlined,
+                size: 13,
+                color: isDark ? AppColors.primaryLight : AppColors.primary,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                controller.formattedDuration,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -408,46 +394,29 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     Color primaryTextColor,
     Color secondaryTextColor,
     Color scoreColor,
+    Color borderColor,
     bool isDark,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: scoreColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                border: Border.all(color: scoreColor.withValues(alpha: 0.3)),
-              ),
-              child: Text(
-                controller.overallGrade.value,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: scoreColor,
-                ),
-              ),
-            ),
-            AppSpacing.w12,
-            Text(
-              controller.sessionRoleOrTopic.value,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: primaryTextColor,
-              ),
-            ),
-          ],
-        ),
+        _buildScoreBadges(scoreColor, borderColor, isDark),
         const SizedBox(height: 10),
         Text(
-          controller.performanceSummary.value,
+          controller.sessionRoleOrTopic.value,
           style: TextStyle(
-            fontSize: 14,
-            height: 1.5,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: primaryTextColor,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          controller.sessionSubtitle.value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
             color: secondaryTextColor,
           ),
         ),
