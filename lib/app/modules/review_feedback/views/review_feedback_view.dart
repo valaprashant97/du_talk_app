@@ -182,10 +182,8 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        OutlinedButton.icon(
+        OutlinedButton(
           onPressed: controller.backToHome,
-          icon: const Icon(Icons.home_outlined, size: 16),
-          label: const Text('Back to Home'),
           style: OutlinedButton.styleFrom(
             foregroundColor: primaryTextColor,
             side: BorderSide(color: borderColor),
@@ -194,12 +192,11 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             ),
           ),
+          child: const Text('Back to Home'),
         ),
         const SizedBox(width: 10),
-        ElevatedButton.icon(
+        ElevatedButton(
           onPressed: controller.viewSessionChat,
-          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
-          label: const Text('View Session/Chat'),
           style: ElevatedButton.styleFrom(
             backgroundColor: isDark ? const Color(0xFF222736) : AppColors.primary,
             foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
@@ -212,6 +209,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               ),
             ),
           ),
+          child: const Text('Remaining Session'),
         ),
       ],
     );

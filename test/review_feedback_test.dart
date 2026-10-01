@@ -70,7 +70,7 @@ void main() {
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
-    expect(find.text('View Session/Chat'), findsWidgets);
+    expect(find.text('Remaining Session'), findsWidgets);
   });
 
   testWidgets('ReviewFeedbackView renders correctly for English Conversation mode', (tester) async {
@@ -127,6 +127,6 @@ void main() {
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
-    expect(find.text('View Session/Chat'), findsWidgets);
+    expect(find.text('Remaining Session'), findsWidgets);
   });
 }
