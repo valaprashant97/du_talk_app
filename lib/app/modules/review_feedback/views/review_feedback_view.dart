@@ -90,16 +90,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                               secondaryTextColor,
                             ),
 
-                            AppSpacing.h32,
-
-                            // 5. Bottom Navigation Actions
-                            _buildBottomActionBar(
-                              isDark,
-                              primaryTextColor,
-                              borderColor,
-                            ),
-
-                            AppSpacing.h16,
+                             AppSpacing.h16,
                           ],
                         );
                       }),
@@ -122,17 +113,46 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     Color secondaryTextColor,
     Color borderColor,
   ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
+    return isMedium
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Review & Feedback',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: primaryTextColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w400,
+                        color: secondaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              _buildActionButtons(isDark, primaryTextColor, borderColor),
+            ],
+          )
+        : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Review & Feedback',
                 style: TextStyle(
-                  fontSize: isMedium ? 26 : 22,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
                   color: primaryTextColor,
@@ -142,20 +162,15 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               Text(
                 'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w400,
                   color: secondaryTextColor,
                 ),
               ),
+              const SizedBox(height: 12),
+              _buildActionButtons(isDark, primaryTextColor, borderColor),
             ],
-          ),
-        ),
-        if (isMedium) ...[
-          const SizedBox(width: 16),
-          _buildActionButtons(isDark, primaryTextColor, borderColor),
-        ],
-      ],
-    );
+          );
   }
 
   // --- TOP ACTION BUTTONS ---
@@ -684,55 +699,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- BOTTOM ACTION BAR ---
-  Widget _buildBottomActionBar(
-    bool isDark,
-    Color primaryTextColor,
-    Color borderColor,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      alignment: Alignment.center,
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 14,
-        runSpacing: 10,
-        children: [
-          OutlinedButton.icon(
-            onPressed: controller.backToHome,
-            icon: const Icon(Icons.home_outlined, size: 17),
-            label: const Text('Back to Home'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: primaryTextColor,
-              side: BorderSide(color: borderColor),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              ),
-            ),
-          ),
-          ElevatedButton.icon(
-            onPressed: controller.viewSessionChat,
-            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-            label: const Text('View Session/Chat'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF222736) : AppColors.primary,
-              foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF333B50) : const Color(0xFF384054),
-                ),
               ),
             ),
           ),
