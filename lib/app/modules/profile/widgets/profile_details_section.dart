@@ -16,10 +16,14 @@ class ProfileDetailsSection extends GetView<ProfileController> {
 
     final cardBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final primaryTextColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final primaryTextColor =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryTextColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Obx(() {
+      final profile = controller.profile.value;
+
       return Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -67,37 +71,95 @@ class ProfileDetailsSection extends GetView<ProfileController> {
               color: borderColor,
             ),
 
-            // Profile Information Rows
-            ProfileInfoTile(
-              icon: Icons.person_outline_rounded,
-              label: 'Full Name',
-              value: controller.fullName,
-            ),
-            ProfileInfoTile(
-              icon: Icons.school_outlined,
-              label: 'Programme',
-              value: controller.programme,
-            ),
-            ProfileInfoTile(
-              icon: Icons.badge_outlined,
-              label: 'En No.',
-              value: controller.enrollmentNo,
-            ),
-            ProfileInfoTile(
-              icon: Icons.auto_stories_outlined,
-              label: 'Sem',
-              value: controller.semester,
-            ),
-            ProfileInfoTile(
-              icon: Icons.group_work_outlined,
-              label: 'Batch',
-              value: controller.batch,
-            ),
-            ProfileInfoTile(
-              icon: Icons.format_list_numbered_rounded,
-              label: 'Roll No.',
-              value: controller.rollNo,
-              showDivider: false,
+            // Profile Information 2-Column Grid Rows
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Column(
+                children: [
+                  // Row 1: Full Name & Sem
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.person_outline_rounded,
+                          label: 'Full Name',
+                          value: profile.fullName,
+                          showDivider: false,
+                        ),
+                      ),
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.auto_stories_outlined,
+                          label: 'Sem',
+                          value: profile.semester,
+                          showDivider: false,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppSpacing.lg,
+                    endIndent: AppSpacing.lg,
+                    color: borderColor,
+                  ),
+
+                  // Row 2: Programme & Batch
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.school_outlined,
+                          label: 'Programme',
+                          value: profile.programme,
+                          showDivider: false,
+                        ),
+                      ),
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.group_work_outlined,
+                          label: 'Batch',
+                          value: profile.batch,
+                          showDivider: false,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppSpacing.lg,
+                    endIndent: AppSpacing.lg,
+                    color: borderColor,
+                  ),
+
+                  // Row 3: En No. & Roll No.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.badge_outlined,
+                          label: 'En No.',
+                          value: profile.enrollmentNo,
+                          showDivider: false,
+                        ),
+                      ),
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.format_list_numbered_rounded,
+                          label: 'Roll No.',
+                          value: profile.rollNo,
+                          showDivider: false,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
