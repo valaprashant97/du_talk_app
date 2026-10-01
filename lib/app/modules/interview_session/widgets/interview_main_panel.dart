@@ -10,6 +10,8 @@ class InterviewMainPanel extends StatefulWidget {
   final int totalQuestions;
   final String interviewerRole;
   final String? selectedModulesText;
+  final String? startTimeText;
+  final String? elapsedTimeText;
   final ValueChanged<bool>? onMicToggle;
 
   const InterviewMainPanel({
@@ -20,6 +22,8 @@ class InterviewMainPanel extends StatefulWidget {
     this.totalQuestions = 8,
     this.interviewerRole = 'Interviewer',
     this.selectedModulesText,
+    this.startTimeText,
+    this.elapsedTimeText,
     this.onMicToggle,
   });
 
@@ -100,6 +104,11 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                     'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart',
                 isDark: isDark,
               ),
+
+              if (widget.startTimeText != null || widget.elapsedTimeText != null) ...[
+                AppSpacing.h12,
+                _buildSessionTimeBadge(isDark, borderColor, primaryTextColor, secondaryTextColor),
+              ],
 
               AppSpacing.h20,
 
@@ -236,6 +245,70 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSessionTimeBadge(
+    bool isDark,
+    Color borderColor,
+    Color primaryTextColor,
+    Color secondaryTextColor,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.startTimeText != null) ...[
+            Container(
+              width: 7,
+              height: 7,
+              decoration: const BoxDecoration(
+                color: AppColors.success,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              'Started: ${widget.startTimeText}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: secondaryTextColor,
+              ),
+            ),
+          ],
+          if (widget.startTimeText != null && widget.elapsedTimeText != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '•',
+                style: TextStyle(color: secondaryTextColor),
+              ),
+            ),
+          if (widget.elapsedTimeText != null) ...[
+            Icon(
+              Icons.timer_outlined,
+              size: 13,
+              color: isDark ? AppColors.primaryLight : AppColors.primary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              widget.elapsedTimeText!,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.primaryLight : AppColors.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

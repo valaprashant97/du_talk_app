@@ -20,11 +20,15 @@ class TranscriptMessage {
 
 class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
+  final String? timerText;
+  final String? startTimeText;
   final VoidCallback? onEndSession;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
+    this.timerText,
+    this.startTimeText,
     this.onEndSession,
   });
 
@@ -228,6 +232,40 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
               ],
             ),
           ),
+
+          if (widget.timerText != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 11,
+                    color: secondaryTextColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    widget.timerText!,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                      color: primaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const Spacer(),
 

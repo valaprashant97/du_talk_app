@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/date_time_utils.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
@@ -29,10 +30,23 @@ class ReviewFeedbackController extends GetxController {
   final RxString sessionRoleOrTopic = ''.obs;
   final RxString sessionSubtitle = ''.obs;
 
+  final Rxn<DateTime> sessionStartTime = Rxn<DateTime>();
+  final Rxn<DateTime> sessionEndTime = Rxn<DateTime>();
+  final Rx<Duration> sessionDuration = Duration.zero.obs;
+
   final RxList<FeedbackMetric> metrics = <FeedbackMetric>[].obs;
   final RxList<String> keyStrengths = <String>[].obs;
   final RxList<String> areasToImprove = <String>[].obs;
   final RxList<String> improvementTips = <String>[].obs;
+
+  String get formattedStartTime =>
+      DateTimeUtils.formatTime(sessionStartTime.value);
+  String get formattedEndTime =>
+      DateTimeUtils.formatTime(sessionEndTime.value);
+  String get formattedDuration =>
+      DateTimeUtils.formatDurationReadable(sessionDuration.value);
+  String get formattedTimeRange =>
+      DateTimeUtils.formatTimeRange(sessionStartTime.value, sessionEndTime.value);
 
   @override
   void onInit() {
@@ -46,11 +60,37 @@ class ReviewFeedbackController extends GetxController {
       sessionCtrl = Get.find<SessionController>();
     }
 
+    // Extract start and end times if passed via arguments
+    if (Get.arguments is Map) {
+      final map = Get.arguments as Map;
+      if (map['startTime'] is DateTime) {
+        sessionStartTime.value = map['startTime'] as DateTime;
+      }
+      if (map['endTime'] is DateTime) {
+        sessionEndTime.value = map['endTime'] as DateTime;
+      }
+      if (map['duration'] is Duration) {
+        sessionDuration.value = map['duration'] as Duration;
+      }
+    }
+
+    final now = DateTime.now();
+    sessionEndTime.value ??= now;
+    sessionStartTime.value ??=
+        now.subtract(const Duration(minutes: 14, seconds: 35));
+    if (sessionDuration.value == Duration.zero &&
+        sessionStartTime.value != null &&
+        sessionEndTime.value != null) {
+      sessionDuration.value =
+          sessionEndTime.value!.difference(sessionStartTime.value!);
+    }
+
     // Determine active module
     PracticeModule module = PracticeModule.mockInterview;
     if (Get.arguments is PracticeModule) {
       module = Get.arguments as PracticeModule;
-    } else if (Get.arguments is Map && Get.arguments['module'] is PracticeModule) {
+    } else if (Get.arguments is Map &&
+        Get.arguments['module'] is PracticeModule) {
       module = Get.arguments['module'] as PracticeModule;
     } else if (sessionCtrl != null) {
       module = sessionCtrl.selectedModule.value;

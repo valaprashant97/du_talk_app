@@ -63,6 +63,11 @@ void main() {
     expect(find.text('Areas to Improve'), findsOneWidget);
     expect(find.text('Improvement Tips'), findsOneWidget);
 
+    // Verify Session Start and End time banner
+    expect(find.text('SESSION START'), findsOneWidget);
+    expect(find.text('SESSION END'), findsOneWidget);
+    expect(find.text('TOTAL DURATION'), findsOneWidget);
+
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
     expect(find.text('View Session/Chat'), findsWidgets);
@@ -114,6 +119,11 @@ void main() {
     expect(find.text('Key Strengths'), findsOneWidget);
     expect(find.text('Areas to Improve'), findsOneWidget);
     expect(find.text('Improvement Tips'), findsOneWidget);
+
+    // Verify Session Start and End time banner
+    expect(find.text('SESSION START'), findsOneWidget);
+    expect(find.text('SESSION END'), findsOneWidget);
+    expect(find.text('TOTAL DURATION'), findsOneWidget);
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);

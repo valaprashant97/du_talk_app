@@ -4,7 +4,6 @@ import '../controllers/interview_session_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../data/enums/practice_enums.dart';
-import '../../../routes/app_routes.dart';
 import '../../home/widgets/desktop_sidebar.dart';
 import '../../session/controllers/session_controller.dart';
 import '../widgets/interview_main_panel.dart';
@@ -53,13 +52,17 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       children: [
-                        InterviewMainPanel(
-                          selectedModulesText: marqueeText,
-                          questionText: questionText,
-                          interviewerRole: interviewerRole,
-                          questionNumber: 3,
-                          totalQuestions: 8,
-                          onMicToggle: controller.toggleListening,
+                        Obx(
+                          () => InterviewMainPanel(
+                            selectedModulesText: marqueeText,
+                            startTimeText: controller.formattedStartTime,
+                            elapsedTimeText: controller.formattedElapsedTimer,
+                            questionText: questionText,
+                            interviewerRole: interviewerRole,
+                            questionNumber: 3,
+                            totalQuestions: 8,
+                            onMicToggle: controller.toggleListening,
+                          ),
                         ),
                         AppSpacing.h16,
                         SizedBox(
@@ -67,8 +70,9 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                           child: Obx(
                             () => InterviewTranscriptPanel(
                               isListening: controller.isListening.value,
-                              onEndSession: () =>
-                                  Get.toNamed(AppRoutes.reviewFeedback),
+                              timerText: controller.formattedElapsedTimer,
+                              startTimeText: controller.formattedStartTime,
+                              onEndSession: controller.endSession,
                             ),
                           ),
                         ),
@@ -84,13 +88,17 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                     children: [
                       Expanded(
                         flex: 6,
-                        child: InterviewMainPanel(
-                          selectedModulesText: marqueeText,
-                          questionText: questionText,
-                          interviewerRole: interviewerRole,
-                          questionNumber: 3,
-                          totalQuestions: 8,
-                          onMicToggle: controller.toggleListening,
+                        child: Obx(
+                          () => InterviewMainPanel(
+                            selectedModulesText: marqueeText,
+                            startTimeText: controller.formattedStartTime,
+                            elapsedTimeText: controller.formattedElapsedTimer,
+                            questionText: questionText,
+                            interviewerRole: interviewerRole,
+                            questionNumber: 3,
+                            totalQuestions: 8,
+                            onMicToggle: controller.toggleListening,
+                          ),
                         ),
                       ),
 
@@ -101,8 +109,9 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         child: Obx(
                           () => InterviewTranscriptPanel(
                             isListening: controller.isListening.value,
-                            onEndSession: () =>
-                                Get.toNamed(AppRoutes.reviewFeedback),
+                            timerText: controller.formattedElapsedTimer,
+                            startTimeText: controller.formattedStartTime,
+                            onEndSession: controller.endSession,
                           ),
                         ),
                       ),

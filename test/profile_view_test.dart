@@ -1,5 +1,3 @@
-import 'package:contribution_heatmap/contribution_heatmap.dart'
-    hide ContributionHeatmap;
 import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
 import 'package:du_talk_app/app/data/models/chat_session_item.dart';
