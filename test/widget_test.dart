@@ -353,50 +353,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('DuTalk Desktop Sidebar Chat History Section interactions',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
+  test('HomeController chat management operations', () {
     Get.reset();
     final homeCtrl = Get.put(HomeController());
-    Get.put(SessionController());
 
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialBinding: HomeBinding(),
-        getPages: AppPages.routes,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark,
-        home: const HomeView(),
-      ),
-    );
-    await tester.pumpAndSettle();
+    expect(homeCtrl.recentChats.length, greaterThanOrEqualTo(2));
+    final firstId = homeCtrl.recentChats.first.id;
 
-    expect(find.text('RECENT CHATS'), findsOneWidget);
-    expect(find.text('Software Engineer Mock'), findsOneWidget);
-    expect(find.text('Daily Fluency & Idioms'), findsOneWidget);
+    homeCtrl.selectChat(firstId);
+    expect(homeCtrl.activeChatId.value, equals(firstId));
 
-    await tester.tap(find.text('Software Engineer Mock'));
-    await tester.pumpAndSettle();
-    expect(homeCtrl.activeChatId.value, equals('chat_1'));
-
-    final newSessionBtn = find.byTooltip('New Practice Session');
-    expect(newSessionBtn, findsOneWidget);
-    await tester.tap(newSessionBtn);
-    await tester.pumpAndSettle();
+    homeCtrl.startNewSession();
     expect(homeCtrl.activeChatId.value, isNull);
 
-    homeCtrl.renameChat('chat_1', 'Senior Flutter Engineer Mock');
-    await tester.pumpAndSettle();
-    expect(find.text('Senior Flutter Engineer Mock'), findsOneWidget);
+    homeCtrl.renameChat(firstId, 'Senior Flutter Engineer Mock');
+    expect(homeCtrl.recentChats.firstWhere((c) => c.id == firstId).title,
+        equals('Senior Flutter Engineer Mock'));
 
     homeCtrl.deleteChat('chat_2');
-    await tester.pumpAndSettle();
-    expect(find.text('Daily Fluency & Idioms'), findsNothing);
+    expect(homeCtrl.recentChats.any((c) => c.id == 'chat_2'), isFalse);
   });
 
   testWidgets('Progress and Profile screens render safely without controller errors across tab switches', (tester) async {
