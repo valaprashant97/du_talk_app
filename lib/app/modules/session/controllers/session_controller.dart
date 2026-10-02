@@ -66,7 +66,7 @@ class SessionController extends GetxController {
   final RxString selectedEducation = 'B.Tech (CSE)'.obs;
   final Rx<InterviewType> selectedInterviewType = InterviewType.technical.obs;
   final RxString targetJobRole = 'Software Engineer'.obs;
-  final TextEditingController targetCompanyController = TextEditingController();
+  TextEditingController targetCompanyController = TextEditingController();
   final RxSet<String> selectedSoftSkills = <String>{
     'Communication',
     'Problem Solving',
@@ -91,7 +91,7 @@ class SessionController extends GetxController {
   ];
 
   final RxString selectedTopic = 'Daily Life'.obs;
-  final TextEditingController customTopicController = TextEditingController();
+  TextEditingController customTopicController = TextEditingController();
   final Rx<AiPersonality> selectedPersonality = AiPersonality.friendly.obs;
   final Rx<LanguageDialect> selectedDialect = LanguageDialect.english.obs;
   final Rx<CorrectionMode> selectedCorrectionMode =
@@ -103,6 +103,13 @@ class SessionController extends GetxController {
   final Rx<DifficultyLevel> englishDifficulty = DifficultyLevel.intermediate.obs;
 
   final RxBool isStarting = false.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    targetCompanyController = TextEditingController();
+    customTopicController = TextEditingController();
+  }
 
   void selectModule(PracticeModule module) {
     if (selectedModule.value != module) {

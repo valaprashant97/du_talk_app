@@ -412,6 +412,26 @@ void main() {
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
+
+    // Switch back to Sessions and verify text fields work without disposed controller errors
+    await tester.tap(find.text('Sessions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Start Practice Session'), findsOneWidget);
+    expect(find.text('Target Company (Optional)'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Google');
+    await tester.pumpAndSettle();
+    expect(find.text('Google'), findsOneWidget);
+
+    // Switch to Progress and then back to Sessions
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent Feedback'), findsOneWidget);
+
+    await tester.tap(find.text('Sessions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Start Practice Session'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
   });
 }
 

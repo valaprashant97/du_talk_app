@@ -8,10 +8,10 @@ import '../../settings/controllers/settings_controller.dart';
 class HomeBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<HomeController>(() => HomeController(), fenix: true);
-    Get.lazyPut<SessionController>(() => SessionController(), fenix: true);
-    Get.lazyPut<ProgressController>(() => ProgressController(), fenix: true);
-    Get.lazyPut<ProfileController>(() => ProfileController(), fenix: true);
-    Get.lazyPut<SettingsController>(() => SettingsController(), fenix: true);
+    Get.put<HomeController>(HomeController(), permanent: true);
+    Get.put<SessionController>(SessionController(), permanent: true);
+    Get.put<ProgressController>(ProgressController(), permanent: true);
+    Get.put<ProfileController>(ProfileController(), permanent: true);
+    Get.put<SettingsController>(SettingsController(), permanent: true);
   }
 }

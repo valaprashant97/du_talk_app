@@ -9,8 +9,12 @@ import '../widgets/mock_interview_form.dart';
 import '../widgets/module_selector_card.dart';
 import '../widgets/session_header.dart';
 
-class SessionView extends GetView<SessionController> {
+class SessionView extends StatelessWidget {
   const SessionView({super.key});
+
+  SessionController get controller => Get.isRegistered<SessionController>()
+      ? Get.find<SessionController>()
+      : Get.put(SessionController());
 
   @override
   Widget build(BuildContext context) {
