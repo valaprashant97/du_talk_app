@@ -81,7 +81,8 @@ void main() {
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Progress screen'), findsOneWidget);
+    expect(find.text('Track your practice activity and improve your communication skills.'), findsOneWidget);
+    expect(find.text('Recent Feedback'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
     await tester.tap(find.text('Profile'));
@@ -393,7 +394,8 @@ void main() {
     // Switch to Progress
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Progress screen'), findsOneWidget);
+    expect(find.text('Track your practice activity and improve your communication skills.'), findsOneWidget);
+    expect(find.text('Recent Feedback'), findsOneWidget);
 
     // Switch to Profile
     await tester.tap(find.text('Profile'));
@@ -403,7 +405,8 @@ void main() {
     // Switch back to Progress
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Progress screen'), findsOneWidget);
+    expect(find.text('Track your practice activity and improve your communication skills.'), findsOneWidget);
+    expect(find.text('Recent Feedback'), findsOneWidget);
 
     // Switch back to Profile
     await tester.tap(find.text('Profile'));

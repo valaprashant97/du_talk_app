@@ -60,4 +60,40 @@ class DateTimeUtils {
     final endStr = formatTime(end);
     return '$startStr – $endStr';
   }
+
+  /// Formats a [DateTime] into a readable date string (e.g., "Oct 2, 2026").
+  static String formatDate(DateTime? date) {
+    if (date == null) return '--';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  /// Formats a [DateTime] into date and time (e.g., "Oct 2, 2026 • 10:30 AM").
+  static String formatDateTime(DateTime? dateTime) {
+    if (dateTime == null) return '--';
+    return '${formatDate(dateTime)} • ${formatTime(dateTime)}';
+  }
+
+  /// Formats a [DateTime] relative to today (e.g., "Today, 10:30 AM", "Yesterday, 04:15 PM", "Oct 1, 2026 • 10:30 AM").
+  static String formatRelativeDateTime(DateTime? dateTime) {
+    if (dateTime == null) return '--';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final targetDate = DateTime(dateTime.year, dateTime.month, dateTime.day);
+    final differenceInDays = today.difference(targetDate).inDays;
+
+    final timeStr = formatTime(dateTime);
+    if (differenceInDays == 0) {
+      return 'Today, $timeStr';
+    } else if (differenceInDays == 1) {
+      return 'Yesterday, $timeStr';
+    } else if (differenceInDays < 7 && differenceInDays > 0) {
+      const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return '${weekdays[dateTime.weekday - 1]}, $timeStr';
+    }
+    return '${formatDate(dateTime)} • $timeStr';
+  }
 }
