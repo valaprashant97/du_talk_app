@@ -75,7 +75,13 @@ class RecentFeedbackSection extends GetView<ProgressController> {
           },
         ),
 
-        AppSpacing.h20,
+        AppSpacing.h24,
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
+        AppSpacing.h24,
 
         // Feedback List or Empty State
         Obx(() {

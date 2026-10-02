@@ -48,8 +48,6 @@ class ProgressView extends StatelessWidget {
                   const PracticeOverviewSection(),
 
                   AppSpacing.h24,
-                  Divider(height: 1, thickness: 1, color: dividerColor),
-                  AppSpacing.h24,
 
                   // 3. Recent Feedback: Filter Tabs & Feedback Cards / Empty State
                   const RecentFeedbackSection(),
