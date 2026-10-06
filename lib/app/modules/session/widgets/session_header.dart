@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/typography/app_typography.dart';
 
 class SessionHeader extends StatelessWidget {
   const SessionHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final primaryTextColor =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryTextColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -25,13 +30,8 @@ class SessionHeader extends StatelessWidget {
                 children: [
                   Text(
                     'Start Practice Session',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: isDark
-                          ? AppColors.darkTextPrimary
-                          : AppColors.lightTextPrimary,
+                    style: AppTypography.settingsHeaderTitle.copyWith(
+                      color: primaryTextColor,
                     ),
                   ),
                   Container(
@@ -52,15 +52,15 @@ class SessionHeader extends StatelessWidget {
                         Icon(
                           Icons.auto_awesome_rounded,
                           size: 13,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                          color: primaryTextColor,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           'AI Coach',
-                          style: TextStyle(
+                          style: AppTypography.badgeText.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                            color: primaryTextColor,
                             letterSpacing: 0.2,
                           ),
                         ),
@@ -69,16 +69,11 @@ class SessionHeader extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Choose your practice mode and personalize your AI learning session.',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w400,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                  letterSpacing: 0,
+                style: AppTypography.settingsHeaderSubtitle.copyWith(
+                  color: secondaryTextColor,
                 ),
               ),
             ],

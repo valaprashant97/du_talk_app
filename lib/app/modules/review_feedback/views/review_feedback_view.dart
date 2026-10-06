@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/typography/app_typography.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../home/widgets/desktop_sidebar.dart';
 import '../controllers/review_feedback_controller.dart';
@@ -123,19 +124,14 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                   children: [
                     Text(
                       'Review & Feedback',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                      style: AppTypography.settingsHeaderTitle.copyWith(
                         color: primaryTextColor,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
+                      style: AppTypography.settingsHeaderSubtitle.copyWith(
                         color: secondaryTextColor,
                       ),
                     ),
@@ -151,19 +147,14 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
             children: [
               Text(
                 'Review & Feedback',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
+                style: AppTypography.settingsHeaderTitle.copyWith(
                   color: primaryTextColor,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
+                style: AppTypography.settingsHeaderSubtitle.copyWith(
                   color: secondaryTextColor,
                 ),
               ),
