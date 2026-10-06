@@ -37,7 +37,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
     if (count <= 0) {
       return isDark ? const Color(0xFF181C26) : const Color(0xFFEBEDF0);
     }
-    return isDark ? const Color(0xFF22C55E) : const Color(0xFF242936);
+    return isDark ? const Color(0xFFD4D4D8) : const Color(0xFF242936);
   }
 
   List<DateTime?> _buildDateSequence(DateTime minDate, DateTime maxDate) {
@@ -443,7 +443,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                         _formatContributionCount(_hoveredCount),
                                         style: TextStyle(
                                           color: _hoveredCount > 0
-                                              ? const Color(0xFF4ADE80)
+                                              ? const Color(0xFFE2E8F0)
                                               : const Color(0xFF94A3B8),
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,

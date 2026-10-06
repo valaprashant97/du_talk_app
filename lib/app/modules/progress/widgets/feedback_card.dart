@@ -43,25 +43,18 @@ class _FeedbackCardState extends State<FeedbackCard> {
     final mutedTextColor =
         isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
-    final scoreColor = score >= 85
-        ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A))
-        : (score >= 75
-            ? (isDark ? AppColors.primaryLight : AppColors.primary)
-            : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706)));
+    final scoreColor = isDark ? AppColors.primaryLight : AppColors.primary;
 
-    final scoreBg = score >= 85
-        ? (isDark ? const Color(0x2216A34A) : const Color(0x1816A34A))
-        : (score >= 75
-            ? (isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0))
-            : (isDark ? const Color(0x22D97706) : const Color(0x18D97706)));
+    final scoreBg =
+        isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0);
 
     final moduleBadgeBg = isDark
-        ? (isInterview ? const Color(0xFF1B2A4A) : const Color(0xFF17302B))
-        : (isInterview ? const Color(0xFFEFF6FF) : const Color(0xFFECFDF5));
+        ? const Color(0xFF1E2433)
+        : const Color(0xFFF1F5F9);
 
     final moduleIconColor = isDark
-        ? (isInterview ? const Color(0xFF60A5FA) : const Color(0xFF34D399))
-        : (isInterview ? const Color(0xFF2563EB) : const Color(0xFF059669));
+        ? (isInterview ? const Color(0xFF60A5FA) : const Color(0xFFCBD5E1))
+        : (isInterview ? const Color(0xFF2563EB) : const Color(0xFF475569));
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,

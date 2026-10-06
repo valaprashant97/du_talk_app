@@ -145,9 +145,7 @@ class _StatCardState extends State<StatCard> {
                       ? const Color(0xFF222736)
                       : const Color(0xFFE2E8F0),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    widget.progressValue! >= 0.8
-                        ? AppColors.success
-                        : (isDark ? AppColors.primaryLight : AppColors.primary),
+                    isDark ? AppColors.primaryLight : AppColors.primary,
                   ),
                 ),
               ),
@@ -184,10 +182,10 @@ class _StatCardState extends State<StatCard> {
   Widget _buildTrendBadge(bool isDark) {
     final isPos = widget.trendPositive;
     final badgeColor = isPos
-        ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A))
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626));
     final badgeBg = isPos
-        ? (isDark ? const Color(0x2216A34A) : const Color(0x1816A34A))
+        ? (isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0))
         : (isDark ? const Color(0x22DC2626) : const Color(0x18DC2626));
 
     return Container(

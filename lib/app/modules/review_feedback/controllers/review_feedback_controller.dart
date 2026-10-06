@@ -646,10 +646,6 @@ class ReviewFeedbackController extends GetxController {
   }
 
   Color getScoreColor(int score, bool isDark) {
-    if (score >= 82) return AppColors.success;
-    if (score >= 74) {
-      return isDark ? AppColors.primaryLight : AppColors.primary;
-    }
-    return AppColors.warning;
+    return isDark ? AppColors.primaryLight : AppColors.primary;
   }
 }

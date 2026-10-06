@@ -200,10 +200,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.12),
+              color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
               border: Border.all(
-                color: AppColors.success.withValues(alpha: 0.3),
+                color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)).withValues(alpha: 0.3),
               ),
             ),
             child: Row(
@@ -212,19 +212,19 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 Container(
                   width: 5,
                   height: 5,
-                  decoration: const BoxDecoration(
-                    color: AppColors.success,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Text(
+                Text(
                   'LIVE',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: AppColors.success,
+                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                   ),
                 ),
               ],

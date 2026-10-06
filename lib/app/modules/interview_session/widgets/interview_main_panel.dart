@@ -201,7 +201,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: AppColors.success,
+                  color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark ? AppColors.darkSurface : Colors.white,
@@ -209,7 +209,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.success.withValues(alpha: 0.4),
+                      color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)).withValues(alpha: 0.4),
                       blurRadius: 6,
                       spreadRadius: 1,
                     ),
