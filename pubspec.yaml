@@ -14,14 +14,11 @@ dependencies:
   cupertino_icons: ^1.0.8
   window_manager: ^0.5.2
   get: ^4.7.3
-  flutter_tts: ^4.2.5
   get_storage: ^2.1.1
-  whisper_flutter_new: ^1.0.1
-  record: ^7.1.1
-  path_provider: ^2.1.6
-  permission_handler: ^13.0.2
-  flutter_dotenv: ^6.0.1
-  http: ^1.6.0
+  dio: ^5.11.1
+  flutter_tts: ^4.2.5
+  fl_chart: ^1.2.0
+  contribution_heatmap: ^0.6.0
 
 dev_dependencies:
   flutter_test:
@@ -34,8 +31,6 @@ flutter:
 
   assets:
     - assets/app_logo/
-    - assets/stt_modal/
-    - .env
 
 flutter_launcher_icons:
   image_path: "assets/app_logo/logo.png"

@@ -5,7 +5,6 @@ import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
-import 'chat_history_section.dart';
 import 'collapsed_header_button.dart';
 import 'sidebar_item_tile.dart';
 import 'sidebar_toggle_icon.dart';
@@ -146,15 +145,7 @@ class DesktopSidebar extends GetView<HomeController> {
                     }).toList(),
                   ),
 
-                  AppSpacing.h12,
-
-                  Expanded(
-                    child: ChatHistorySection(
-                      isCollapsed: isCollapsed,
-                    ),
-                  ),
-
-                  AppSpacing.h8,
+                  const Spacer(),
 
                   SidebarItemTile(
                     tab: controller.settingsTab,

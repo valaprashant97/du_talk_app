@@ -278,25 +278,32 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
     final actionIconColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
+    final tooltipMessage = widget.chat.duration != Duration.zero
+        ? '${widget.chat.title} • ${widget.chat.formattedDuration}'
+        : widget.chat.title;
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 36,
-          margin: const EdgeInsets.symmetric(vertical: 1.0),
-          padding: const EdgeInsets.only(left: 12, right: 6),
-          decoration: BoxDecoration(
-            color: widget.isActive
-                ? activeBg
-                : (_isHovered ? hoverBg : Colors.transparent),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
+      child: Tooltip(
+        message: tooltipMessage,
+        waitDuration: const Duration(milliseconds: 600),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: 36,
+            margin: const EdgeInsets.symmetric(vertical: 1.0),
+            padding: const EdgeInsets.only(left: 12, right: 6),
+            decoration: BoxDecoration(
+              color: widget.isActive
+                  ? activeBg
+                  : (_isHovered ? hoverBg : Colors.transparent),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
               Expanded(
                 child: Text(
                   widget.chat.title,
@@ -393,6 +400,7 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }

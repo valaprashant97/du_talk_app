@@ -4,7 +4,7 @@ import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
 
 class SettingsSectionHeader extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String subtitle;
   final String? badgeText;
@@ -12,7 +12,7 @@ class SettingsSectionHeader extends StatelessWidget {
 
   const SettingsSectionHeader({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     required this.subtitle,
     this.badgeText,
@@ -26,26 +26,28 @@ class SettingsSectionHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: isDark
-                ? AppColors.primary.withValues(alpha: 0.18)
-                : AppColors.primaryMuted,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: isDark ? 0.35 : 0.2),
-              width: 1,
+        if (icon != null) ...[
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.primary.withValues(alpha: 0.18)
+                  : AppColors.primaryMuted,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: isDark ? 0.35 : 0.2),
+                width: 1,
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: isDark ? AppColors.primaryLight : AppColors.primary,
             ),
           ),
-          child: Icon(
-            icon,
-            size: 20,
-            color: isDark ? AppColors.primaryLight : AppColors.primary,
-          ),
-        ),
-        AppSpacing.w16,
+          AppSpacing.w16,
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

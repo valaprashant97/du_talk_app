@@ -162,8 +162,8 @@ class _TestVoiceTileState extends State<TestVoiceTile>
                           Container(
                             width: 8,
                             height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.success,
+                            decoration: BoxDecoration(
+                              color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
                               shape: BoxShape.circle,
                             ),
                           ),

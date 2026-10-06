@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../../data/services/tts_service.dart';
 
 class TranscriptMessage {
   final String id;
@@ -22,11 +20,13 @@ class TranscriptMessage {
 
 class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
+  final String? timerText;
   final VoidCallback? onEndSession;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
+    this.timerText,
     this.onEndSession,
   });
 
@@ -200,10 +200,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.12),
+              color: (isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A)).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
               border: Border.all(
-                color: AppColors.success.withValues(alpha: 0.3),
+                color: (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)).withValues(alpha: 0.35),
               ),
             ),
             child: Row(
@@ -212,24 +212,58 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 Container(
                   width: 5,
                   height: 5,
-                  decoration: const BoxDecoration(
-                    color: AppColors.success,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Text(
+                Text(
                   'LIVE',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: AppColors.success,
+                    color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
                   ),
                 ),
               ],
             ),
           ),
+
+          if (widget.timerText != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 11,
+                    color: secondaryTextColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    widget.timerText!,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                      color: primaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const Spacer(),
 
@@ -414,10 +448,8 @@ class _TranscriptBubble extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 2,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   message.senderName,
@@ -429,6 +461,7 @@ class _TranscriptBubble extends StatelessWidget {
                         : AppColors.lightTextSecondary,
                   ),
                 ),
+                const SizedBox(width: 6),
                 Text(
                   message.timestamp,
                   style: TextStyle(
@@ -436,49 +469,6 @@ class _TranscriptBubble extends StatelessWidget {
                     color: metaColor,
                   ),
                 ),
-                if (isAi)
-                  Obx(() {
-                    if (!Get.isRegistered<TtsService>()) return const SizedBox.shrink();
-                    final tts = TtsService.to;
-                    final isSpeakingThis = tts.isSpeaking.value && tts.currentSpeakingId.value == message.id;
-
-                    return InkWell(
-                      onTap: () {
-                        if (isSpeakingThis) {
-                          tts.stop();
-                        } else {
-                          tts.speak(message.text, id: message.id);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isSpeakingThis ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
-                              size: 14,
-                              color: isSpeakingThis
-                                  ? AppColors.primary
-                                  : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                            ),
-                            if (isSpeakingThis) ...[
-                              const SizedBox(width: 3),
-                              const Text(
-                                'Speaking',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
               ],
             ),
           ),

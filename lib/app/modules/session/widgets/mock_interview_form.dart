@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/session_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/typography/app_typography.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../settings/widgets/settings_card.dart';
 import 'desktop_form_components.dart';
@@ -26,19 +27,17 @@ class MockInterviewForm extends GetView<SessionController> {
             children: [
               Text(
                 'Mock Interview Configuration',
-                style: TextStyle(
-                  fontSize: 15,
+                style: AppTypography.sectionTitle.copyWith(
                   fontWeight: FontWeight.w700,
                   color: isDark
                       ? AppColors.darkTextPrimary
                       : AppColors.lightTextPrimary,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 'Customize role, skills, education and interview parameters for AI evaluation',
-                style: TextStyle(
-                  fontSize: 12,
+                style: AppTypography.cardSubtitle.copyWith(
                   color: isDark
                       ? AppColors.darkTextSecondary
                       : AppColors.lightTextSecondary,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../data/enums/practice_enums.dart';
+import '../../../core/typography/app_typography.dart';
 
 class ModuleSelectorCard extends StatefulWidget {
   final PracticeModule module;
@@ -141,21 +142,16 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                       children: [
                         Text(
                           widget.module.title,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
+                          style: AppTypography.cardTitle.copyWith(
                             color: titleColor,
-                            letterSpacing: -0.2,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           widget.module.description,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w400,
+                          style: AppTypography.cardSubtitle.copyWith(
                             color: descColor,
-                            height: 1.3,
                           ),
                         ),
                       ],

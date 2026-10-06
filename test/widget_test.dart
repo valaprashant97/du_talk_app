@@ -81,12 +81,14 @@ void main() {
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Progress screen'), findsOneWidget);
+    expect(find.text('Track your practice activity and improve your communication skills.'), findsOneWidget);
+    expect(find.text('Recent Feedback'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('This is Profile screen'), findsOneWidget);
+    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
+    expect(find.text('24010101294'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
     await tester.tap(find.text('Settings'));
@@ -352,16 +354,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('DuTalk Desktop Sidebar Chat History Section interactions',
-      (WidgetTester tester) async {
+  test('HomeController chat management operations', () {
+    Get.reset();
+    final homeCtrl = Get.put(HomeController());
+
+    expect(homeCtrl.recentChats.length, greaterThanOrEqualTo(2));
+    final firstId = homeCtrl.recentChats.first.id;
+
+    homeCtrl.selectChat(firstId);
+    expect(homeCtrl.activeChatId.value, equals(firstId));
+
+    homeCtrl.startNewSession();
+    expect(homeCtrl.activeChatId.value, isNull);
+
+    homeCtrl.renameChat(firstId, 'Senior Flutter Engineer Mock');
+    expect(homeCtrl.recentChats.firstWhere((c) => c.id == firstId).title,
+        equals('Senior Flutter Engineer Mock'));
+
+    homeCtrl.deleteChat('chat_2');
+    expect(homeCtrl.recentChats.any((c) => c.id == 'chat_2'), isFalse);
+  });
+
+  testWidgets('Progress and Profile screens render safely without controller errors across tab switches', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    Get.reset();
-    final homeCtrl = Get.put(HomeController());
-    Get.put(SessionController());
 
     await tester.pumpWidget(
       GetMaterialApp(
@@ -369,32 +386,52 @@ void main() {
         getPages: AppPages.routes,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark,
         home: const HomeView(),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('RECENT CHATS'), findsOneWidget);
-    expect(find.text('Software Engineer Mock'), findsOneWidget);
-    expect(find.text('Daily Fluency & Idioms'), findsOneWidget);
-
-    await tester.tap(find.text('Software Engineer Mock'));
+    // Switch to Progress
+    await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(homeCtrl.activeChatId.value, equals('chat_1'));
+    expect(find.text('Track your practice activity and improve your communication skills.'), findsOneWidget);
+    expect(find.text('Recent Feedback'), findsOneWidget);
 
-    final newSessionBtn = find.byTooltip('New Practice Session');
-    expect(newSessionBtn, findsOneWidget);
-    await tester.tap(newSessionBtn);
+    // Switch to Profile
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(homeCtrl.activeChatId.value, isNull);
+    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
 
-    homeCtrl.renameChat('chat_1', 'Senior Flutter Engineer Mock');
+    // Switch back to Progress
+    await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('Senior Flutter Engineer Mock'), findsOneWidget);
+    expect(find.text('Track your practice activity and improve your communication skills.'), findsOneWidget);
+    expect(find.text('Recent Feedback'), findsOneWidget);
 
-    homeCtrl.deleteChat('chat_2');
+    // Switch back to Profile
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Daily Fluency & Idioms'), findsNothing);
+    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
+
+    // Switch back to Sessions and verify text fields work without disposed controller errors
+    await tester.tap(find.text('Sessions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Start Practice Session'), findsOneWidget);
+    expect(find.text('Target Company (Optional)'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Google');
+    await tester.pumpAndSettle();
+    expect(find.text('Google'), findsOneWidget);
+
+    // Switch to Progress and then back to Sessions
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent Feedback'), findsOneWidget);
+
+    await tester.tap(find.text('Sessions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Start Practice Session'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
   });
 }
+

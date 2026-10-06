@@ -2,25 +2,15 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
-
 import 'app/core/constants/app_constants.dart';
 import 'app/core/theme/app_theme.dart';
-import 'app/data/services/ai_api_service.dart';
-import 'app/data/services/stt_service.dart';
-import 'app/data/services/tts_service.dart';
 import 'app/routes/app_pages.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await GetStorage.init();
-  Get.put(TtsService(), permanent: true);
-  Get.put(SttService(), permanent: true);
-  Get.put(AiApiService(), permanent: true);
-
-  if (!kIsWeb &&
+  if (!kIsWeb &&  
       !Platform.environment.containsKey('FLUTTER_TEST') &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     try {
