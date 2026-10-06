@@ -1,10 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../../data/services/tts_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
@@ -12,6 +10,7 @@ class InterviewMainPanel extends StatefulWidget {
   final int totalQuestions;
   final String interviewerRole;
   final String? selectedModulesText;
+  final String? elapsedTimeText;
   final ValueChanged<bool>? onMicToggle;
 
   const InterviewMainPanel({
@@ -22,6 +21,7 @@ class InterviewMainPanel extends StatefulWidget {
     this.totalQuestions = 8,
     this.interviewerRole = 'Interviewer',
     this.selectedModulesText,
+    this.elapsedTimeText,
     this.onMicToggle,
   });
 
@@ -103,20 +103,20 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 isDark: isDark,
               ),
 
+              if (widget.elapsedTimeText != null) ...[
+                AppSpacing.h12,
+                _buildSessionTimeBadge(isDark, borderColor, primaryTextColor, secondaryTextColor),
+              ],
+
               AppSpacing.h20,
 
               _buildQuestionCard(
                 isDark,
                 borderColor,
                 primaryTextColor,
-                secondaryTextColor,
               ),
 
-              AppSpacing.h20,
-
-              _buildPlayVoiceButton(isDark, borderColor, primaryTextColor),
-
-              AppSpacing.h32,
+              AppSpacing.h24,
 
               _buildListeningStateVisualizer(
                 isDark,
@@ -201,7 +201,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: AppColors.success,
+                  color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark ? AppColors.darkSurface : Colors.white,
@@ -209,7 +209,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.success.withValues(alpha: 0.4),
+                      color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)).withValues(alpha: 0.4),
                       blurRadius: 6,
                       spreadRadius: 1,
                     ),
@@ -246,11 +246,48 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     );
   }
 
-  Widget _buildQuestionCard(
+  Widget _buildSessionTimeBadge(
     bool isDark,
     Color borderColor,
     Color primaryTextColor,
     Color secondaryTextColor,
+  ) {
+    if (widget.elapsedTimeText == null) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.timer_outlined,
+            size: 13,
+            color: isDark ? AppColors.primaryLight : AppColors.primary,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            widget.elapsedTimeText!,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'monospace',
+              color: isDark ? AppColors.primaryLight : AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuestionCard(
+    bool isDark,
+    Color borderColor,
+    Color primaryTextColor,
   ) {
     return Container(
       width: double.infinity,
@@ -276,100 +313,19 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 )
               ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Icon(
-              Icons.format_quote_rounded,
-              size: 24,
-              color: isDark
-                  ? AppColors.darkBorder
-                  : const Color(0xFFCBD5E1),
-            ),
-          ),
-          AppSpacing.h4,
-          Text(
-            widget.questionText,
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              letterSpacing: -0.2,
-              color: primaryTextColor,
-            ),
-          ),
-        ],
+      alignment: Alignment.center,
+      child: Text(
+        widget.questionText,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 16.5,
+          fontWeight: FontWeight.w600,
+          height: 1.5,
+          letterSpacing: -0.2,
+          color: primaryTextColor,
+        ),
       ),
     );
-  }
-
-  Widget _buildPlayVoiceButton(
-    bool isDark,
-    Color borderColor,
-    Color primaryTextColor,
-  ) {
-    return Obx(() {
-      final isSpeaking = Get.isRegistered<TtsService>() &&
-          TtsService.to.isSpeaking.value &&
-          TtsService.to.currentSpeakingId.value == 'main_question';
-
-      return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: InkWell(
-          onTap: () {
-            if (!Get.isRegistered<TtsService>()) return;
-            if (isSpeaking) {
-              TtsService.to.stop();
-            } else {
-              TtsService.to.speak(widget.questionText, id: 'main_question');
-            }
-          },
-          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSpeaking
-                  ? (isDark
-                      ? const Color(0xFF222736)
-                      : const Color(0xFFE2E8F0))
-                  : (isDark ? AppColors.darkCard : Colors.white),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-              border: Border.all(
-                color: isSpeaking
-                    ? (isDark
-                        ? AppColors.primaryLight
-                        : AppColors.primary)
-                    : borderColor,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isSpeaking
-                      ? Icons.stop_rounded
-                      : Icons.volume_up_rounded,
-                  size: 16,
-                  color: isSpeaking ? AppColors.primary : primaryTextColor,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  isSpeaking ? 'Stop Audio' : 'Play Question Audio',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: isSpeaking ? AppColors.primary : primaryTextColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    });
   }
 
   Widget _buildListeningStateVisualizer(

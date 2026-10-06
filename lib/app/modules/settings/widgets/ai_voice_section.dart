@@ -23,7 +23,6 @@ class AiVoiceSection extends GetView<SettingsController> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SettingsSectionHeader(
-            icon: Icons.record_voice_over_outlined,
             title: 'AI Coach Voice',
             subtitle:
                 'Configure voice persona, listening volume, pace, and test real-time speech',

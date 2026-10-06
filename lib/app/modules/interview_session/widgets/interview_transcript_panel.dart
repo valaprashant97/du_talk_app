@@ -22,11 +22,13 @@ class TranscriptMessage {
 
 class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
+  final String? timerText;
   final VoidCallback? onEndSession;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
+    this.timerText,
     this.onEndSession,
   });
 
@@ -200,10 +202,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.12),
+              color: (isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A)).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
               border: Border.all(
-                color: AppColors.success.withValues(alpha: 0.3),
+                color: (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)).withValues(alpha: 0.35),
               ),
             ),
             child: Row(
@@ -212,24 +214,58 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 Container(
                   width: 5,
                   height: 5,
-                  decoration: const BoxDecoration(
-                    color: AppColors.success,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Text(
+                Text(
                   'LIVE',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: AppColors.success,
+                    color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
                   ),
                 ),
               ],
             ),
           ),
+
+          if (widget.timerText != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 11,
+                    color: secondaryTextColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    widget.timerText!,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                      color: primaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const Spacer(),
 

@@ -52,21 +52,25 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       children: [
-                        InterviewMainPanel(
-                          selectedModulesText: marqueeText,
-                          questionText: questionText,
-                          interviewerRole: interviewerRole,
-                          questionNumber: 3,
-                          totalQuestions: 8,
-                          onMicToggle: controller.toggleListening,
+                        Obx(
+                          () => InterviewMainPanel(
+                            selectedModulesText: marqueeText,
+                            elapsedTimeText: controller.formattedElapsedTimer,
+                            questionText: questionText,
+                            interviewerRole: interviewerRole,
+                            questionNumber: 3,
+                            totalQuestions: 8,
+                            onMicToggle: controller.toggleListening,
+                          ),
                         ),
                         AppSpacing.h16,
                         SizedBox(
                           height: 480,
                           child: Obx(
                             () => InterviewTranscriptPanel(
-                              isListening: controller.isListening,
-                              onEndSession: () => Get.back(),
+                              isListening: controller.isListening.value,
+                              timerText: controller.formattedElapsedTimer,
+                              onEndSession: controller.endSession,
                             ),
                           ),
                         ),
@@ -82,13 +86,16 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                     children: [
                       Expanded(
                         flex: 6,
-                        child: InterviewMainPanel(
-                          selectedModulesText: marqueeText,
-                          questionText: questionText,
-                          interviewerRole: interviewerRole,
-                          questionNumber: 3,
-                          totalQuestions: 8,
-                          onMicToggle: controller.toggleListening,
+                        child: Obx(
+                          () => InterviewMainPanel(
+                            selectedModulesText: marqueeText,
+                            elapsedTimeText: controller.formattedElapsedTimer,
+                            questionText: questionText,
+                            interviewerRole: interviewerRole,
+                            questionNumber: 3,
+                            totalQuestions: 8,
+                            onMicToggle: controller.toggleListening,
+                          ),
                         ),
                       ),
 
@@ -98,8 +105,9 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         width: constraints.maxWidth > 1200 ? 380 : 320,
                         child: Obx(
                           () => InterviewTranscriptPanel(
-                            isListening: controller.isListening,
-                            onEndSession: () => Get.back(),
+                            isListening: controller.isListening.value,
+                            timerText: controller.formattedElapsedTimer,
+                            onEndSession: controller.endSession,
                           ),
                         ),
                       ),

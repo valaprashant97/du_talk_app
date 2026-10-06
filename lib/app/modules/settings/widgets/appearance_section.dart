@@ -20,7 +20,6 @@ class AppearanceSection extends GetView<SettingsController> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SettingsSectionHeader(
-            icon: Icons.palette_outlined,
             title: 'Appearance & Theme',
             subtitle:
                 'Customize DuTalk’s interface theme to match your desktop environment',

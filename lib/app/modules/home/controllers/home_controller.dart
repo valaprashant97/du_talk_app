@@ -23,33 +23,104 @@ class HomeController extends GetxController {
   final RxList<ChatSessionItem> recentChats = <ChatSessionItem>[
     ChatSessionItem(
       id: 'chat_1',
-      title: 'Software Engineer Mock',
+      title: 'Flutter Developer Interview',
       module: PracticeModule.mockInterview,
       updatedAt: DateTime.now().subtract(const Duration(minutes: 15)),
+      startTime: DateTime.now().subtract(const Duration(minutes: 32)),
+      endTime: DateTime.now().subtract(const Duration(minutes: 15)),
+      score: 79,
+      messageCount: 18,
+      summary:
+          'Demonstrated good technical knowledge in Flutter and state management with clear, relevant responses.',
+      strengths: const [
+        'Good technical knowledge',
+        'Relevant answers',
+        'Clear problem-solving approach',
+      ],
+      areasToImprove: const [
+        'Improve answer structure with STAR method',
+        'Give more concise responses on edge cases',
+      ],
     ),
     ChatSessionItem(
       id: 'chat_2',
-      title: 'Daily Fluency & Idioms',
+      title: 'Daily Life Conversation',
       module: PracticeModule.englishConversation,
       updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
+      startTime: DateTime.now().subtract(const Duration(hours: 2, minutes: 20)),
+      endTime: DateTime.now().subtract(const Duration(hours: 2)),
+      score: 86,
+      messageCount: 20,
+      summary:
+          'Spoke with great confidence, natural conversational pacing, and strong comprehension on daily topics.',
+      strengths: const [
+        'Good speaking confidence',
+        'Clear sentence formation',
+        'Natural conversational rhythm',
+      ],
+      areasToImprove: const [
+        'Reduce filler words',
+        'Improve vocabulary variety',
+      ],
     ),
     ChatSessionItem(
       id: 'chat_3',
       title: 'HR Behavioral Round',
       module: PracticeModule.mockInterview,
       updatedAt: DateTime.now().subtract(const Duration(days: 1)),
+      startTime: DateTime.now().subtract(const Duration(days: 1, minutes: 45)),
+      endTime: DateTime.now().subtract(const Duration(days: 1)),
+      score: 83,
+      messageCount: 14,
+      summary:
+          'Polite and professional delivery with solid situational reasoning. Clear articulation of career goals.',
+      strengths: const [
+        'Professional composure and polite demeanor',
+        'Strong alignment with team collaboration values',
+      ],
+      areasToImprove: const [
+        'Highlight quantifiable achievements from past projects',
+        'Structure responses with succinct conclusions',
+      ],
     ),
     ChatSessionItem(
       id: 'chat_4',
-      title: 'Casual Conversation',
+      title: 'Casual Conversation & Idioms',
       module: PracticeModule.englishConversation,
       updatedAt: DateTime.now().subtract(const Duration(days: 2)),
+      startTime: DateTime.now().subtract(const Duration(days: 2, minutes: 15)),
+      endTime: DateTime.now().subtract(const Duration(days: 2)),
+      score: 88,
+      messageCount: 16,
+      summary:
+          'Excellent spontaneous conversational flow with accurate idioms and active listening comprehension.',
+      strengths: const [
+        'Expressive conversational tone and rich vocabulary',
+        'High listening comprehension and natural inflection',
+      ],
+      areasToImprove: const [
+        'Watch subtle subject-verb agreement in fast speech',
+      ],
     ),
     ChatSessionItem(
       id: 'chat_5',
-      title: 'Full-Stack System Design',
+      title: 'Full-Stack System Design Mock',
       module: PracticeModule.mockInterview,
       updatedAt: DateTime.now().subtract(const Duration(days: 4)),
+      startTime: DateTime.now().subtract(const Duration(days: 4, minutes: 50)),
+      endTime: DateTime.now().subtract(const Duration(days: 4)),
+      score: 77,
+      messageCount: 22,
+      summary:
+          'Good high-level architectural insight with structured breakdown of system components and caching layers.',
+      strengths: const [
+        'Logical system decomposition and data modeling',
+        'Confident articulation of trade-offs',
+      ],
+      areasToImprove: const [
+        'Detail microservice failover and telemetry metrics',
+        'Manage time allocation across high-level vs deep-dive',
+      ],
     ),
   ].obs;
 
@@ -67,8 +138,9 @@ class HomeController extends GetxController {
     if (selectedTab.value != SidebarTab.sessions) {
       selectedTab.value = SidebarTab.sessions;
     }
-    if (Get.currentRoute == AppRoutes.interviewSession) {
-      Get.back();
+    if (Get.currentRoute == AppRoutes.interviewSession ||
+        Get.currentRoute == AppRoutes.reviewFeedback) {
+      Get.until((route) => route.settings.name == AppRoutes.home);
     }
   }
 
@@ -101,8 +173,9 @@ class HomeController extends GetxController {
         activeChatId.value = null;
       }
     }
-    if (Get.currentRoute == AppRoutes.interviewSession) {
-      Get.back();
+    if (Get.currentRoute == AppRoutes.interviewSession ||
+        Get.currentRoute == AppRoutes.reviewFeedback) {
+      Get.until((route) => route.settings.name == AppRoutes.home);
     }
   }
 

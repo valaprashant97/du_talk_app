@@ -5,10 +5,12 @@ import '../../../core/constants/app_spacing.dart';
 
 class InterviewSessionHeader extends StatelessWidget {
   final VoidCallback? onEndSession;
+  final String? elapsedTimeText;
 
   const InterviewSessionHeader({
     super.key,
     this.onEndSession,
+    this.elapsedTimeText,
   });
 
   void _showEndSessionDialog(BuildContext context) {
@@ -121,8 +123,31 @@ class InterviewSessionHeader extends StatelessWidget {
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          if (elapsedTimeText != null)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.timer_outlined,
+                  size: 14,
+                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  elapsedTimeText!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'monospace',
+                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                  ),
+                ),
+              ],
+            )
+          else
+            const SizedBox.shrink(),
           MouseRegion(
             cursor: SystemMouseCursors.click,
             child: OutlinedButton.icon(
