@@ -100,6 +100,12 @@ class SettingsView extends GetView<SettingsController> {
                   ),
 
                   AppSpacing.h24,
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
+                  AppSpacing.h24,
 
                   const AppearanceSection(),
 
