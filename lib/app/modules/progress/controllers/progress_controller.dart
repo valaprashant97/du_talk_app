@@ -200,6 +200,7 @@ class ProgressController extends GetxController {
     Get.toNamed(
       AppRoutes.reviewFeedback,
       arguments: {
+        'session': session,
         'startTime': session.startTime ?? session.updatedAt.subtract(session.duration),
         'endTime': session.endTime ?? session.updatedAt,
         'duration': session.duration,

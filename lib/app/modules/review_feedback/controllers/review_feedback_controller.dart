@@ -4,6 +4,7 @@ import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../data/enums/practice_enums.dart';
+import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
@@ -60,9 +61,13 @@ class ReviewFeedbackController extends GetxController {
       sessionCtrl = Get.find<SessionController>();
     }
 
-    // Extract start and end times if passed via arguments
+    // Extract passed session if available
+    ChatSessionItem? passedSession;
     if (Get.arguments is Map) {
       final map = Get.arguments as Map;
+      if (map['session'] is ChatSessionItem) {
+        passedSession = map['session'] as ChatSessionItem;
+      }
       if (map['startTime'] is DateTime) {
         sessionStartTime.value = map['startTime'] as DateTime;
       }
@@ -72,6 +77,13 @@ class ReviewFeedbackController extends GetxController {
       if (map['duration'] is Duration) {
         sessionDuration.value = map['duration'] as Duration;
       }
+    } else if (Get.arguments is ChatSessionItem) {
+      passedSession = Get.arguments as ChatSessionItem;
+    }
+
+    if (passedSession != null) {
+      _loadSessionFeedback(passedSession);
+      return;
     }
 
     final now = DateTime.now();
@@ -101,6 +113,216 @@ class ReviewFeedbackController extends GetxController {
       _loadInterviewFeedback(sessionCtrl);
     } else {
       _loadEnglishConversationFeedback(sessionCtrl);
+    }
+  }
+
+  void _loadSessionFeedback(ChatSessionItem session) {
+    currentModule.value = session.module;
+    sessionStartTime.value =
+        session.startTime ?? session.updatedAt.subtract(session.duration);
+    sessionEndTime.value = session.endTime ?? session.updatedAt;
+    sessionDuration.value = session.duration;
+    sessionRoleOrTopic.value = session.title;
+    overallScore.value = session.sessionScore;
+    performanceSummary.value = session.sessionSummary;
+
+    final isInterview = session.module == PracticeModule.mockInterview;
+    final score = session.sessionScore;
+
+    sessionSubtitle.value = isInterview
+        ? 'Mock Interview • Evaluated • ${session.formattedDuration}'
+        : 'English Conversation • Evaluated • ${session.formattedDuration}';
+
+    if (isInterview) {
+      if (score >= 85) {
+        overallGrade.value = 'Ready for Next Round';
+      } else if (score >= 75) {
+        overallGrade.value = 'Good Potential';
+      } else {
+        overallGrade.value = 'Needs Preparation';
+      }
+    } else {
+      if (score >= 85) {
+        overallGrade.value = 'Fluent & Natural';
+      } else if (score >= 75) {
+        overallGrade.value = 'Conversational & Clear';
+      } else {
+        overallGrade.value = 'Developing Fluency';
+      }
+    }
+
+    String getStatus(int s) {
+      if (s >= 88) return 'Excellent';
+      if (s >= 80) return 'Strong';
+      if (s >= 72) return 'Good';
+      return 'Needs Focus';
+    }
+
+    if (isInterview) {
+      final s1 = (score + 3).clamp(55, 98);
+      final s2 = score.clamp(55, 98);
+      final s3 = (score + 2).clamp(55, 98);
+      final s4 = (score + 1).clamp(55, 98);
+      final s5 = (score - 2).clamp(55, 98);
+      final s6 = (score - 1).clamp(55, 98);
+      final s7 = (score + 2).clamp(55, 98);
+      final s8 = (score + 4).clamp(55, 98);
+      final s9 = (score - 3).clamp(55, 98);
+      final s10 = (score + 1).clamp(55, 98);
+
+      metrics.value = [
+        FeedbackMetric(
+          title: 'Confidence',
+          score: s1,
+          icon: Icons.psychology_outlined,
+          status: getStatus(s1),
+        ),
+        FeedbackMetric(
+          title: 'Communication Skills',
+          score: s2,
+          icon: Icons.forum_outlined,
+          status: getStatus(s2),
+        ),
+        FeedbackMetric(
+          title: 'Answer Quality',
+          score: s3,
+          icon: Icons.star_outline_rounded,
+          status: getStatus(s3),
+        ),
+        FeedbackMetric(
+          title: 'Technical Knowledge',
+          score: s4,
+          icon: Icons.code_rounded,
+          status: getStatus(s4),
+        ),
+        FeedbackMetric(
+          title: 'Problem-Solving Skills',
+          score: s5,
+          icon: Icons.lightbulb_outline_rounded,
+          status: getStatus(s5),
+        ),
+        FeedbackMetric(
+          title: 'Answer Structure',
+          score: s6,
+          icon: Icons.account_tree_outlined,
+          status: getStatus(s6),
+        ),
+        FeedbackMetric(
+          title: 'English Fluency',
+          score: s7,
+          icon: Icons.record_voice_over_outlined,
+          status: getStatus(s7),
+        ),
+        FeedbackMetric(
+          title: 'Professionalism',
+          score: s8,
+          icon: Icons.work_outline_rounded,
+          status: getStatus(s8),
+        ),
+        FeedbackMetric(
+          title: 'Interview Readiness',
+          score: s9,
+          icon: Icons.check_circle_outline_rounded,
+          status: getStatus(s9),
+        ),
+        FeedbackMetric(
+          title: 'Response Relevance',
+          score: s10,
+          icon: Icons.track_changes_rounded,
+          status: getStatus(s10),
+        ),
+      ];
+    } else {
+      final s1 = (score + 2).clamp(55, 98);
+      final s2 = (score - 1).clamp(55, 98);
+      final s3 = (score + 1).clamp(55, 98);
+      final s4 = (score + 3).clamp(55, 98);
+      final s5 = score.clamp(55, 98);
+      final s6 = (score - 2).clamp(55, 98);
+      final s7 = (score + 2).clamp(55, 98);
+      final s8 = (score + 4).clamp(55, 98);
+      final s9 = (score + 1).clamp(55, 98);
+      final s10 = (score - 4).clamp(50, 95);
+
+      metrics.value = [
+        FeedbackMetric(
+          title: 'English Fluency',
+          score: s1,
+          icon: Icons.record_voice_over_outlined,
+          status: getStatus(s1),
+        ),
+        FeedbackMetric(
+          title: 'Grammar',
+          score: s2,
+          icon: Icons.spellcheck_rounded,
+          status: getStatus(s2),
+        ),
+        FeedbackMetric(
+          title: 'Vocabulary',
+          score: s3,
+          icon: Icons.menu_book_rounded,
+          status: getStatus(s3),
+        ),
+        FeedbackMetric(
+          title: 'Pronunciation',
+          score: s4,
+          icon: Icons.graphic_eq_rounded,
+          status: getStatus(s4),
+        ),
+        FeedbackMetric(
+          title: 'Confidence',
+          score: s5,
+          icon: Icons.psychology_outlined,
+          status: getStatus(s5),
+        ),
+        FeedbackMetric(
+          title: 'Sentence Formation',
+          score: s6,
+          icon: Icons.format_align_left_rounded,
+          status: getStatus(s6),
+        ),
+        FeedbackMetric(
+          title: 'Speaking Clarity',
+          score: s7,
+          icon: Icons.hearing_rounded,
+          status: getStatus(s7),
+        ),
+        FeedbackMetric(
+          title: 'Comprehension',
+          score: s8,
+          icon: Icons.insights_rounded,
+          status: getStatus(s8),
+        ),
+        FeedbackMetric(
+          title: 'Conversation Skills',
+          score: s9,
+          icon: Icons.chat_bubble_outline_rounded,
+          status: getStatus(s9),
+        ),
+        FeedbackMetric(
+          title: 'Filler Word Control',
+          score: s10,
+          icon: Icons.timelapse_rounded,
+          status: getStatus(s10),
+        ),
+      ];
+    }
+
+    keyStrengths.value = session.sessionStrengths;
+    areasToImprove.value = session.sessionAreasToImprove;
+
+    if (isInterview) {
+      improvementTips.value = [
+        'Practice timed 2-minute answers with structured STAR framework.',
+        'Articulate specific technical trade-offs before choosing an implementation.',
+        'Conclude behavioral answers with measurable business impact.',
+      ];
+    } else {
+      improvementTips.value = [
+        'Pause intentionally for 2 seconds instead of using verbal filler words.',
+        'Read dialogue transcripts out loud for 10 minutes to enhance natural rhythm.',
+        'Practice active listening before responding to complex open questions.',
+      ];
     }
   }
 
@@ -405,6 +627,10 @@ class ReviewFeedbackController extends GetxController {
   }
 
   void backToHome() {
+    if (Get.key.currentState?.canPop() ?? false) {
+      Get.back();
+      return;
+    }
     if (Get.isRegistered<HomeController>()) {
       HomeController.to.changeTab(SidebarTab.sessions);
     }

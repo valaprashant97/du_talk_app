@@ -127,10 +127,10 @@ void main() {
       expect(find.text('English Conversation'), findsWidgets);
       expect(find.text('Interviews'), findsOneWidget);
 
-      // Feedback cards content
-      expect(find.text('Strengths'), findsWidgets);
-      expect(find.text('Areas to Improve'), findsWidgets);
-      expect(find.text('View Details'), findsWidgets);
+      // Feedback list items content
+      expect(find.text('Flutter Developer Interview'), findsWidgets);
+      expect(find.text('Daily Life Conversation'), findsWidgets);
+      expect(find.byIcon(Icons.arrow_forward_ios_rounded), findsWidgets);
     });
 
     testWidgets('Filter tabs interactively filter recent feedback cards', (tester) async {
@@ -158,6 +158,30 @@ void main() {
       await tester.tap(find.text('Interviews'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Flutter Developer Interview'), findsOneWidget);
+    });
+
+    testWidgets('Tapping on a recent feedback list item navigates to Review & Feedback screen', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          initialBinding: HomeBinding(),
+          getPages: AppPages.routes,
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: ProgressView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap on the first feedback list item
+      await tester.tap(find.text('Flutter Developer Interview').first);
+      await tester.pumpAndSettle();
+
+      // Verify navigation to Review & Feedback screen
+      expect(find.text('Review & Feedback'), findsOneWidget);
       expect(find.text('Flutter Developer Interview'), findsOneWidget);
     });
 

@@ -106,7 +106,7 @@ class RecentFeedbackSection extends GetView<ProgressController> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: items.length,
-            separatorBuilder: (context, index) => AppSpacing.h16,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final session = items[index];
               return FeedbackCard(
