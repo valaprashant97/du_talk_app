@@ -52,9 +52,8 @@ class _FeedbackCardState extends State<FeedbackCard> {
         ? const Color(0xFF1E2433)
         : const Color(0xFFF1F5F9);
 
-    final moduleIconColor = isDark
-        ? (isInterview ? const Color(0xFF60A5FA) : const Color(0xFFCBD5E1))
-        : (isInterview ? const Color(0xFF2563EB) : const Color(0xFF475569));
+    final moduleIconColor =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
