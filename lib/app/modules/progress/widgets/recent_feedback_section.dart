@@ -97,7 +97,9 @@ class RecentFeedbackSection extends GetView<ProgressController> {
                   ? 'No ${filter.label} sessions yet'
                   : 'No practice sessions yet',
               message: isFiltered
-                  ? 'Complete a ${filter.label} session to see AI feedback here.'
+                  ? (filter == ProgressFeedbackFilter.englishConversation
+                      ? 'Complete an English session to see AI feedback here.'
+                      : 'Complete an interview session to see AI feedback here.')
                   : 'Complete your first English conversation or interview session to see your progress here.',
             );
           }

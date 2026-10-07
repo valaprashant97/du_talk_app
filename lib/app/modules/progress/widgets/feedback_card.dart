@@ -26,7 +26,6 @@ class _FeedbackCardState extends State<FeedbackCard> {
     final session = widget.session;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isInterview = session.module == PracticeModule.mockInterview;
-    final score = session.sessionScore;
 
     final cardBg = isDark
         ? (_isHovered ? const Color(0xFF1E2433) : AppColors.darkCard)
