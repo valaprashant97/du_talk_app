@@ -27,7 +27,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             mainAxisExtent = 148;
           }
 
-          final card1 = StatCard(
+          final cardPracticeTime = StatCard(
             title: 'Avg Practice Time',
             value: stats.avgPracticeTime,
             label: 'per session',
@@ -36,7 +36,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             trendPositive: !stats.avgPracticeTimeTrend.startsWith('-'),
           );
 
-          final card2 = StatCard(
+          final cardTotalSessions = StatCard(
             title: 'Total Sessions',
             value: '${stats.totalSessions}',
             label: 'sessions completed',
@@ -45,7 +45,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             trendPositive: !stats.totalSessionsTrend.startsWith('-'),
           );
 
-          final card3 = StatCard(
+          final cardAvgMessages = StatCard(
             title: 'Avg Messages',
             value: '${stats.avgMessages}',
             label: 'messages per session',
@@ -54,7 +54,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             trendPositive: !stats.avgMessagesTrend.startsWith('-'),
           );
 
-          final card4 = StatCard(
+          final cardOverallScore = StatCard(
             title: 'Avg Overall Score',
             value: stats.avgScoreFormatted,
             label: 'overall performance',
@@ -64,7 +64,12 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             progressValue: stats.scoreProgress,
           );
 
-          final cards = [card1, card2, card3, card4];
+          final cards = [
+            cardOverallScore,
+            cardPracticeTime,
+            cardTotalSessions,
+            cardAvgMessages,
+          ];
 
           return GridView.builder(
             shrinkWrap: true,
