@@ -274,17 +274,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(settingsCtrl.selectedVoice.value, equals(CoachVoiceGender.female));
 
-    expect(settingsCtrl.isPlayingTestVoice.value, isFalse);
+    expect(settingsCtrl.isPlayingTestVoice, isFalse);
     final testVoiceBtn = find.text('Test Voice');
     await tester.ensureVisible(testVoiceBtn);
     await tester.tap(testVoiceBtn);
     await tester.pump();
-    expect(settingsCtrl.isPlayingTestVoice.value, isTrue);
+    expect(settingsCtrl.isPlayingTestVoice, isTrue);
     expect(find.text('Stop Voice'), findsOneWidget);
 
     await tester.tap(find.text('Stop Voice'));
-    await tester.pumpAndSettle();
-    expect(settingsCtrl.isPlayingTestVoice.value, isFalse);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(settingsCtrl.isPlayingTestVoice, isFalse);
     expect(find.text('Test Voice'), findsOneWidget);
 
     await tester.ensureVisible(find.text('1.25x'));
