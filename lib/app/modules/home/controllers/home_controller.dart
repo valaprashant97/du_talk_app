@@ -15,6 +15,7 @@ class HomeController extends GetxController {
     SidebarTab.sessions,
     SidebarTab.progress,
     SidebarTab.profile,
+    SidebarTab.settings,
   ];
 
   final SidebarTab settingsTab = SidebarTab.settings;
