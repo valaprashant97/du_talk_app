@@ -124,6 +124,7 @@ void main() {
       expect(find.text('Recent Feedback'), findsOneWidget);
       expect(find.text('Review your latest English conversation and interview performance.'), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
       expect(find.text('English Conversation'), findsWidgets);
       expect(find.text('Interviews'), findsOneWidget);
 
@@ -148,8 +149,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap English Conversation tab
-      await tester.tap(find.text('English Conversation').first);
+      // Tap English tab
+      await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
 
       expect(find.text('Daily Life Conversation'), findsOneWidget);

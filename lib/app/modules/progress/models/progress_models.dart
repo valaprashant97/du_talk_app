@@ -51,7 +51,7 @@ enum ProgressFeedbackFilter {
       case ProgressFeedbackFilter.all:
         return 'All';
       case ProgressFeedbackFilter.englishConversation:
-        return 'English Conversation';
+        return 'English';
       case ProgressFeedbackFilter.mockInterview:
         return 'Interviews';
     }
