@@ -58,10 +58,13 @@ class DesktopSidebar extends GetView<HomeController> {
                     ),
                     alignment: Alignment.center,
                     child: isCollapsed
-                        ? CollapsedHeaderButton(
-                            onTap: controller.toggleSidebar,
-                            iconColor: toggleIconColor,
-                            hoverColor: hoverBgColor,
+                        ? Tooltip(
+                            message: 'Expand sidebar',
+                            child: CollapsedHeaderButton(
+                              onTap: controller.toggleSidebar,
+                              iconColor: toggleIconColor,
+                              hoverColor: hoverBgColor,
+                            ),
                           )
                         : Row(
                             children: [
@@ -105,6 +108,21 @@ class DesktopSidebar extends GetView<HomeController> {
                                   minHeight: 32,
                                 ),
                               ),
+                              AppSpacing.w4,
+                              IconButton(
+                                icon: SidebarToggleIcon(
+                                  size: 20,
+                                  color: toggleIconColor,
+                                ),
+                                tooltip: 'Collapse sidebar',
+                                onPressed: controller.toggleSidebar,
+                                splashRadius: 20,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                              ),
                             ],
                           ),
                   ),
@@ -128,42 +146,6 @@ class DesktopSidebar extends GetView<HomeController> {
                   ),
 
                   const Spacer(),
-
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isCollapsed ? AppSpacing.sm : AppSpacing.md,
-                      vertical: 2.0,
-                    ),
-                    child: Align(
-                      alignment: isCollapsed
-                          ? Alignment.center
-                          : Alignment.centerLeft,
-                      child: IconButton(
-                        icon: isCollapsed
-                            ? Transform.flip(
-                                flipX: true,
-                                child: SidebarToggleIcon(
-                                  size: 20,
-                                  color: toggleIconColor,
-                                ),
-                              )
-                            : SidebarToggleIcon(
-                                size: 20,
-                                color: toggleIconColor,
-                              ),
-                        tooltip: isCollapsed
-                            ? 'Expand sidebar'
-                            : 'Collapse sidebar',
-                        onPressed: controller.toggleSidebar,
-                        splashRadius: 20,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                      ),
-                    ),
-                  ),
 
                   if (isCollapsed)
                     ThemeToggleTile(
