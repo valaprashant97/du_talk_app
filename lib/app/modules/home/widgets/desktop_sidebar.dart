@@ -101,6 +101,11 @@ class DesktopSidebar extends GetView<HomeController> {
                                     ? 'Switch to Light Mode'
                                     : 'Switch to Dark Mode',
                                 onPressed: () => controller.toggleTheme(context),
+                                style: IconButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                                  ),
+                                ),
                                 splashRadius: 20,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
@@ -116,6 +121,11 @@ class DesktopSidebar extends GetView<HomeController> {
                                 ),
                                 tooltip: 'Collapse sidebar',
                                 onPressed: controller.toggleSidebar,
+                                style: IconButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                                  ),
+                                ),
                                 splashRadius: 20,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
