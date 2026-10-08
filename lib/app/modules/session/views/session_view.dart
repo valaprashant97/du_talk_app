@@ -78,12 +78,15 @@ class SessionView extends StatelessWidget {
                           );
                         }
 
-                        return Row(
-                          children: [
-                            Expanded(child: cardMock),
-                            AppSpacing.w20,
-                            Expanded(child: cardEnglish),
-                          ],
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: cardMock),
+                              AppSpacing.w20,
+                              Expanded(child: cardEnglish),
+                            ],
+                          ),
                         );
                       },
                     );
