@@ -58,9 +58,10 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+          constraints: const BoxConstraints(minHeight: 80),
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.isSelected ? AppSpacing.lg - 1 : AppSpacing.lg,
+            vertical: widget.isSelected ? AppSpacing.md - 1 : AppSpacing.md,
           ),
           decoration: BoxDecoration(
             color: bgColor,
@@ -95,69 +96,70 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                         )
                       ]),
           ),
-          child: Stack(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: widget.isSelected
-                          ? LinearGradient(
-                              colors: isDark
-                                  ? const [Color(0xFF2E3547), Color(0xFF1E2332)]
-                                  : const [AppColors.primary, AppColors.primaryDark],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            )
-                          : null,
-                      color: widget.isSelected
-                          ? null
-                          : (isDark ? AppColors.darkCard : AppColors.lightCard),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                      border: Border.all(
-                        color: widget.isSelected
-                            ? (isDark ? const Color(0xFF475569) : const Color(0xFF384054))
-                            : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: widget.isSelected
+                      ? LinearGradient(
+                          colors: isDark
+                              ? const [Color(0xFF2E3547), Color(0xFF1E2332)]
+                              : const [AppColors.primary, AppColors.primaryDark],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        )
+                      : null,
+                  color: widget.isSelected
+                      ? null
+                      : (isDark ? AppColors.darkCard : AppColors.lightCard),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  border: Border.all(
+                    color: widget.isSelected
+                        ? (isDark ? const Color(0xFF475569) : const Color(0xFF384054))
+                        : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                  ),
+                ),
+                child: Icon(
+                  widget.module.icon,
+                  size: 22,
+                  color: widget.isSelected
+                      ? Colors.white
+                      : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                ),
+              ),
+
+              AppSpacing.w12,
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.module.title,
+                      style: AppTypography.cardTitle.copyWith(
+                        color: titleColor,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Icon(
-                      widget.module.icon,
-                      size: 22,
-                      color: widget.isSelected
-                          ? Colors.white
-                          : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                    ),
-                  ),
-
-                  AppSpacing.w12,
-
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.module.title,
-                          style: AppTypography.cardTitle.copyWith(
-                            color: titleColor,
-                            fontWeight: FontWeight.w700,
-                          ),
+                    const SizedBox(height: 3),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 32),
+                      child: Text(
+                        widget.module.description,
+                        style: AppTypography.cardSubtitle.copyWith(
+                          color: descColor,
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          widget.module.description,
-                          style: AppTypography.cardSubtitle.copyWith(
-                            color: descColor,
-                          ),
-                        ),
-                      ],
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
