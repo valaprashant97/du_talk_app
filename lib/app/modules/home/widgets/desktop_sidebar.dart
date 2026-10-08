@@ -5,6 +5,7 @@ import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import 'collapsed_bottom_expand_button.dart';
 import 'collapsed_header_button.dart';
 import 'sidebar_item_tile.dart';
 import 'sidebar_toggle_icon.dart';
@@ -58,13 +59,10 @@ class DesktopSidebar extends GetView<HomeController> {
                     ),
                     alignment: Alignment.center,
                     child: isCollapsed
-                        ? Tooltip(
-                            message: 'Expand sidebar',
-                            child: CollapsedHeaderButton(
-                              onTap: controller.toggleSidebar,
-                              iconColor: toggleIconColor,
-                              hoverColor: hoverBgColor,
-                            ),
+                        ? CollapsedHeaderButton(
+                            onTap: controller.toggleSidebar,
+                            iconColor: toggleIconColor,
+                            hoverColor: hoverBgColor,
                           )
                         : Row(
                             children: [
@@ -157,12 +155,19 @@ class DesktopSidebar extends GetView<HomeController> {
 
                   const Spacer(),
 
-                  if (isCollapsed)
+                  if (isCollapsed) ...[
                     ThemeToggleTile(
                       isCollapsed: true,
                       isDark: isDark,
                       onToggle: () => controller.toggleTheme(context),
                     ),
+                    const SizedBox(height: 4),
+                    CollapsedBottomExpandButton(
+                      onTap: controller.toggleSidebar,
+                      iconColor: toggleIconColor,
+                      hoverColor: hoverBgColor,
+                    ),
+                  ],
 
                   const SizedBox(height: AppSpacing.md),
                 ],
