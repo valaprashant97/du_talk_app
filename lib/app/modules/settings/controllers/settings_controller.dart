@@ -47,6 +47,28 @@ class SettingsController extends GetxController {
     }
   }
 
+  String get maleVoiceTag {
+    if (Get.isRegistered<TtsService>()) {
+      final name = TtsService.to.bestMaleVoiceName ?? '';
+      if (name.isNotEmpty) {
+        final clean = name.replaceAll('Desktop', '').replaceAll('Microsoft', '').replaceAll('(Online)', '').trim();
+        return '$clean • Resonant Male';
+      }
+    }
+    return 'David / James • US Accent';
+  }
+
+  String get femaleVoiceTag {
+    if (Get.isRegistered<TtsService>()) {
+      final name = TtsService.to.bestFemaleVoiceName ?? '';
+      if (name.isNotEmpty) {
+        final clean = name.replaceAll('Desktop', '').replaceAll('Microsoft', '').replaceAll('(Online)', '').trim();
+        return '$clean • Clear Female';
+      }
+    }
+    return 'Zira / Sophia • US Accent';
+  }
+
   void setVoiceGender(CoachVoiceGender gender) {
     selectedVoice.value = gender;
     if (Get.isRegistered<TtsService>()) {
