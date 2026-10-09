@@ -44,7 +44,7 @@ class AiVoiceSection extends GetView<SettingsController> {
                   onTap: () => controller.setVoiceGender(CoachVoiceGender.male),
                   name: 'Male Voice',
                   persona: 'Confident, calm and resonant pacing',
-                  toneTag: 'James • US Accent',
+                  toneTag: controller.maleVoiceTag,
                   icon: Icons.male,
                 );
 
@@ -55,7 +55,7 @@ class AiVoiceSection extends GetView<SettingsController> {
                       controller.setVoiceGender(CoachVoiceGender.female),
                   name: 'Female Voice',
                   persona: 'Warm, dynamic and articulate delivery',
-                  toneTag: 'Sophia • US Accent',
+                  toneTag: controller.femaleVoiceTag,
                   icon: Icons.female,
                 );
 
