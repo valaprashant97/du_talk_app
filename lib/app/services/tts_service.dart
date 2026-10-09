@@ -44,6 +44,8 @@ class TtsService extends GetxService {
 
   String? get bestMaleVoiceName => _bestMaleVoice?['name'];
   String? get bestFemaleVoiceName => _bestFemaleVoice?['name'];
+  Map<String, String>? get bestMaleVoice => _bestMaleVoice;
+  Map<String, String>? get bestFemaleVoice => _bestFemaleVoice;
 
   /// Asynchronous initialization for real app startup
   Future<TtsService> init() async {
@@ -197,7 +199,7 @@ class TtsService extends GetxService {
           if (item is Map) {
             final name = item['name']?.toString() ?? '';
             final locale = (item['locale'] ?? item['language'])?.toString() ?? '';
-            final gender = item['gender']?.toString() ?? '';
+            final gender = (item['gender'] ?? item['features'] ?? '')?.toString() ?? '';
             final identifier = item['identifier']?.toString() ?? '';
 
             if (name.isNotEmpty) {
@@ -208,6 +210,13 @@ class TtsService extends GetxService {
                 'identifier': identifier,
               });
             }
+          } else if (item is String && item.isNotEmpty) {
+            parsed.add({
+              'name': item,
+              'locale': 'en-US',
+              'gender': '',
+              'identifier': item,
+            });
           }
         }
       }
@@ -217,7 +226,26 @@ class TtsService extends GetxService {
       _bestMaleVoice = _findBestVoiceForGender(CoachVoiceGender.male, parsed);
       _bestFemaleVoice = _findBestVoiceForGender(CoachVoiceGender.female, parsed);
 
-      _updateActiveVoice();
+      // If one of the genders couldn't be strictly matched from the system list,
+      // fallback to heuristic search or standard fallback
+      if (_bestMaleVoice == null && parsed.isNotEmpty) {
+        _bestMaleVoice = parsed.firstWhere(
+          (v) => _isMaleVoice(v['gender'] ?? '', v['name'] ?? '', v['identifier'] ?? ''),
+          orElse: () => parsed.first,
+        );
+      }
+      if (_bestFemaleVoice == null && parsed.isNotEmpty) {
+        _bestFemaleVoice = parsed.firstWhere(
+          (v) => _isFemaleVoice(v['gender'] ?? '', v['name'] ?? '', v['identifier'] ?? ''),
+          orElse: () => parsed.length > 1 ? parsed[1] : parsed.first,
+        );
+      }
+
+      if (_bestMaleVoice == null || _bestFemaleVoice == null) {
+        _fallbackVoiceSelection();
+      } else {
+        _updateActiveVoice();
+      }
     } catch (e) {
       debugPrint('[TtsService] Voice detection unavailable (or running in test): $e');
       _fallbackVoiceSelection();
@@ -226,12 +254,12 @@ class TtsService extends GetxService {
 
   void _fallbackVoiceSelection() {
     _bestMaleVoice ??= const {
-      'name': 'Microsoft David',
+      'name': 'Microsoft David Desktop',
       'locale': 'en-US',
       'gender': 'male',
     };
     _bestFemaleVoice ??= const {
-      'name': 'Microsoft Zira',
+      'name': 'Microsoft Zira Desktop',
       'locale': 'en-US',
       'gender': 'female',
     };
@@ -369,8 +397,13 @@ class TtsService extends GetxService {
   }
 
   bool _isMaleVoice(String gender, String name, String identifier) {
-    if (gender == 'male' || gender == '1') return true;
-    if (gender == 'female' || gender == '2') return false;
+    final g = gender.toLowerCase();
+    if (g == 'male' || g == '1' || g.contains('gender=male') || g.contains('[male]')) {
+      return true;
+    }
+    if (g == 'female' || g == '2' || g.contains('gender=female') || g.contains('[female]')) {
+      return false;
+    }
 
     final combined = '$name $identifier'.toLowerCase();
     const maleTokens = [
@@ -388,18 +421,41 @@ class TtsService extends GetxService {
       'richard',
       'steven',
       'tom',
+      'brian',
+      'fred',
+      'aaron',
+      'rishi',
+      'arthur',
+      'gordon',
       '#male',
       '-male',
       '_male',
       'sfg#male',
       'iom',
+      'iol',
+      'wavenet-b',
+      'wavenet-d',
+      'wavenet-i',
+      'wavenet-j',
+      'standard-b',
+      'standard-d',
+      'standard-i',
+      'standard-j',
+      'neural2-d',
+      'neural2-i',
+      'neural2-j',
     ];
     return maleTokens.any((token) => combined.contains(token));
   }
 
   bool _isFemaleVoice(String gender, String name, String identifier) {
-    if (gender == 'female' || gender == '2') return true;
-    if (gender == 'male' || gender == '1') return false;
+    final g = gender.toLowerCase();
+    if (g == 'female' || g == '2' || g.contains('gender=female') || g.contains('[female]')) {
+      return true;
+    }
+    if (g == 'male' || g == '1' || g.contains('gender=male') || g.contains('[male]')) {
+      return false;
+    }
 
     final combined = '$name $identifier'.toLowerCase();
     const femaleTokens = [
@@ -417,11 +473,36 @@ class TtsService extends GetxService {
       'catherine',
       'hazel',
       'heera',
+      'eva',
+      'sara',
+      'sarah',
+      'emma',
+      'nicky',
+      'moira',
+      'tessa',
       '#female',
       '-female',
       '_female',
       'tpd#female',
+      'sfg',
       'tpd',
+      'tpc',
+      'wavenet-a',
+      'wavenet-c',
+      'wavenet-e',
+      'wavenet-f',
+      'wavenet-g',
+      'wavenet-h',
+      'standard-a',
+      'standard-c',
+      'standard-e',
+      'standard-f',
+      'standard-g',
+      'standard-h',
+      'neural2-a',
+      'neural2-c',
+      'neural2-e',
+      'neural2-f',
     ];
     return femaleTokens.any((token) => combined.contains(token));
   }
@@ -456,7 +537,7 @@ class TtsService extends GetxService {
     }
 
     try {
-      // Map UI speed (0.5x to 2.0x, 1.0x normal) to FlutterTts rate (0.1 to 1.0, 0.5 normal)
+      // 1. Configure speed & volume
       final rate = (effectiveSpeed * 0.5).clamp(0.1, 1.0);
       await _flutterTts.setSpeechRate(rate);
       await _flutterTts.setVolume(effectiveVolume.clamp(0.0, 1.0));
@@ -465,22 +546,41 @@ class TtsService extends GetxService {
           ? _bestMaleVoice
           : _bestFemaleVoice;
 
+      final targetLocale = voice?['locale'] ?? 'en-US';
+
+      // 2. Set language BEFORE setting voice
+      // (CRITICAL: On Windows SAPI and Android, setLanguage iterates through all installed voices
+      // and resets the voice to the locale default/last voice. Therefore, setLanguage must ALWAYS
+      // precede setVoice to avoid destroying the chosen male/female voice selection.)
+      try {
+        await _flutterTts.setLanguage(targetLocale);
+      } catch (e) {
+        debugPrint('[TtsService] setLanguage note: $e');
+      }
+
+      // 3. Set the specific male/female voice actor
       if (voice != null &&
           voice['name'] != null &&
           voice['name']!.isNotEmpty) {
         final voiceMap = <String, String>{
           'name': voice['name']!,
-          'locale': voice['locale'] ?? 'en-US',
+          'locale': targetLocale,
         };
-        await _flutterTts.setVoice(voiceMap);
-        await _flutterTts.setLanguage(voice['locale'] ?? 'en-US');
-        await _flutterTts.setPitch(1.0);
-      } else {
-        // Fallback acoustic modulation when single voice is available
-        await _flutterTts.setLanguage('en-US');
-        await _flutterTts
-            .setPitch(targetGender == CoachVoiceGender.female ? 1.15 : 0.90);
+        try {
+          await _flutterTts.setVoice(voiceMap);
+        } catch (e) {
+          debugPrint('[TtsService] setVoice note: $e');
+        }
       }
+
+      // 4. Distinct Pitch Modulation per Gender:
+      // Male = 0.88 (masculine, calm, resonant pitch)
+      // Female = 1.18 (feminine, bright, articulate pitch)
+      // This ensures that even if a device or OS platform only possesses a single installed voice
+      // engine, the male and female voices remain immediately and unmistakably distinct.
+      final targetPitch =
+          (targetGender == CoachVoiceGender.female) ? 1.18 : 0.88;
+      await _flutterTts.setPitch(targetPitch);
 
       await _flutterTts.speak(cleanText);
     } catch (e) {
