@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
+import 'app/services/tts_service.dart';
 import 'app/core/constants/app_constants.dart';
 import 'app/core/theme/app_theme.dart';
 import 'app/routes/app_pages.dart';
@@ -26,6 +28,16 @@ void main() async {
       debugPrint('Error initializing window manager: $e');
     }
   }
+
+  try {
+    await GetStorage.init();
+  } catch (e) {
+    debugPrint('GetStorage initialization note: $e');
+  }
+
+  final ttsService = TtsService();
+  Get.put<TtsService>(ttsService, permanent: true);
+  await ttsService.init();
 
   runApp(const MyApp());
 }
