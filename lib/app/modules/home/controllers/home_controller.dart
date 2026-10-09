@@ -4,6 +4,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
+import '../../../services/tts_service.dart';
 
 class HomeController extends GetxController {
   static HomeController get to => Get.find<HomeController>();
@@ -135,6 +136,9 @@ class HomeController extends GetxController {
   }
 
   void startNewSession() {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     activeChatId.value = null;
     if (selectedTab.value != SidebarTab.sessions) {
       selectedTab.value = SidebarTab.sessions;
@@ -168,6 +172,9 @@ class HomeController extends GetxController {
   }
 
   void changeTab(SidebarTab tab) {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     if (selectedTab.value != tab) {
       selectedTab.value = tab;
       if (tab != SidebarTab.sessions) {
