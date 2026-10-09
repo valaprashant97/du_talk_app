@@ -5,9 +5,16 @@ import '../../progress/controllers/progress_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../settings/controllers/settings_controller.dart';
 
+import '../../../services/tts_service.dart';
+
 class HomeBinding extends Bindings {
   @override
   void dependencies() {
+    if (!Get.isRegistered<TtsService>()) {
+      final tts = TtsService();
+      Get.put<TtsService>(tts, permanent: true);
+      tts.initSync();
+    }
     Get.put<HomeController>(HomeController(), permanent: true);
     Get.put<SessionController>(SessionController(), permanent: true);
     Get.put<ProgressController>(ProgressController(), permanent: true);

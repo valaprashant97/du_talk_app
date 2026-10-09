@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../services/tts_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
@@ -53,6 +55,9 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
 
   @override
   void dispose() {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     _pulseController.dispose();
     _waveController.dispose();
     super.dispose();
@@ -62,6 +67,9 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     setState(() {
       _isListening = !_isListening;
     });
+    if (_isListening && Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     widget.onMicToggle?.call(_isListening);
   }
 
@@ -289,6 +297,8 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color borderColor,
     Color primaryTextColor,
   ) {
+    final tts = Get.isRegistered<TtsService>() ? TtsService.to : null;
+
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 680),
@@ -313,17 +323,127 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 )
               ],
       ),
-      alignment: Alignment.center,
-      child: Text(
-        widget.questionText,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 16.5,
-          fontWeight: FontWeight.w600,
-          height: 1.5,
-          letterSpacing: -0.2,
-          color: primaryTextColor,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.help_outline_rounded,
+                    size: 14,
+                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'QUESTION ${widget.questionNumber} OF ${widget.totalQuestions}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color:
+                          isDark ? AppColors.primaryLight : AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+              if (tts != null)
+                Obx(() {
+                  final isPlayingQuestion = tts.isPlaying.value &&
+                      tts.currentlySpeakingId.value == 'main_question';
+
+                  return Tooltip(
+                    message: isPlayingQuestion
+                        ? 'Stop reading question'
+                        : 'Read question aloud',
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () {
+                          if (isPlayingQuestion) {
+                            tts.stop();
+                          } else {
+                            tts.speak(
+                              widget.questionText,
+                              utteranceId: 'main_question',
+                            );
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isPlayingQuestion
+                                ? AppColors.error.withValues(alpha: 0.12)
+                                : (isDark
+                                    ? const Color(0xFF222736)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius:
+                                BorderRadius.circular(AppSpacing.radiusFull),
+                            border: Border.all(
+                              color: isPlayingQuestion
+                                  ? AppColors.error.withValues(alpha: 0.4)
+                                  : (isDark
+                                      ? AppColors.darkBorder
+                                      : AppColors.lightBorder),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isPlayingQuestion
+                                    ? Icons.stop_rounded
+                                    : Icons.volume_up_rounded,
+                                size: 12,
+                                color: isPlayingQuestion
+                                    ? AppColors.error
+                                    : (isDark
+                                        ? AppColors.primaryLight
+                                        : AppColors.primary),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                isPlayingQuestion ? 'Stop' : 'Read Question',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isPlayingQuestion
+                                      ? AppColors.error
+                                      : (isDark
+                                          ? AppColors.primaryLight
+                                          : AppColors.primary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+          AppSpacing.h16,
+          Text(
+            widget.questionText,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w600,
+              height: 1.5,
+              letterSpacing: -0.2,
+              color: primaryTextColor,
+            ),
+          ),
+        ],
       ),
     );
   }

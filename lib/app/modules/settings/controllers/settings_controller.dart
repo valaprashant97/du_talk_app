@@ -1,7 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/enums/practice_enums.dart';
+import '../../../services/tts_service.dart';
 
 class SettingsController extends GetxController {
   final String screenTitle = 'Settings';
@@ -14,20 +14,44 @@ class SettingsController extends GetxController {
     Get.changeThemeMode(mode);
   }
 
-  // --- AI Coach Voice (Pure UI Preference State) ---
+  // --- AI Coach Voice (TtsService Integrated) ---
   final Rx<CoachVoiceGender> selectedVoice = CoachVoiceGender.male.obs;
   final RxDouble voiceVolume = 0.80.obs; // 0.0 to 1.0 (80%)
   final RxDouble speechSpeed = 1.0.obs; // 0.5 to 2.0 (1.0x)
   final RxBool isMuted = false.obs;
   final RxBool isPlayingTestVoice = false.obs;
 
-  Timer? _testVoiceTimer;
+  Worker? _ttsWorker;
 
   static const String samplePhrase =
       "Hello! I'm your DuTalk AI speech coach. Let's practice your pronunciation and pacing together.";
 
+  @override
+  void onInit() {
+    super.onInit();
+    _initTtsSync();
+  }
+
+  void _initTtsSync() {
+    if (Get.isRegistered<TtsService>()) {
+      final tts = TtsService.to;
+      selectedVoice.value = tts.selectedVoiceGender.value;
+      voiceVolume.value = tts.voiceVolume.value;
+      speechSpeed.value = tts.speechSpeed.value;
+      isMuted.value = tts.isMuted.value;
+
+      _ttsWorker = everAll([tts.isPlaying, tts.currentlySpeakingId], (_) {
+        isPlayingTestVoice.value =
+            tts.isPlaying.value && tts.currentlySpeakingId.value == 'test_voice';
+      });
+    }
+  }
+
   void setVoiceGender(CoachVoiceGender gender) {
     selectedVoice.value = gender;
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.setVoiceGender(gender);
+    }
     if (isPlayingTestVoice.value) {
       startTestVoice();
     }
@@ -38,14 +62,24 @@ class SettingsController extends GetxController {
     if (isMuted.value && value > 0) {
       isMuted.value = false;
     }
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.setVolume(value);
+    }
   }
 
   void toggleMute() {
     isMuted.value = !isMuted.value;
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.toggleMute();
+    }
   }
 
   void setSpeechSpeed(double value) {
-    speechSpeed.value = double.parse(value.clamp(0.5, 2.0).toStringAsFixed(2));
+    final clamped = double.parse(value.clamp(0.5, 2.0).toStringAsFixed(2));
+    speechSpeed.value = clamped;
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.setSpeechSpeed(clamped);
+    }
   }
 
   void toggleTestVoice() {
@@ -57,18 +91,23 @@ class SettingsController extends GetxController {
   }
 
   void startTestVoice() {
-    _testVoiceTimer?.cancel();
     isPlayingTestVoice.value = true;
-    final durationMs = (3500 / speechSpeed.value).clamp(1500, 6000).toInt();
-    _testVoiceTimer = Timer(Duration(milliseconds: durationMs), () {
-      isPlayingTestVoice.value = false;
-    });
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.speak(
+        samplePhrase,
+        utteranceId: 'test_voice',
+        gender: selectedVoice.value,
+        volume: voiceVolume.value,
+        speed: speechSpeed.value,
+      );
+    }
   }
 
   void stopTestVoice() {
-    _testVoiceTimer?.cancel();
-    _testVoiceTimer = null;
     isPlayingTestVoice.value = false;
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
   }
 
   void resetVoiceSettings() {
@@ -77,6 +116,9 @@ class SettingsController extends GetxController {
     speechSpeed.value = 1.0;
     isMuted.value = false;
     stopTestVoice();
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.resetDefaults();
+    }
   }
 
   void resetDefaults() {
@@ -86,7 +128,8 @@ class SettingsController extends GetxController {
 
   @override
   void onClose() {
-    _testVoiceTimer?.cancel();
+    _ttsWorker?.dispose();
+    stopTestVoice();
     super.onClose();
   }
 }

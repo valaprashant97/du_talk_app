@@ -7,6 +7,8 @@ import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
 
+import '../../../services/tts_service.dart';
+
 class InterviewSessionController extends GetxController {
   final RxBool isListening = false.obs;
   final Rx<DateTime> sessionStartTime = DateTime.now().obs;
@@ -35,6 +37,21 @@ class InterviewSessionController extends GetxController {
 
   void toggleListening(bool listening) {
     isListening.value = listening;
+    if (listening && Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
+  }
+
+  void playAiResponse(String text, {String? utteranceId}) {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.speak(text, utteranceId: utteranceId);
+    }
+  }
+
+  void stopSpeech() {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
   }
 
   String get formattedStartTime =>
@@ -47,6 +64,7 @@ class InterviewSessionController extends GetxController {
       DateTimeUtils.formatDurationReadable(elapsedDuration.value);
 
   void endSession() {
+    stopSpeech();
     _timer?.cancel();
     final now = DateTime.now();
     sessionEndTime.value = now;
@@ -92,6 +110,7 @@ class InterviewSessionController extends GetxController {
 
   @override
   void onClose() {
+    stopSpeech();
     _timer?.cancel();
     super.onClose();
   }

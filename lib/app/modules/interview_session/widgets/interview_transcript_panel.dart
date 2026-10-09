@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../services/tts_service.dart';
 
 class TranscriptMessage {
   final String id;
@@ -100,6 +102,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
 
   @override
   void dispose() {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     _scrollController.dispose();
     super.dispose();
   }
@@ -469,6 +474,10 @@ class _TranscriptBubble extends StatelessWidget {
                     color: metaColor,
                   ),
                 ),
+                if (isAi) ...[
+                  const SizedBox(width: 8),
+                  _buildTtsButton(context, isDark),
+                ],
               ],
             ),
           ),
@@ -522,6 +531,55 @@ class _TranscriptBubble extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildTtsButton(BuildContext context, bool isDark) {
+    if (!Get.isRegistered<TtsService>()) return const SizedBox.shrink();
+    final tts = TtsService.to;
+
+    return Obx(() {
+      final isSpeakingThis =
+          tts.isPlaying.value && tts.currentlySpeakingId.value == message.id;
+
+      return Tooltip(
+        message: isSpeakingThis ? 'Stop reading' : 'Read aloud',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (isSpeakingThis) {
+                tts.stop();
+              } else {
+                tts.speak(message.text, utteranceId: message.id);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                color: isSpeakingThis
+                    ? AppColors.error.withValues(alpha: 0.15)
+                    : (isDark
+                        ? const Color(0xFF222736)
+                        : const Color(0xFFE2E8F0)),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isSpeakingThis
+                    ? Icons.stop_circle_rounded
+                    : Icons.volume_up_rounded,
+                size: 13,
+                color: isSpeakingThis
+                    ? AppColors.error
+                    : (isDark
+                        ? AppColors.primaryLight
+                        : AppColors.primary),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
 
