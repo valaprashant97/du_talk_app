@@ -30,7 +30,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
           final cardPracticeTime = StatCard(
             title: 'Avg Practice Time',
             value: stats.avgPracticeTime,
-            label: 'per session',
+            label: 'Avg Time Per Session',
             icon: Icons.access_time_rounded,
             trendText: stats.avgPracticeTimeTrend,
             trendPositive: !stats.avgPracticeTimeTrend.startsWith('-'),
@@ -39,7 +39,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
           final cardTotalSessions = StatCard(
             title: 'Total Sessions',
             value: '${stats.totalSessions}',
-            label: 'sessions completed',
+            label: 'Sessions Completed',
             icon: Icons.check_circle_outline_rounded,
             trendText: stats.totalSessionsTrend,
             trendPositive: !stats.totalSessionsTrend.startsWith('-'),
@@ -48,7 +48,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
           final cardAvgMessages = StatCard(
             title: 'Avg Messages',
             value: '${stats.avgMessages}',
-            label: 'messages per session',
+            label: 'Avg Messages Per Session',
             icon: Icons.chat_bubble_outline_rounded,
             trendText: stats.avgMessagesTrend,
             trendPositive: !stats.avgMessagesTrend.startsWith('-'),
@@ -57,7 +57,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
           final cardOverallScore = StatCard(
             title: 'Avg Overall Score',
             value: stats.avgScoreFormatted,
-            label: 'overall performance',
+            label: 'Overall Performance',
             icon: Icons.insights_rounded,
             trendText: stats.avgScoreTrend,
             trendPositive: !stats.avgScoreTrend.startsWith('-'),
