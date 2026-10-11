@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../services/tts_service.dart';
+import '../../../services/whisper_stt_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
@@ -13,6 +14,14 @@ class InterviewMainPanel extends StatefulWidget {
   final String interviewerRole;
   final String? selectedModulesText;
   final String? elapsedTimeText;
+  final bool isListening;
+  final bool isTranscribing;
+  final WhisperLanguage selectedLanguage;
+  final ValueChanged<WhisperLanguage>? onLanguageChanged;
+  final bool isModelReady;
+  final bool isDownloadingModel;
+  final double downloadProgress;
+  final VoidCallback? onDownloadModel;
   final ValueChanged<bool>? onMicToggle;
 
   const InterviewMainPanel({
@@ -24,6 +33,14 @@ class InterviewMainPanel extends StatefulWidget {
     this.interviewerRole = 'Interviewer',
     this.selectedModulesText,
     this.elapsedTimeText,
+    this.isListening = false,
+    this.isTranscribing = false,
+    this.selectedLanguage = WhisperLanguage.auto,
+    this.onLanguageChanged,
+    this.isModelReady = false,
+    this.isDownloadingModel = false,
+    this.downloadProgress = 0.0,
+    this.onDownloadModel,
     this.onMicToggle,
   });
 
@@ -33,7 +50,6 @@ class InterviewMainPanel extends StatefulWidget {
 
 class _InterviewMainPanelState extends State<InterviewMainPanel>
     with TickerProviderStateMixin {
-  bool _isListening = false;
   bool _isMicHovered = false;
 
   late AnimationController _pulseController;
@@ -63,14 +79,14 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     super.dispose();
   }
 
+  bool get _isListening => widget.isListening;
+
   void _toggleMic() {
-    setState(() {
-      _isListening = !_isListening;
-    });
-    if (_isListening && Get.isRegistered<TtsService>()) {
+    if (widget.isTranscribing) return;
+    if (!_isListening && Get.isRegistered<TtsService>()) {
       TtsService.to.stop();
     }
-    widget.onMicToggle?.call(_isListening);
+    widget.onMicToggle?.call(!_isListening);
   }
 
   @override
@@ -297,8 +313,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color borderColor,
     Color primaryTextColor,
   ) {
-    final tts = Get.isRegistered<TtsService>() ? TtsService.to : null;
-
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 680),
@@ -323,127 +337,16 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 )
               ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.help_outline_rounded,
-                    size: 14,
-                    color: isDark ? AppColors.primaryLight : AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'QUESTION ${widget.questionNumber} OF ${widget.totalQuestions}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color:
-                          isDark ? AppColors.primaryLight : AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-              if (tts != null)
-                Obx(() {
-                  final isPlayingQuestion = tts.isPlaying.value &&
-                      tts.currentlySpeakingId.value == 'main_question';
-
-                  return Tooltip(
-                    message: isPlayingQuestion
-                        ? 'Stop reading question'
-                        : 'Read question aloud',
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: () {
-                          if (isPlayingQuestion) {
-                            tts.stop();
-                          } else {
-                            tts.speak(
-                              widget.questionText,
-                              utteranceId: 'main_question',
-                            );
-                          }
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isPlayingQuestion
-                                ? AppColors.error.withValues(alpha: 0.12)
-                                : (isDark
-                                    ? const Color(0xFF222736)
-                                    : const Color(0xFFE2E8F0)),
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.radiusFull),
-                            border: Border.all(
-                              color: isPlayingQuestion
-                                  ? AppColors.error.withValues(alpha: 0.4)
-                                  : (isDark
-                                      ? AppColors.darkBorder
-                                      : AppColors.lightBorder),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isPlayingQuestion
-                                    ? Icons.stop_rounded
-                                    : Icons.volume_up_rounded,
-                                size: 12,
-                                color: isPlayingQuestion
-                                    ? AppColors.error
-                                    : (isDark
-                                        ? AppColors.primaryLight
-                                        : AppColors.primary),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                isPlayingQuestion ? 'Stop' : 'Read Question',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: isPlayingQuestion
-                                      ? AppColors.error
-                                      : (isDark
-                                          ? AppColors.primaryLight
-                                          : AppColors.primary),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-            ],
-          ),
-          AppSpacing.h16,
-          Text(
-            widget.questionText,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              letterSpacing: -0.2,
-              color: primaryTextColor,
-            ),
-          ),
-        ],
+      child: Text(
+        widget.questionText,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 16.5,
+          fontWeight: FontWeight.w600,
+          height: 1.5,
+          letterSpacing: -0.2,
+          color: primaryTextColor,
+        ),
       ),
     );
   }
@@ -453,6 +356,82 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color primaryTextColor,
     Color secondaryTextColor,
   ) {
+    if (widget.isDownloadingModel) {
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: (isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB)).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          border: Border.all(
+            color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6)).withValues(alpha: 0.4),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 13,
+              height: 13,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                value: widget.downloadProgress > 0 ? widget.downloadProgress : null,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Downloading Whisper model (${(widget.downloadProgress * 100).toInt()}%)...',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (widget.isTranscribing) {
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: (isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB)).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          border: Border.all(
+            color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6)).withValues(alpha: 0.4),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 13,
+              height: 13,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Transcribing offline with Whisper Base...',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -537,31 +516,36 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
   }
 
   Widget _buildMicrophoneButton(bool isDark) {
+    final isTranscribing = widget.isTranscribing;
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
+      cursor: isTranscribing ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isMicHovered = true),
       onExit: (_) => setState(() => _isMicHovered = false),
       child: GestureDetector(
-        onTap: _toggleMic,
+        onTap: isTranscribing ? null : _toggleMic,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           width: 76,
           height: 76,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: _isListening
-                ? AppColors.error
-                : (isDark
-                    ? (_isMicHovered
-                        ? const Color(0xFF2A3144)
-                        : const Color(0xFF222736))
-                    : (_isMicHovered
-                        ? const Color(0xFF1E2433)
-                        : AppColors.primary)),
+            color: isTranscribing
+                ? const Color(0xFF3B82F6)
+                : (_isListening
+                    ? AppColors.error
+                    : (isDark
+                        ? (_isMicHovered
+                            ? const Color(0xFF2A3144)
+                            : const Color(0xFF222736))
+                        : (_isMicHovered
+                            ? const Color(0xFF1E2433)
+                            : AppColors.primary))),
             border: Border.all(
-              color: _isListening
-                  ? AppColors.error.withValues(alpha: 0.6)
-                  : (isDark ? const Color(0xFF384259) : const Color(0xFF384054)),
+              color: isTranscribing
+                  ? const Color(0xFF60A5FA)
+                  : (_isListening
+                      ? AppColors.error.withValues(alpha: 0.6)
+                      : (isDark ? const Color(0xFF384259) : const Color(0xFF384054))),
               width: 2.5,
             ),
             boxShadow: _isListening
@@ -584,11 +568,20 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                   ],
           ),
           child: Center(
-            child: Icon(
-              _isListening ? Icons.stop_rounded : Icons.mic_rounded,
-              size: 34,
-              color: Colors.white,
-            ),
+            child: isTranscribing
+                ? const SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : Icon(
+                    _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                    size: 34,
+                    color: Colors.white,
+                  ),
           ),
         ),
       ),
