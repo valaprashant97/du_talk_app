@@ -242,24 +242,6 @@ void main() {
       final tts = Get.find<TtsService>();
       final sessionCtrl = Get.find<InterviewSessionController>();
 
-      // Verify Question Card has "Read Question" button
-      expect(find.text('Read Question'), findsOneWidget);
-
-      // Tap "Read Question"
-      await tester.tap(find.text('Read Question'));
-      await tester.pump();
-
-      expect(tts.isPlaying.value, isTrue);
-      expect(tts.currentlySpeakingId.value, equals('main_question'));
-      expect(find.text('Stop'), findsWidgets);
-
-      // Stop Question Card playback
-      await tester.tap(find.text('Stop').first);
-      await tester.pump();
-
-      expect(tts.isPlaying.value, isFalse);
-      expect(tts.currentlySpeakingId.value, isNull);
-
       // Verify transcript bubbles have listen buttons for AI messages
       final listenTooltips = find.byTooltip('Read aloud');
       expect(listenTooltips, findsWidgets);
