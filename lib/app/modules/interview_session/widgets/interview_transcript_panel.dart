@@ -3,31 +3,21 @@ import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../services/tts_service.dart';
-
-class TranscriptMessage {
-  final String id;
-  final bool isAi;
-  final String senderName;
-  final String text;
-  final String timestamp;
-
-  const TranscriptMessage({
-    required this.id,
-    required this.isAi,
-    required this.senderName,
-    required this.text,
-    required this.timestamp,
-  });
-}
+import '../../../data/models/transcript_message.dart';
+export '../../../data/models/transcript_message.dart';
 
 class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
+  final bool isTranscribing;
+  final List<TranscriptMessage>? messages;
   final String? timerText;
   final VoidCallback? onEndSession;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
+    this.isTranscribing = false,
+    this.messages,
     this.timerText,
     this.onEndSession,
   });
@@ -41,7 +31,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   final ScrollController _scrollController = ScrollController();
   final bool _autoScroll = true;
 
-  final List<TranscriptMessage> _messages = const [
+  List<TranscriptMessage> get _messages => widget.messages ?? _defaultMessages;
+
+  static const List<TranscriptMessage> _defaultMessages = [
     TranscriptMessage(
       id: '1',
       isAi: true,
@@ -87,7 +79,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   @override
   void didUpdateWidget(covariant InterviewTranscriptPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_autoScroll && widget.isListening) {
+    final messagesChanged =
+        (widget.messages?.length ?? 0) != (oldWidget.messages?.length ?? 0);
+    if (_autoScroll && (widget.isListening || widget.isTranscribing || messagesChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
@@ -119,6 +113,8 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     final secondaryTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
+    final showBubble = widget.isListening || widget.isTranscribing;
+
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
@@ -140,7 +136,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   horizontal: AppSpacing.lg,
                   vertical: AppSpacing.md,
                 ),
-                itemCount: _messages.length + (widget.isListening ? 1 : 0),
+                itemCount: _messages.length + (showBubble ? 1 : 0),
                 itemBuilder: (context, index) {
                   if (index < _messages.length) {
                     final message = _messages[index];
@@ -149,7 +145,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                       isDark: isDark,
                     );
                   } else {
-                    return _LiveTranscriptionBubble(isDark: isDark);
+                    return _LiveTranscriptionBubble(
+                      isDark: isDark,
+                      isTranscribing: widget.isTranscribing,
+                    );
                   }
                 },
               ),
@@ -585,11 +584,25 @@ class _TranscriptBubble extends StatelessWidget {
 
 class _LiveTranscriptionBubble extends StatelessWidget {
   final bool isDark;
+  final bool isTranscribing;
 
-  const _LiveTranscriptionBubble({required this.isDark});
+  const _LiveTranscriptionBubble({
+    required this.isDark,
+    this.isTranscribing = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final themeColor =
+        isTranscribing ? const Color(0xFF3B82F6) : AppColors.error;
+    final headerTitle =
+        isTranscribing ? 'Transcribing offline...' : 'Listening...';
+    final statusText = isTranscribing
+        ? 'Processing answer with Whisper Base...'
+        : 'Listening to your answer...';
+    final iconData =
+        isTranscribing ? Icons.offline_bolt_rounded : Icons.mic_rounded;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
@@ -601,18 +614,18 @@ class _LiveTranscriptionBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Transcribing...',
+                  headerTitle,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.error,
+                    color: themeColor,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(
-                  Icons.mic_rounded,
+                Icon(
+                  iconData,
                   size: 12,
-                  color: AppColors.error,
+                  color: themeColor,
                 ),
               ],
             ),
@@ -624,7 +637,7 @@ class _LiveTranscriptionBubble extends StatelessWidget {
               vertical: 10,
             ),
             decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.06),
+              color: themeColor.withValues(alpha: 0.08),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(AppSpacing.radiusMd),
                 topRight: Radius.circular(AppSpacing.radiusMd),
@@ -632,7 +645,7 @@ class _LiveTranscriptionBubble extends StatelessWidget {
                 bottomRight: Radius.circular(2),
               ),
               border: Border.all(
-                color: AppColors.error.withValues(alpha: 0.25),
+                color: themeColor.withValues(alpha: 0.30),
                 width: 1,
               ),
             ),
@@ -644,17 +657,17 @@ class _LiveTranscriptionBubble extends StatelessWidget {
                   height: 12,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: const AlwaysStoppedAnimation<Color>(AppColors.error),
+                    valueColor: AlwaysStoppedAnimation<Color>(themeColor),
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Flexible(
+                Flexible(
                   child: Text(
-                    'Listening to your answer...',
+                    statusText,
                     style: TextStyle(
                       fontSize: 12.5,
                       fontStyle: FontStyle.italic,
-                      color: AppColors.error,
+                      color: themeColor,
                     ),
                   ),
                 ),

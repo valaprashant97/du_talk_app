@@ -115,10 +115,10 @@ void main() {
       expect(find.text('Avg Messages'), findsOneWidget);
       expect(find.text('Avg Overall Score'), findsOneWidget);
 
-      expect(find.text('per session'), findsOneWidget);
-      expect(find.text('sessions completed'), findsOneWidget);
-      expect(find.text('messages per session'), findsOneWidget);
-      expect(find.text('overall performance'), findsOneWidget);
+      expect(find.text('Avg Time Per Session'), findsOneWidget);
+      expect(find.text('Sessions Completed'), findsOneWidget);
+      expect(find.text('Avg Messages Per Session'), findsOneWidget);
+      expect(find.text('Overall Performance'), findsOneWidget);
 
       // Recent feedback section & tabs
       expect(find.text('Recent Feedback'), findsOneWidget);

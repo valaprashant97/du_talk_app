@@ -8,6 +8,7 @@ import '../../home/widgets/desktop_sidebar.dart';
 import '../../session/controllers/session_controller.dart';
 import '../widgets/interview_main_panel.dart';
 import '../widgets/interview_transcript_panel.dart';
+import '../../../services/whisper_stt_service.dart';
 
 class InterviewSessionView extends GetView<InterviewSessionController> {
   const InterviewSessionView({super.key});
@@ -60,6 +61,17 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                             interviewerRole: interviewerRole,
                             questionNumber: 3,
                             totalQuestions: 8,
+                            isListening: controller.isListening.value,
+                            isTranscribing: controller.isTranscribing.value,
+                            selectedLanguage: controller.stt?.selectedLanguage.value ??
+                                WhisperLanguage.auto,
+                            onLanguageChanged: controller.setSttLanguage,
+                            isModelReady: controller.stt?.isModelReady.value ?? false,
+                            isDownloadingModel:
+                                controller.stt?.isDownloadingModel.value ?? false,
+                            downloadProgress:
+                                controller.stt?.downloadProgress.value ?? 0.0,
+                            onDownloadModel: controller.downloadModel,
                             onMicToggle: controller.toggleListening,
                           ),
                         ),
@@ -69,6 +81,8 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                           child: Obx(
                             () => InterviewTranscriptPanel(
                               isListening: controller.isListening.value,
+                              isTranscribing: controller.isTranscribing.value,
+                              messages: controller.transcriptMessages,
                               timerText: controller.formattedElapsedTimer,
                               onEndSession: controller.endSession,
                             ),
@@ -94,6 +108,17 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                             interviewerRole: interviewerRole,
                             questionNumber: 3,
                             totalQuestions: 8,
+                            isListening: controller.isListening.value,
+                            isTranscribing: controller.isTranscribing.value,
+                            selectedLanguage: controller.stt?.selectedLanguage.value ??
+                                WhisperLanguage.auto,
+                            onLanguageChanged: controller.setSttLanguage,
+                            isModelReady: controller.stt?.isModelReady.value ?? false,
+                            isDownloadingModel:
+                                controller.stt?.isDownloadingModel.value ?? false,
+                            downloadProgress:
+                                controller.stt?.downloadProgress.value ?? 0.0,
+                            onDownloadModel: controller.downloadModel,
                             onMicToggle: controller.toggleListening,
                           ),
                         ),
@@ -106,6 +131,8 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                         child: Obx(
                           () => InterviewTranscriptPanel(
                             isListening: controller.isListening.value,
+                            isTranscribing: controller.isTranscribing.value,
+                            messages: controller.transcriptMessages,
                             timerText: controller.formattedElapsedTimer,
                             onEndSession: controller.endSession,
                           ),
