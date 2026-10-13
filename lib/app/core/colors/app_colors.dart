@@ -35,7 +35,7 @@ class AppColors {
 
   // Status Colors
   static const Color success = Color(0xFF242936);
-  static const Color warning = Color(0xFF242936);
+  static const Color warning = Color(0xFFF59E0B);
   static const Color error = Color(0xFFEF4444);
   static const Color info = Color(0xFF94A3B8);
 
