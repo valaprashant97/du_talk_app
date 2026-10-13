@@ -438,11 +438,8 @@ class _TranscriptBubble extends StatelessWidget {
         ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : Colors.white;
 
-    final metaColor = isAi
-        ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
-        : (isDark
-            ? AppColors.darkTextSecondary
-            : Colors.white.withValues(alpha: 0.7));
+    final metaColor =
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
