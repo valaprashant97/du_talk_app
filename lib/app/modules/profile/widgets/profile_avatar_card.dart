@@ -15,8 +15,8 @@ class ProfileAvatarCard extends GetView<ProfileController> {
 
     final cardBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final bannerBg = isDark ? const Color(0xFF1E2433) : const Color(0xFF242936);
-    final avatarBg = isDark ? const Color(0xFF2A3142) : const Color(0xFF323B4E);
+    final bannerBg = isDark ? AppColors.darkCard : AppColors.primary;
+    final avatarBg = isDark ? AppColors.darkActiveItemBg : AppColors.primaryDark;
 
     return Obx(() {
       return Container(
