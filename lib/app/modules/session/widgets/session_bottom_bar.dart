@@ -56,24 +56,10 @@ class _SessionBottomBarState extends State<SessionBottomBar> {
                       )
                     ],
             ),
-            child: ElevatedButton.icon(
+            child: ElevatedButton(
               onPressed: widget.onStart,
-              icon: Text(
-                'Start Practice',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
-                  color: isDark ? AppColors.darkTextPrimary : Colors.white,
-                ),
-              ),
-              label: Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: isDark ? AppColors.darkTextPrimary : Colors.white,
-              ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? const Color(0xFF222736) : AppColors.primary,
+                backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
                 foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
@@ -83,9 +69,30 @@ class _SessionBottomBarState extends State<SessionBottomBar> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   side: BorderSide(
-                    color: isDark ? const Color(0xFF333B50) : const Color(0xFF384054),
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                   ),
                 ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Start Practice',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                      color: isDark ? AppColors.darkTextPrimary : Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: isDark ? AppColors.darkTextPrimary : Colors.white,
+                  ),
+                ],
               ),
             ),
           ),

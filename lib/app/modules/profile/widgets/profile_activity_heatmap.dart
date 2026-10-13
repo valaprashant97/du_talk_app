@@ -35,9 +35,9 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
 
   Color _getContributionColor(int count, bool isDark) {
     if (count <= 0) {
-      return isDark ? const Color(0xFF181C26) : const Color(0xFFEBEDF0);
+      return isDark ? AppColors.darkCard : AppColors.lightCard;
     }
-    return isDark ? const Color(0xFFD4D4D8) : const Color(0xFF242936);
+    return isDark ? AppColors.primaryLight : AppColors.primary;
   }
 
   List<DateTime?> _buildDateSequence(DateTime minDate, DateTime maxDate) {
@@ -406,13 +406,13 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isDark
-                                        ? const Color(0xFF1E2430)
-                                        : const Color(0xFF0F172A),
+                                        ? AppColors.darkCard
+                                        : AppColors.primaryDark,
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
                                       color: isDark
-                                          ? const Color(0xFF374151)
-                                          : const Color(0xFF334155),
+                                          ? AppColors.darkBorder
+                                          : AppColors.primary,
                                       width: 1,
                                     ),
                                     boxShadow: [
@@ -443,8 +443,8 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                         _formatContributionCount(_hoveredCount),
                                         style: TextStyle(
                                           color: _hoveredCount > 0
-                                              ? const Color(0xFFE2E8F0)
-                                              : const Color(0xFF94A3B8),
+                                              ? (isDark ? AppColors.primaryLight : Colors.white)
+                                              : AppColors.darkTextMuted,
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,
                                         ),

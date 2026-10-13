@@ -28,11 +28,13 @@ class _FeedbackCardState extends State<FeedbackCard> {
     final isInterview = session.module == PracticeModule.mockInterview;
 
     final cardBg = isDark
-        ? (_isHovered ? const Color(0xFF1E2433) : AppColors.darkCard)
-        : (_isHovered ? const Color(0xFFF8FAFC) : Colors.white);
+        ? (_isHovered ? AppColors.darkHover : AppColors.darkCard)
+        : (_isHovered ? AppColors.lightHover : Colors.white);
 
     final borderColor = _isHovered
-        ? (isDark ? const Color(0xFF3B475C) : const Color(0xFFCBD5E1))
+        ? (isDark
+            ? AppColors.primaryLight.withValues(alpha: 0.35)
+            : AppColors.primary.withValues(alpha: 0.35))
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
 
     final primaryTextColor =
@@ -45,14 +47,14 @@ class _FeedbackCardState extends State<FeedbackCard> {
     final scoreColor = isDark ? AppColors.primaryLight : AppColors.primary;
 
     final scoreBg =
-        isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0);
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg;
 
     final moduleBadgeBg = isDark
-        ? const Color(0xFF1E2433)
-        : const Color(0xFFF1F5F9);
+        ? AppColors.darkActiveItemBg
+        : AppColors.lightCard;
 
     final moduleIconColor =
-        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -93,8 +95,8 @@ class _FeedbackCardState extends State<FeedbackCard> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF2B3244)
-                        : const Color(0xFFE2E8F0),
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorder,
                   ),
                 ),
                 child: Icon(
