@@ -189,14 +189,14 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
         ElevatedButton(
           onPressed: controller.viewSessionChat,
           style: ElevatedButton.styleFrom(
-            backgroundColor: isDark ? const Color(0xFF222736) : AppColors.primary,
+            backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
             foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               side: BorderSide(
-                color: isDark ? const Color(0xFF333B50) : const Color(0xFF384054),
+                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
               ),
             ),
           ),
@@ -298,7 +298,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9),
+            color: isDark ? AppColors.darkActiveItemBg : AppColors.lightCard,
             borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
             border: Border.all(color: borderColor),
           ),
@@ -521,8 +521,8 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                       value: metric.score / 100.0,
                       minHeight: 5,
                       backgroundColor: isDark
-                          ? const Color(0xFF222736)
-                          : const Color(0xFFE2E8F0),
+                          ? AppColors.darkActiveItemBg
+                          : AppColors.lightActiveItemBg,
                       valueColor: AlwaysStoppedAnimation<Color>(scoreColor),
                     ),
                   ),

@@ -40,7 +40,7 @@ class SessionHeader extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1C202C) : AppColors.lightCard,
+                      color: isDark ? AppColors.darkCard : AppColors.lightCard,
                       borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
                       border: Border.all(
                         color: isDark ? AppColors.darkBorder : AppColors.lightBorder,

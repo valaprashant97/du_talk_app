@@ -171,7 +171,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
         vertical: AppSpacing.md,
       ),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : const Color(0xFFF8FAFC),
+        color: isDark ? AppColors.darkCard : AppColors.lightSurface,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppSpacing.radiusMd),
         ),
@@ -204,10 +204,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: (isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A)).withValues(alpha: 0.15),
+              color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
               border: Border.all(
-                color: (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)).withValues(alpha: 0.35),
+                color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.35),
               ),
             ),
             child: Row(
@@ -217,7 +217,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   width: 5,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
+                    color: isDark ? AppColors.primaryLight : AppColors.primary,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -228,7 +228,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
+                    color: isDark ? AppColors.primaryLight : AppColors.primary,
                   ),
                 ),
               ],
@@ -240,7 +240,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0),
+                color: isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
                 border: Border.all(
                   color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
@@ -431,11 +431,11 @@ class _TranscriptBubble extends StatelessWidget {
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
 
     final bubbleBg = isAi
-        ? (isDark ? AppColors.darkCard : const Color(0xFFF1F5F9))
-        : (isDark ? const Color(0xFF222736) : AppColors.primary);
+        ? (isDark ? AppColors.darkCard : AppColors.lightCard)
+        : (isDark ? AppColors.darkActiveItemBg : AppColors.primary);
 
     final textColor = isAi
-        ? (isDark ? AppColors.darkTextPrimary : const Color(0xFF1E2433))
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : Colors.white;
 
     final metaColor = isAi
@@ -498,8 +498,8 @@ class _TranscriptBubble extends StatelessWidget {
                   ? Border.all(color: borderColor, width: 1)
                   : Border.all(
                       color: isDark
-                          ? const Color(0xFF333B50)
-                          : const Color(0xFF384054),
+                          ? AppColors.darkBorder
+                          : AppColors.primaryLight,
                       width: 1,
                     ),
               boxShadow: isDark
@@ -559,8 +559,8 @@ class _TranscriptBubble extends StatelessWidget {
                 color: isSpeakingThis
                     ? AppColors.error.withValues(alpha: 0.15)
                     : (isDark
-                        ? const Color(0xFF222736)
-                        : const Color(0xFFE2E8F0)),
+                        ? AppColors.darkActiveItemBg
+                        : AppColors.lightActiveItemBg),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -594,7 +594,7 @@ class _LiveTranscriptionBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeColor =
-        isTranscribing ? const Color(0xFF3B82F6) : AppColors.error;
+        isTranscribing ? (isDark ? AppColors.primaryLight : AppColors.primary) : AppColors.error;
     final headerTitle =
         isTranscribing ? 'Transcribing offline...' : 'Listening...';
     final statusText = isTranscribing

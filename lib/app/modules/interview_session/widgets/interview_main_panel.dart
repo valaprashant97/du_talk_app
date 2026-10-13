@@ -199,12 +199,12 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isDark
-                    ? const Color(0xFF1E2433)
-                    : const Color(0xFFF1F5F9),
+                    ? AppColors.darkCard
+                    : AppColors.lightCard,
                 border: Border.all(
                   color: isDark
-                      ? const Color(0xFF333B50)
-                      : const Color(0xFFCBD5E1),
+                      ? AppColors.darkBorder
+                      : AppColors.lightBorder,
                   width: 2,
                 ),
               ),
@@ -225,7 +225,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                  color: isDark ? AppColors.primaryLight : AppColors.primary,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark ? AppColors.darkSurface : Colors.white,
@@ -233,7 +233,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)).withValues(alpha: 0.4),
+                      color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.4),
                       blurRadius: 6,
                       spreadRadius: 1,
                     ),
@@ -248,8 +248,8 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF222736)
-                : const Color(0xFFF1F5F9),
+                ? AppColors.darkActiveItemBg
+                : AppColors.lightCard,
             borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
             border: Border.all(
               color: isDark
@@ -281,7 +281,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9),
+        color: isDark ? AppColors.darkActiveItemBg : AppColors.lightCard,
         borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
         border: Border.all(color: borderColor),
       ),
@@ -318,7 +318,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       constraints: const BoxConstraints(maxWidth: 680),
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : const Color(0xFFF8FAFC),
+        color: isDark ? AppColors.darkCard : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: Border.all(color: borderColor),
         boxShadow: isDark
@@ -361,10 +361,10 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(
-          color: (isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB)).withValues(alpha: 0.12),
+          color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
           border: Border.all(
-            color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6)).withValues(alpha: 0.4),
+            color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.4),
           ),
         ),
         child: Row(
@@ -377,7 +377,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 strokeWidth: 2,
                 value: widget.downloadProgress > 0 ? widget.downloadProgress : null,
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                  isDark ? AppColors.primaryLight : AppColors.primary,
                 ),
               ),
             ),
@@ -387,7 +387,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                color: isDark ? AppColors.primaryLight : AppColors.primary,
               ),
             ),
           ],
@@ -399,10 +399,10 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(
-          color: (isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB)).withValues(alpha: 0.12),
+          color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
           border: Border.all(
-            color: (isDark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6)).withValues(alpha: 0.4),
+            color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.4),
           ),
         ),
         child: Row(
@@ -414,7 +414,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                  isDark ? AppColors.primaryLight : AppColors.primary,
                 ),
               ),
             ),
@@ -424,7 +424,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                color: isDark ? AppColors.primaryLight : AppColors.primary,
               ),
             ),
           ],
@@ -438,7 +438,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       decoration: BoxDecoration(
         color: _isListening
             ? AppColors.error.withValues(alpha: 0.08)
-            : (isDark ? AppColors.darkCard : const Color(0xFFF1F5F9)),
+            : (isDark ? AppColors.darkCard : AppColors.lightCard),
         borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
         border: Border.all(
           color: _isListening
@@ -530,22 +530,22 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isTranscribing
-                ? const Color(0xFF3B82F6)
+                ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
                 : (_isListening
                     ? AppColors.error
                     : (isDark
                         ? (_isMicHovered
-                            ? const Color(0xFF2A3144)
-                            : const Color(0xFF222736))
+                            ? AppColors.darkActiveItemBg
+                            : AppColors.darkCard)
                         : (_isMicHovered
-                            ? const Color(0xFF1E2433)
+                            ? AppColors.primaryDark
                             : AppColors.primary))),
             border: Border.all(
               color: isTranscribing
-                  ? const Color(0xFF60A5FA)
+                  ? (isDark ? AppColors.primaryLight : AppColors.primary)
                   : (_isListening
                       ? AppColors.error.withValues(alpha: 0.6)
-                      : (isDark ? const Color(0xFF384259) : const Color(0xFF384054))),
+                      : (isDark ? AppColors.darkBorder : AppColors.lightBorder)),
               width: 2.5,
             ),
             boxShadow: _isListening
@@ -610,7 +610,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCard : const Color(0xFFF1F5F9),
+            color: isDark ? AppColors.darkCard : AppColors.lightCard,
             borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
           ),
           child: Text(
@@ -686,7 +686,7 @@ class _LoopingMarqueeSubtitleState extends State<_LoopingMarqueeSubtitle>
     final textStyle = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w600,
-      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
     );
 
     final screenWidth = MediaQuery.of(context).size.width;
@@ -697,13 +697,13 @@ class _LoopingMarqueeSubtitleState extends State<_LoopingMarqueeSubtitle>
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         color: isDark
-            ? const Color(0xFF1C202C).withValues(alpha: 0.75)
-            : const Color(0xFFF1F5F9).withValues(alpha: 0.90),
+            ? AppColors.darkCard.withValues(alpha: 0.75)
+            : AppColors.lightCard.withValues(alpha: 0.90),
         borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF262B38)
-              : const Color(0xFFE2E8F0),
+              ? AppColors.darkBorder
+              : AppColors.lightBorder,
           width: 1,
         ),
       ),
