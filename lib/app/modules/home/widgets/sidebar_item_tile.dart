@@ -66,7 +66,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
                 border: Border.all(
                   color: widget.isSelected
                       ? (isDark
-                          ? AppColors.primary.withValues(alpha: 0.3)
+                          ? AppColors.primaryLight.withValues(alpha: 0.3)
                           : AppColors.primary.withValues(alpha: 0.2))
                       : Colors.transparent,
                   width: 1,
@@ -109,7 +109,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
             border: Border.all(
               color: widget.isSelected
                   ? (isDark
-                      ? AppColors.primary.withValues(alpha: 0.3)
+                      ? AppColors.primaryLight.withValues(alpha: 0.3)
                       : AppColors.primary.withValues(alpha: 0.2))
                   : Colors.transparent,
               width: 1,

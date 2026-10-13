@@ -20,7 +20,7 @@ class ChatHistorySection extends StatelessWidget {
     final controller = HomeController.to;
 
     final headerColor =
-        isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
     if (isCollapsed) {
       return Column(
@@ -239,15 +239,13 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor:
-                    isDark ? const Color(0xFF222736) : AppColors.primary,
+                    isDark ? AppColors.darkActiveItemBg : AppColors.primary,
                 foregroundColor:
                     isDark ? AppColors.darkTextPrimary : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   side: BorderSide(
-                    color: isDark
-                        ? const Color(0xFF333B50)
-                        : const Color(0xFF384054),
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                   ),
                 ),
                 elevation: 0,
@@ -265,18 +263,18 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
     final isDark = widget.isDark;
 
     final activeBg =
-        isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0);
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg;
     final hoverBg =
-        isDark ? const Color(0xFF191D28) : const Color(0xFFF1F5F9);
+        isDark ? AppColors.darkHover : AppColors.lightHover;
 
     final titleColor = widget.isActive
-        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : (_isHovered
-            ? (isDark ? Colors.white : const Color(0xFF0F172A))
-            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)));
+            ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
+            : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary));
 
     final actionIconColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
     final tooltipMessage = widget.chat.duration != Duration.zero
         ? '${widget.chat.title} • ${widget.chat.formattedDuration}'
