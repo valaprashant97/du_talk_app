@@ -343,7 +343,10 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.primaryLight : AppColors.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -366,6 +369,8 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                         itemBuilder: (context, index) {
                           final course = _filteredCourses[index];
                           final isSelected = course == widget.initialSelected;
+                          final accentColor =
+                              isDark ? AppColors.primaryLight : AppColors.primary;
 
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 4),
@@ -374,7 +379,7 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                                 side: isSelected
-                                    ? const BorderSide(color: AppColors.primary, width: 1)
+                                    ? BorderSide(color: accentColor, width: 1)
                                     : BorderSide.none,
                               ),
                               tileColor: isSelected
@@ -386,7 +391,7 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                                 Icons.school_rounded,
                                 size: 18,
                                 color: isSelected
-                                    ? AppColors.primary
+                                    ? accentColor
                                     : (isDark
                                         ? AppColors.darkTextSecondary
                                         : AppColors.lightTextSecondary),
@@ -397,14 +402,14 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                                   fontSize: 13.5,
                                   fontWeight:
                                       isSelected ? FontWeight.w600 : FontWeight.w500,
-                                  color: isSelected ? AppColors.primary : textColor,
+                                  color: isSelected ? accentColor : textColor,
                                 ),
                               ),
                               trailing: isSelected
-                                  ? const Icon(
+                                  ? Icon(
                                       Icons.check_circle_rounded,
                                       size: 18,
-                                      color: AppColors.primary,
+                                      color: accentColor,
                                     )
                                   : null,
                               onTap: () => widget.onSelected(course),
@@ -478,14 +483,14 @@ class PillSegmentSelector<T> extends StatelessWidget {
                       curve: Curves.easeInOut,
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? (isDark ? const Color(0xFF222736) : AppColors.primary)
+                            ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                         border: isSelected
                             ? Border.all(
                                 color: isDark
-                                    ? const Color(0xFF475569)
-                                    : const Color(0xFF384054),
+                                    ? AppColors.primaryLight.withValues(alpha: 0.3)
+                                    : AppColors.primaryDark,
                               )
                             : null,
                         boxShadow: isSelected
@@ -509,7 +514,7 @@ class PillSegmentSelector<T> extends StatelessWidget {
                               opt.icon,
                               size: 14,
                               color: isSelected
-                                  ? (isDark ? const Color(0xFFE2E8F0) : Colors.white)
+                                  ? (isDark ? AppColors.darkTextPrimary : Colors.white)
                                   : (isDark
                                       ? AppColors.darkTextSecondary
                                       : AppColors.lightTextSecondary),
@@ -524,7 +529,7 @@ class PillSegmentSelector<T> extends StatelessWidget {
                                 fontWeight:
                                     isSelected ? FontWeight.w600 : FontWeight.w500,
                                 color: isSelected
-                                    ? (isDark ? const Color(0xFFE2E8F0) : Colors.white)
+                                    ? (isDark ? AppColors.darkTextPrimary : Colors.white)
                                     : (isDark
                                         ? AppColors.darkTextPrimary
                                         : AppColors.lightTextPrimary),
@@ -653,19 +658,19 @@ class _SelectableChipState extends State<_SelectableChip> {
     final unselectedText = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
 
     final bgColor = widget.isSelected
-        ? (isDark ? const Color(0xFF222736) : AppColors.primary)
+        ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
         : (_isHovered
             ? (isDark ? AppColors.darkHover : AppColors.lightHover)
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? const Color(0xFF475569) : const Color(0xFF384054))
+        ? (isDark ? AppColors.primaryLight : AppColors.primary)
         : (_isHovered
-            ? (isDark ? const Color(0xFF333B50) : const Color(0xFFCBD5E1))
+            ? (isDark ? AppColors.darkTextMuted.withValues(alpha: 0.5) : AppColors.lightTextMuted)
             : unselectedBorder);
 
     final textColor = widget.isSelected
-        ? (isDark ? const Color(0xFFE2E8F0) : Colors.white)
+        ? (isDark ? AppColors.darkTextPrimary : Colors.white)
         : unselectedText;
 
     return MouseRegion(
@@ -703,7 +708,7 @@ class _SelectableChipState extends State<_SelectableChip> {
                 Icon(
                   Icons.check_rounded,
                   size: 14,
-                  color: isDark ? const Color(0xFFE2E8F0) : Colors.white,
+                  color: isDark ? AppColors.darkTextPrimary : Colors.white,
                 ),
                 const SizedBox(width: 6),
               ],

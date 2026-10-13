@@ -38,14 +38,12 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? const Color(0xFF475569) : AppColors.primary)
+        ? (isDark ? AppColors.primaryLight : AppColors.primary)
         : (_isHovered
-            ? (isDark ? const Color(0xFF333B50) : const Color(0xFFCBD5E1))
+            ? (isDark ? AppColors.darkTextMuted.withValues(alpha: 0.5) : AppColors.lightTextMuted)
             : unselectedBorder);
 
-    final titleColor = widget.isSelected
-        ? (isDark ? Colors.white : AppColors.lightTextPrimary)
-        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
+    final titleColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
 
     final descColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
@@ -107,7 +105,7 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                   gradient: widget.isSelected
                       ? LinearGradient(
                           colors: isDark
-                              ? const [Color(0xFF2E3547), Color(0xFF1E2332)]
+                              ? const [AppColors.darkActiveItemBg, AppColors.primaryDark]
                               : const [AppColors.primary, AppColors.primaryDark],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -119,7 +117,7 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   border: Border.all(
                     color: widget.isSelected
-                        ? (isDark ? const Color(0xFF475569) : const Color(0xFF384054))
+                        ? (isDark ? AppColors.primaryLight.withValues(alpha: 0.3) : AppColors.primaryDark)
                         : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
                   ),
                 ),
@@ -127,7 +125,7 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                   widget.module.icon,
                   size: 22,
                   color: widget.isSelected
-                      ? Colors.white
+                      ? (isDark ? AppColors.darkTextPrimary : Colors.white)
                       : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
                 ),
               ),
