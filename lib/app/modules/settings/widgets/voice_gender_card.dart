@@ -40,10 +40,13 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final hoverBg = isDark ? AppColors.darkHover : AppColors.lightHover;
 
+    final selectedAccent =
+        isDark ? AppColors.primaryLight : AppColors.primary;
+
     final borderColor = widget.isSelected
-        ? AppColors.primary
+        ? selectedAccent
         : (_isHovered
-            ? AppColors.primary.withValues(alpha: 0.5)
+            ? selectedAccent.withValues(alpha: 0.5)
             : baseBorderColor);
 
     return MouseRegion(
@@ -71,7 +74,7 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
             boxShadow: widget.isSelected
                 ? [
                     BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.2),
+                      color: selectedAccent.withValues(alpha: isDark ? 0.15 : 0.2),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -85,14 +88,14 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
                 height: 44,
                 decoration: BoxDecoration(
                   color: widget.isSelected
-                      ? AppColors.primary.withValues(alpha: 0.18)
+                      ? selectedAccent.withValues(alpha: isDark ? 0.18 : 0.15)
                       : (isDark
                           ? AppColors.darkSurface
                           : AppColors.lightSurface),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: widget.isSelected
-                        ? AppColors.primary
+                        ? selectedAccent
                         : baseBorderColor,
                     width: 1.5,
                   ),
@@ -101,7 +104,7 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
                   widget.icon,
                   size: 22,
                   color: widget.isSelected
-                      ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                      ? selectedAccent
                       : (isDark
                           ? AppColors.darkTextSecondary
                           : AppColors.lightTextSecondary),
@@ -139,7 +142,7 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
                           ),
                           decoration: BoxDecoration(
                             color: widget.isSelected
-                                ? AppColors.primary.withValues(alpha: 0.15)
+                                ? selectedAccent.withValues(alpha: 0.15)
                                 : (isDark
                                     ? AppColors.darkSurface
                                     : AppColors.lightSurface),
@@ -147,7 +150,7 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
                                 BorderRadius.circular(AppSpacing.radiusXs),
                             border: Border.all(
                               color: widget.isSelected
-                                  ? AppColors.primary.withValues(alpha: 0.3)
+                                  ? selectedAccent.withValues(alpha: 0.3)
                                   : baseBorderColor,
                               width: 0.5,
                             ),

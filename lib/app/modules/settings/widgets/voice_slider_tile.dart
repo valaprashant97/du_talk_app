@@ -101,11 +101,13 @@ class VoiceVolumeSliderTile extends StatelessWidget {
         AppSpacing.h8,
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: AppColors.primary,
+            activeTrackColor:
+                isDark ? AppColors.primaryLight : AppColors.primary,
             inactiveTrackColor:
                 isDark ? AppColors.darkBorder : AppColors.lightBorder,
             thumbColor: isDark ? AppColors.primaryLight : AppColors.primary,
-            overlayColor: AppColors.primary.withValues(alpha: 0.15),
+            overlayColor: (isDark ? AppColors.primaryLight : AppColors.primary)
+                .withValues(alpha: 0.15),
             trackHeight: 5,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
           ),
@@ -226,11 +228,13 @@ class SpeechSpeedSliderTile extends StatelessWidget {
         AppSpacing.h8,
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: AppColors.primary,
+            activeTrackColor:
+                isDark ? AppColors.primaryLight : AppColors.primary,
             inactiveTrackColor:
                 isDark ? AppColors.darkBorder : AppColors.lightBorder,
             thumbColor: isDark ? AppColors.primaryLight : AppColors.primary,
-            overlayColor: AppColors.primary.withValues(alpha: 0.15),
+            overlayColor: (isDark ? AppColors.primaryLight : AppColors.primary)
+                .withValues(alpha: 0.15),
             trackHeight: 5,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
           ),
@@ -257,13 +261,13 @@ class SpeechSpeedSliderTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isCurrent
                       ? (isDark
-                          ? AppColors.primary.withValues(alpha: 0.25)
+                          ? AppColors.darkActiveItemBg
                           : AppColors.primaryMuted)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                   border: Border.all(
                     color: isCurrent
-                        ? AppColors.primary
+                        ? (isDark ? AppColors.primaryLight : AppColors.primary)
                         : (isDark
                             ? AppColors.darkBorder
                             : AppColors.lightBorder),
