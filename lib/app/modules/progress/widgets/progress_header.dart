@@ -126,9 +126,9 @@ class _PeriodTabItemState extends State<_PeriodTabItem> {
     final isSelected = widget.isSelected;
 
     final selectedBg =
-        isDark ? const Color(0xFF222736) : AppColors.primary;
+        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
     final hoverBg =
-        isDark ? const Color(0xFF1E2433) : const Color(0xFFE2E8F0);
+        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
 
     final selectedTextColor =
         isDark ? AppColors.darkTextPrimary : Colors.white;
@@ -153,8 +153,8 @@ class _PeriodTabItemState extends State<_PeriodTabItem> {
             border: isSelected
                 ? Border.all(
                     color: isDark
-                        ? const Color(0xFF333B50)
-                        : const Color(0xFF384054),
+                        ? AppColors.darkBorder
+                        : AppColors.primaryLight,
                     width: 1,
                   )
                 : Border.all(color: Colors.transparent, width: 1),

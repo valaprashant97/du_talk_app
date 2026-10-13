@@ -193,9 +193,9 @@ class _FilterTabItemState extends State<_FilterTabItem> {
     final isSelected = widget.isSelected;
 
     final selectedBg =
-        isDark ? const Color(0xFF222736) : AppColors.primary;
+        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
     final hoverBg =
-        isDark ? const Color(0xFF1E2433) : const Color(0xFFE2E8F0);
+        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
 
     final selectedTextColor =
         isDark ? AppColors.darkTextPrimary : Colors.white;
@@ -204,9 +204,9 @@ class _FilterTabItemState extends State<_FilterTabItem> {
 
     final countBadgeBg = isSelected
         ? (isDark
-            ? const Color(0xFF151922)
+            ? AppColors.darkSurface
             : Colors.white.withValues(alpha: 0.2))
-        : (isDark ? const Color(0xFF191D28) : const Color(0xFFE2E8F0));
+        : (isDark ? AppColors.darkCard : AppColors.lightActiveItemBg);
 
     final countBadgeColor = isSelected
         ? selectedTextColor
@@ -230,8 +230,8 @@ class _FilterTabItemState extends State<_FilterTabItem> {
             border: isSelected
                 ? Border.all(
                     color: isDark
-                        ? const Color(0xFF333B50)
-                        : const Color(0xFF384054),
+                        ? AppColors.darkBorder
+                        : AppColors.primaryLight,
                     width: 1,
                   )
                 : Border.all(color: Colors.transparent, width: 1),

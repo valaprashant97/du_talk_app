@@ -35,7 +35,9 @@ class _StatCardState extends State<StatCard> {
 
     final cardBg = isDark ? AppColors.darkCard : Colors.white;
     final borderColor = _isHovered
-        ? (isDark ? const Color(0xFF384252) : const Color(0xFFCBD5E1))
+        ? (isDark
+            ? AppColors.primaryLight.withValues(alpha: 0.35)
+            : AppColors.primary.withValues(alpha: 0.35))
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
 
     final titleColor =
@@ -46,7 +48,7 @@ class _StatCardState extends State<StatCard> {
         isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
     final iconBg =
-        isDark ? const Color(0xFF1E2433) : const Color(0xFFF1F5F9);
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightCard;
     final iconColor =
         isDark ? AppColors.darkTextPrimary : AppColors.primary;
 
@@ -102,8 +104,8 @@ class _StatCardState extends State<StatCard> {
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                     border: Border.all(
                       color: isDark
-                          ? const Color(0xFF282F3E)
-                          : const Color(0xFFE2E8F0),
+                          ? AppColors.darkBorder
+                          : AppColors.lightBorder,
                     ),
                   ),
                   child: Center(
@@ -142,8 +144,8 @@ class _StatCardState extends State<StatCard> {
                   value: widget.progressValue!.clamp(0.0, 1.0),
                   minHeight: 5,
                   backgroundColor: isDark
-                      ? const Color(0xFF222736)
-                      : const Color(0xFFE2E8F0),
+                      ? AppColors.darkActiveItemBg
+                      : AppColors.lightActiveItemBg,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     isDark ? AppColors.primaryLight : AppColors.primary,
                   ),
@@ -183,10 +185,10 @@ class _StatCardState extends State<StatCard> {
     final isPos = widget.trendPositive;
     final badgeColor = isPos
         ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
-        : (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626));
+        : AppColors.error;
     final badgeBg = isPos
-        ? (isDark ? const Color(0xFF222736) : const Color(0xFFE2E8F0))
-        : (isDark ? const Color(0x22DC2626) : const Color(0x18DC2626));
+        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
+        : AppColors.error.withValues(alpha: 0.12);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
