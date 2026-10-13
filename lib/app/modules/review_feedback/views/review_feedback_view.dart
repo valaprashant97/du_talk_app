@@ -559,7 +559,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     final areasCard = _buildInsightCard(
       title: 'Areas to Improve',
       icon: Icons.trending_up_rounded,
-      accentColor: AppColors.warning,
+      accentColor: isDark ? AppColors.primaryLight : AppColors.primary,
       items: controller.areasToImprove,
       isDark: isDark,
       cardBg: cardBg,

@@ -92,7 +92,7 @@ class DesktopSidebar extends GetView<HomeController> {
                                       : Icons.dark_mode_rounded,
                                   size: 19,
                                   color: isDark
-                                      ? AppColors.warning
+                                      ? AppColors.primaryLight
                                       : AppColors.primary,
                                 ),
                                 tooltip: isDark

@@ -27,7 +27,7 @@ class _ThemeToggleTileState extends State<ThemeToggleTile> {
     final hoverBgColor =
         widget.isDark ? AppColors.darkHover : AppColors.lightHover;
     final iconColor =
-        widget.isDark ? AppColors.warning : AppColors.primary;
+        widget.isDark ? AppColors.primaryLight : AppColors.primary;
     final tooltipMessage =
         widget.isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
 
