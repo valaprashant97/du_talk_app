@@ -93,7 +93,7 @@ class DesktopSidebar extends GetView<HomeController> {
                                   size: 19,
                                   color: isDark
                                       ? AppColors.warning
-                                      : AppColors.primary,
+                                      : AppColors.lightTextSecondary,
                                 ),
                                 tooltip: isDark
                                     ? 'Switch to Light Mode'
