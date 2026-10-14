@@ -15,6 +15,8 @@ class AppColors {
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFF1F5F9);
   static const Color lightBorder = Color(0xFFE2E8F0);
+  static const Color lightBorderHover = Color(0xFFCBD5E1);
+  static const Color lightBorderSelected = Color(0xFF475569);
   static const Color lightTextPrimary = Color(0xFF1E2433);
   static const Color lightTextSecondary = Color(0xFF475569);
   static const Color lightTextMuted = Color(0xFF94A3B8);
@@ -26,7 +28,9 @@ class AppColors {
   static const Color darkSidebar = Color(0xFF11141C);
   static const Color darkSurface = Color(0xFF151821);
   static const Color darkCard = Color(0xFF1C202C);
-  static const Color darkBorder = Color(0xFF262B38);
+  static const Color darkBorder = Color(0xFF2A3142);
+  static const Color darkBorderHover = Color(0xFF3F485E);
+  static const Color darkBorderSelected = Color(0xFF6B768E);
   static const Color darkTextPrimary = Color(0xFFE2E8F0);
   static const Color darkTextSecondary = Color(0xFF94A3B8);
   static const Color darkTextMuted = Color(0xFF64748B);
@@ -42,4 +46,14 @@ class AppColors {
   static bool isDark(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark;
   }
+
+  // Dynamic Theme Border Helpers
+  static Color border(BuildContext context) =>
+      isDark(context) ? darkBorder : lightBorder;
+
+  static Color borderHover(BuildContext context) =>
+      isDark(context) ? darkBorderHover : lightBorderHover;
+
+  static Color borderSelected(BuildContext context) =>
+      isDark(context) ? darkBorderSelected : lightBorderSelected;
 }

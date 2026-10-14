@@ -267,7 +267,7 @@ class SpeechSpeedSliderTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                   border: Border.all(
                     color: isCurrent
-                        ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                        ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
                         : (isDark
                             ? AppColors.darkBorder
                             : AppColors.lightBorder),

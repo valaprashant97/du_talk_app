@@ -81,7 +81,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.lightBorderSelected, width: 1.5),
         ),
         hintStyle: AppTypography.cardSubtitle.copyWith(
           color: AppColors.lightTextMuted,
@@ -172,7 +172,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          borderSide: const BorderSide(color: AppColors.primaryLight, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.darkBorderSelected, width: 1.5),
         ),
         hintStyle: AppTypography.cardSubtitle.copyWith(
           color: AppColors.darkTextMuted,
