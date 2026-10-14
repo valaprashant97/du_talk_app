@@ -542,11 +542,11 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                             : AppColors.primary))),
             border: Border.all(
               color: isTranscribing
-                  ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                  ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
                   : (_isListening
                       ? AppColors.error.withValues(alpha: 0.6)
                       : (isDark ? AppColors.darkBorder : AppColors.lightBorder)),
-              width: 2.5,
+              width: 2.0,
             ),
             boxShadow: _isListening
                 ? [

@@ -41,12 +41,14 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
     final hoverBg = isDark ? AppColors.darkHover : AppColors.lightHover;
 
     final selectedAccent =
-        isDark ? AppColors.primaryLight : AppColors.primary;
+        isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected;
+    final hoverBorderColor =
+        isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover;
 
     final borderColor = widget.isSelected
         ? selectedAccent
         : (_isHovered
-            ? selectedAccent.withValues(alpha: 0.5)
+            ? hoverBorderColor
             : baseBorderColor);
 
     return MouseRegion(
@@ -69,7 +71,7 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
             borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             border: Border.all(
               color: borderColor,
-              width: widget.isSelected ? 2 : 1,
+              width: widget.isSelected ? 1.5 : 1,
             ),
             boxShadow: widget.isSelected
                 ? [

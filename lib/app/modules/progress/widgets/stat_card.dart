@@ -35,9 +35,7 @@ class _StatCardState extends State<StatCard> {
 
     final cardBg = isDark ? AppColors.darkCard : Colors.white;
     final borderColor = _isHovered
-        ? (isDark
-            ? AppColors.primaryLight.withValues(alpha: 0.35)
-            : AppColors.primary.withValues(alpha: 0.35))
+        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
 
     final titleColor =

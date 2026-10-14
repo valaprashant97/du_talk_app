@@ -35,11 +35,13 @@ class _DesktopDropdownFieldState<T> extends State<DesktopDropdownField<T>> {
 
     final bgColor = isDark ? AppColors.darkCard : AppColors.lightSurface;
     final borderColor = _isHovered
-        ? AppColors.primary
+        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
     final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final labelColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final iconColor = _isHovered ? AppColors.primary : labelColor;
+    final iconColor = _isHovered
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
+        : labelColor;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,7 +84,7 @@ class _DesktopDropdownFieldState<T> extends State<DesktopDropdownField<T>> {
               boxShadow: _isHovered
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.12),
+                        color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       )
@@ -159,7 +161,7 @@ class _SearchableCourseSelectorState extends State<SearchableCourseSelector> {
 
     final bgColor = isDark ? AppColors.darkCard : AppColors.lightSurface;
     final borderColor = _isHovered
-        ? AppColors.primary
+        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
     final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final labelColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
@@ -193,7 +195,7 @@ class _SearchableCourseSelectorState extends State<SearchableCourseSelector> {
                 boxShadow: _isHovered
                     ? [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.12),
+                          color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         )
@@ -205,7 +207,7 @@ class _SearchableCourseSelectorState extends State<SearchableCourseSelector> {
                   Icon(
                     Icons.school_rounded,
                     size: 18,
-                    color: _isHovered ? AppColors.primary : labelColor,
+                    color: _isHovered ? (isDark ? AppColors.darkTextPrimary : AppColors.primary) : labelColor,
                   ),
                   AppSpacing.w12,
                   Expanded(
@@ -344,7 +346,7 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                     borderSide: BorderSide(
-                      color: isDark ? AppColors.primaryLight : AppColors.primary,
+                      color: isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected,
                       width: 1.5,
                     ),
                   ),
@@ -370,7 +372,7 @@ class _CourseSearchDialogState extends State<_CourseSearchDialog> {
                           final course = _filteredCourses[index];
                           final isSelected = course == widget.initialSelected;
                           final accentColor =
-                              isDark ? AppColors.primaryLight : AppColors.primary;
+                              isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected;
 
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 4),
@@ -489,8 +491,8 @@ class PillSegmentSelector<T> extends StatelessWidget {
                         border: isSelected
                             ? Border.all(
                                 color: isDark
-                                    ? AppColors.primaryLight.withValues(alpha: 0.3)
-                                    : AppColors.primaryDark,
+                                    ? AppColors.darkBorderSelected.withValues(alpha: 0.5)
+                                    : AppColors.lightBorderSelected.withValues(alpha: 0.3),
                               )
                             : null,
                         boxShadow: isSelected
@@ -664,9 +666,9 @@ class _SelectableChipState extends State<_SelectableChip> {
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? AppColors.primaryLight : AppColors.primary)
+        ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
         : (_isHovered
-            ? (isDark ? AppColors.darkTextMuted.withValues(alpha: 0.5) : AppColors.lightTextMuted)
+            ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
             : unselectedBorder);
 
     final textColor = widget.isSelected
@@ -759,7 +761,7 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
 
     final bgColor = isDark ? AppColors.darkCard : AppColors.lightSurface;
     final borderColor = _isHovered
-        ? AppColors.primary
+        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
     final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final labelColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
@@ -804,7 +806,7 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
               boxShadow: _isHovered
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.12),
+                        color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       )
@@ -828,7 +830,7 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
                 prefixIcon: Icon(
                   widget.leadingIcon,
                   size: 18,
-                  color: _isHovered ? AppColors.primary : labelColor,
+                  color: _isHovered ? (isDark ? AppColors.darkTextPrimary : AppColors.primary) : labelColor,
                 ),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: InputBorder.none,

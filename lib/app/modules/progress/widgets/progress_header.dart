@@ -153,8 +153,8 @@ class _PeriodTabItemState extends State<_PeriodTabItem> {
             border: isSelected
                 ? Border.all(
                     color: isDark
-                        ? AppColors.darkBorder
-                        : AppColors.primaryLight,
+                        ? AppColors.darkBorderSelected.withValues(alpha: 0.45)
+                        : AppColors.lightBorderSelected.withValues(alpha: 0.3),
                     width: 1,
                   )
                 : Border.all(color: Colors.transparent, width: 1),
