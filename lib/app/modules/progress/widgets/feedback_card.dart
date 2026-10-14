@@ -32,9 +32,7 @@ class _FeedbackCardState extends State<FeedbackCard> {
         : (_isHovered ? AppColors.lightHover : Colors.white);
 
     final borderColor = _isHovered
-        ? (isDark
-            ? AppColors.primaryLight.withValues(alpha: 0.35)
-            : AppColors.primary.withValues(alpha: 0.35))
+        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
         : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
 
     final primaryTextColor =

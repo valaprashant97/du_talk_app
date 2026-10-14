@@ -38,9 +38,9 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? AppColors.primaryLight : AppColors.primary)
+        ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
         : (_isHovered
-            ? (isDark ? AppColors.darkTextMuted.withValues(alpha: 0.5) : AppColors.lightTextMuted)
+            ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
             : unselectedBorder);
 
     final titleColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
@@ -58,15 +58,15 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
           curve: Curves.easeInOut,
           constraints: const BoxConstraints(minHeight: 80),
           padding: EdgeInsets.symmetric(
-            horizontal: widget.isSelected ? AppSpacing.lg - 1 : AppSpacing.lg,
-            vertical: widget.isSelected ? AppSpacing.md - 1 : AppSpacing.md,
+            horizontal: widget.isSelected ? AppSpacing.lg - 0.5 : AppSpacing.lg,
+            vertical: widget.isSelected ? AppSpacing.md - 0.5 : AppSpacing.md,
           ),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
             border: Border.all(
               color: borderColor,
-              width: widget.isSelected ? 2 : 1,
+              width: widget.isSelected ? 1.5 : 1,
             ),
             boxShadow: widget.isSelected
                 ? [
@@ -117,7 +117,7 @@ class _ModuleSelectorCardState extends State<ModuleSelectorCard> {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   border: Border.all(
                     color: widget.isSelected
-                        ? (isDark ? AppColors.primaryLight.withValues(alpha: 0.3) : AppColors.primaryDark)
+                        ? (isDark ? AppColors.darkBorderSelected.withValues(alpha: 0.5) : AppColors.primaryDark)
                         : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
                   ),
                 ),
