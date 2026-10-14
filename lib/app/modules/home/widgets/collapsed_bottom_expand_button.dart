@@ -49,12 +49,9 @@ class _CollapsedBottomExpandButtonState
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             ),
             child: Center(
-              child: Transform.flip(
-                flipX: true,
-                child: SidebarToggleIcon(
-                  size: 20,
-                  color: widget.iconColor,
-                ),
+              child: SidebarToggleIcon(
+                size: 20,
+                color: widget.iconColor,
               ),
             ),
           ),
