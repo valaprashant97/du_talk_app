@@ -22,9 +22,9 @@ enum SidebarTab {
   IconData get icon {
     switch (this) {
       case SidebarTab.sessions:
-        return Icons.people_alt_rounded;
+        return Icons.chat_rounded;
       case SidebarTab.progress:
-        return Icons.auto_awesome_rounded;
+        return Icons.trending_up_rounded;
       case SidebarTab.profile:
         return Icons.person_rounded;
       case SidebarTab.settings:
@@ -35,9 +35,9 @@ enum SidebarTab {
   IconData get outlinedIcon {
     switch (this) {
       case SidebarTab.sessions:
-        return Icons.people_outline_rounded;
+        return Icons.chat_outlined;
       case SidebarTab.progress:
-        return Icons.auto_awesome_outlined;
+        return Icons.trending_up_rounded;
       case SidebarTab.profile:
         return Icons.person_outline_rounded;
       case SidebarTab.settings:

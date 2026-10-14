@@ -43,13 +43,10 @@ class _CollapsedHeaderButtonState extends State<CollapsedHeaderButton> {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 150),
             child: _isHovered
-                ? Transform.flip(
+                ? SidebarToggleIcon(
                     key: const ValueKey('expand_icon'),
-                    flipX: true,
-                    child: SidebarToggleIcon(
-                      size: 22,
-                      color: widget.iconColor,
-                    ),
+                    size: 22,
+                    color: widget.iconColor,
                   )
                 : Image.asset(
                     key: const ValueKey('app_logo'),
