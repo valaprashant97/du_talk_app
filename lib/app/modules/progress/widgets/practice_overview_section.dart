@@ -31,7 +31,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             title: 'Avg Practice Time',
             value: stats.avgPracticeTime,
             label: 'Avg Time Per Session',
-            icon: Icons.access_time_rounded,
+            icon: Icons.timer_outlined,
             trendText: stats.avgPracticeTimeTrend,
             trendPositive: !stats.avgPracticeTimeTrend.startsWith('-'),
           );
@@ -40,7 +40,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             title: 'Total Sessions',
             value: '${stats.totalSessions}',
             label: 'Sessions Completed',
-            icon: Icons.check_circle_outline_rounded,
+            icon: Icons.checklist_sharp,
             trendText: stats.totalSessionsTrend,
             trendPositive: !stats.totalSessionsTrend.startsWith('-'),
           );
@@ -49,7 +49,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             title: 'Avg Messages',
             value: '${stats.avgMessages}',
             label: 'Avg Messages Per Session',
-            icon: Icons.chat_bubble_outline_rounded,
+            icon: Icons.forum_outlined,
             trendText: stats.avgMessagesTrend,
             trendPositive: !stats.avgMessagesTrend.startsWith('-'),
           );

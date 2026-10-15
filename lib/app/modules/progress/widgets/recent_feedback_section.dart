@@ -142,17 +142,9 @@ class RecentFeedbackSection extends GetView<ProgressController> {
             mainAxisSize: MainAxisSize.min,
             children: ProgressFeedbackFilter.values.map((filter) {
               final isSelected = currentFilter == filter;
-              final count = switch (filter) {
-                ProgressFeedbackFilter.all => controller.allFeedbackCount,
-                ProgressFeedbackFilter.englishConversation =>
-                  controller.englishConversationCount,
-                ProgressFeedbackFilter.mockInterview =>
-                  controller.mockInterviewCount,
-              };
 
               return _FilterTabItem(
                 filter: filter,
-                count: count,
                 isSelected: isSelected,
                 isDark: isDark,
                 onTap: () => controller.setFilter(filter),
@@ -167,14 +159,12 @@ class RecentFeedbackSection extends GetView<ProgressController> {
 
 class _FilterTabItem extends StatefulWidget {
   final ProgressFeedbackFilter filter;
-  final int count;
   final bool isSelected;
   final bool isDark;
   final VoidCallback onTap;
 
   const _FilterTabItem({
     required this.filter,
-    required this.count,
     required this.isSelected,
     required this.isDark,
     required this.onTap,
@@ -202,16 +192,6 @@ class _FilterTabItemState extends State<_FilterTabItem> {
     final idleTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    final countBadgeBg = isSelected
-        ? (isDark
-            ? AppColors.darkSurface
-            : Colors.white.withValues(alpha: 0.2))
-        : (isDark ? AppColors.darkCard : AppColors.lightActiveItemBg);
-
-    final countBadgeColor = isSelected
-        ? selectedTextColor
-        : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted);
-
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
@@ -221,7 +201,9 @@ class _FilterTabItemState extends State<_FilterTabItem> {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          constraints: const BoxConstraints(minWidth: 91),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             color: isSelected
                 ? selectedBg
@@ -245,39 +227,19 @@ class _FilterTabItemState extends State<_FilterTabItem> {
                   ]
                 : null,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.filter.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected
-                      ? selectedTextColor
-                      : (_isHovered
-                          ? (isDark ? Colors.white : AppColors.lightTextPrimary)
-                          : idleTextColor),
-                  letterSpacing: -0.1,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: countBadgeBg,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                ),
-                child: Text(
-                  '${widget.count}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: countBadgeColor,
-                  ),
-                ),
-              ),
-            ],
+          child: Text(
+            widget.filter.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected
+                  ? selectedTextColor
+                  : (_isHovered
+                      ? (isDark ? Colors.white : AppColors.lightTextPrimary)
+                      : idleTextColor),
+              letterSpacing: -0.1,
+            ),
           ),
         ),
       ),
