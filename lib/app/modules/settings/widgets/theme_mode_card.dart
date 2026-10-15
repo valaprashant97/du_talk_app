@@ -344,36 +344,6 @@ class _ThemeModeCardState extends State<ThemeModeCard> {
               AppSpacing.h12,
               Row(
                 children: [
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: widget.isSelected
-                            ? selectedAccent
-                            : (isDark
-                                ? AppColors.darkTextMuted
-                                : AppColors.lightTextMuted),
-                        width: 2,
-                      ),
-                      color: widget.isSelected
-                          ? selectedAccent
-                          : Colors.transparent,
-                    ),
-                    child: widget.isSelected
-                        ? Center(
-                            child: Icon(
-                              Icons.check,
-                              size: 12,
-                              color: isDark
-                                  ? AppColors.darkBackground
-                                  : Colors.white,
-                            ),
-                          )
-                        : null,
-                  ),
-                  AppSpacing.w8,
                   Icon(
                     widget.icon,
                     size: 16,
@@ -406,18 +376,15 @@ class _ThemeModeCardState extends State<ThemeModeCard> {
                 ],
               ),
               const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.only(left: 26),
-                child: Text(
-                  widget.description,
-                  style: AppTypography.cardSubtitle.copyWith(
-                    color: isDark
-                        ? AppColors.darkTextMuted
-                        : AppColors.lightTextMuted,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                widget.description,
+                style: AppTypography.cardSubtitle.copyWith(
+                  color: isDark
+                      ? AppColors.darkTextMuted
+                      : AppColors.lightTextMuted,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
