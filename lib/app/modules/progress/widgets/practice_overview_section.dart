@@ -49,7 +49,7 @@ class PracticeOverviewSection extends GetView<ProgressController> {
             title: 'Avg Messages',
             value: '${stats.avgMessages}',
             label: 'Avg Messages Per Session',
-            icon: Icons.chat_outlined,
+            icon: Icons.forum_outlined,
             trendText: stats.avgMessagesTrend,
             trendPositive: !stats.avgMessagesTrend.startsWith('-'),
           );
