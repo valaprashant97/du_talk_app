@@ -95,7 +95,7 @@ class _StatCardState extends State<StatCard> {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  width: 32,
+                  width: 32 ,
                   height: 32,
                   decoration: BoxDecoration(
                     color: iconBg,

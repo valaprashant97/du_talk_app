@@ -100,7 +100,7 @@ class _FeedbackCardState extends State<FeedbackCard> {
                 child: Icon(
                   isInterview
                       ? Icons.business_center_rounded
-                      : Icons.forum_rounded,
+                      : Icons.translate,
                   size: 20,
                   color: moduleIconColor,
                 ),
@@ -130,7 +130,7 @@ class _FeedbackCardState extends State<FeedbackCard> {
                       children: [
                         // Module chip label
                         Text(
-                          isInterview ? 'Interview' : 'English Conversation',
+                          isInterview ? 'Mock Interview' : 'English Conversation',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

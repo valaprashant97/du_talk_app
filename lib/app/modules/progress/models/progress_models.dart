@@ -43,17 +43,17 @@ enum TimePeriod {
 
 enum ProgressFeedbackFilter {
   all,
-  englishConversation,
-  mockInterview;
+  mockInterview,
+  englishConversation;
 
   String get label {
     switch (this) {
       case ProgressFeedbackFilter.all:
         return 'All';
-      case ProgressFeedbackFilter.englishConversation:
-        return 'English';
       case ProgressFeedbackFilter.mockInterview:
         return 'Interviews';
+      case ProgressFeedbackFilter.englishConversation:
+        return 'English';
     }
   }
 
@@ -61,10 +61,10 @@ enum ProgressFeedbackFilter {
     switch (this) {
       case ProgressFeedbackFilter.all:
         return Icons.grid_view_rounded;
-      case ProgressFeedbackFilter.englishConversation:
-        return Icons.translate_rounded;
       case ProgressFeedbackFilter.mockInterview:
         return Icons.business_center_rounded;
+      case ProgressFeedbackFilter.englishConversation:
+        return Icons.translate_rounded;
     }
   }
 
@@ -72,10 +72,10 @@ enum ProgressFeedbackFilter {
     switch (this) {
       case ProgressFeedbackFilter.all:
         return true;
-      case ProgressFeedbackFilter.englishConversation:
-        return module == PracticeModule.englishConversation;
       case ProgressFeedbackFilter.mockInterview:
         return module == PracticeModule.mockInterview;
+      case ProgressFeedbackFilter.englishConversation:
+        return module == PracticeModule.englishConversation;
     }
   }
 }
