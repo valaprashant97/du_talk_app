@@ -23,7 +23,6 @@ class AppearanceSection extends GetView<SettingsController> {
             title: 'Appearance & Theme',
             subtitle:
                 'Customize DuTalk’s interface theme to match your desktop environment',
-            badgeText: 'Interface',
           ),
           AppSpacing.h20,
           Divider(height: 1, thickness: 1, color: dividerColor),
