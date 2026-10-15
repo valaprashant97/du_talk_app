@@ -26,7 +26,6 @@ class AiVoiceSection extends GetView<SettingsController> {
             title: 'AI Coach Voice',
             subtitle:
                 'Configure voice persona, listening volume, pace, and test real-time speech',
-            badgeText: 'Speech Engine',
           ),
           AppSpacing.h20,
           Divider(height: 1, thickness: 1, color: dividerColor),
@@ -44,8 +43,7 @@ class AiVoiceSection extends GetView<SettingsController> {
                   onTap: () => controller.setVoiceGender(CoachVoiceGender.male),
                   name: 'Male Voice',
                   persona: 'Confident, calm and resonant pacing',
-                  toneTag: controller.maleVoiceTag,
-                  icon: Icons.male,
+                  svgAsset: 'assets/svg/male.svg',
                 );
 
                 final femaleCard = VoiceGenderCard(
@@ -55,8 +53,7 @@ class AiVoiceSection extends GetView<SettingsController> {
                       controller.setVoiceGender(CoachVoiceGender.female),
                   name: 'Female Voice',
                   persona: 'Warm, dynamic and articulate delivery',
-                  toneTag: controller.femaleVoiceTag,
-                  icon: Icons.female,
+                  svgAsset: 'assets/svg/girl.svg',
                 );
 
                 if (isNarrow) {

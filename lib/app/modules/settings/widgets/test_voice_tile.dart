@@ -98,8 +98,8 @@ class _TestVoiceTileState extends State<TestVoiceTile>
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final voiceName = widget.selectedVoice == CoachVoiceGender.male
-        ? 'Male Voice (James)'
-        : 'Female Voice (Sophia)';
+        ? 'Male Voice'
+        : 'Female Voice';
     final volText = widget.isMuted
         ? 'Muted'
         : '${(widget.volume * 100).round()}% Vol';
@@ -157,18 +157,7 @@ class _TestVoiceTileState extends State<TestVoiceTile>
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (widget.isPlaying) ...[
-                          AppSpacing.w8,
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ],
-                      ],
+                      ],  
                     ),
                     const SizedBox(height: 2),
                     Text(

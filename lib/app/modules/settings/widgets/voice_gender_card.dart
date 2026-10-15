@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
@@ -10,8 +11,9 @@ class VoiceGenderCard extends StatefulWidget {
   final VoidCallback onTap;
   final String name;
   final String persona;
-  final String toneTag;
-  final IconData icon;
+  final String? toneTag;
+  final IconData? icon;
+  final String? svgAsset;
 
   const VoiceGenderCard({
     super.key,
@@ -20,8 +22,9 @@ class VoiceGenderCard extends StatefulWidget {
     required this.onTap,
     required this.name,
     required this.persona,
-    required this.toneTag,
-    required this.icon,
+    this.toneTag,
+    this.icon,
+    this.svgAsset,
   });
 
   @override
@@ -85,94 +88,111 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: widget.isSelected
-                      ? selectedAccent.withValues(alpha: isDark ? 0.18 : 0.15)
-                      : (isDark
-                          ? AppColors.darkSurface
-                          : AppColors.lightSurface),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: widget.isSelected
+              if (widget.svgAsset != null) ...[
+                SvgPicture.asset(
+                  widget.svgAsset!,
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.contain,
+                  colorFilter: ColorFilter.mode(
+                    widget.isSelected
                         ? selectedAccent
-                        : baseBorderColor,
-                    width: 1.5,
+                        : (isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary),
+                    BlendMode.srcIn,
                   ),
                 ),
-                child: Icon(
+                AppSpacing.w16,
+              ] else if (widget.icon != null) ...[
+                Icon(
                   widget.icon,
-                  size: 22,
+                  size: 26,
                   color: widget.isSelected
                       ? selectedAccent
                       : (isDark
                           ? AppColors.darkTextSecondary
                           : AppColors.lightTextSecondary),
                 ),
-              ),
-              AppSpacing.w16,
+                AppSpacing.w16,
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpacing.sm,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          widget.name,
-                          style: AppTypography.cardTitle.copyWith(
-                            color: widget.isSelected
-                                ? (isDark
-                                    ? AppColors.darkTextPrimary
-                                    : AppColors.lightTextPrimary)
-                                : (isDark
-                                    ? AppColors.darkTextSecondary
-                                    : AppColors.lightTextSecondary),
-                            fontWeight: widget.isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: widget.isSelected
-                                ? selectedAccent.withValues(alpha: 0.15)
-                                : (isDark
-                                    ? AppColors.darkSurface
-                                    : AppColors.lightSurface),
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.radiusXs),
-                            border: Border.all(
-                              color: widget.isSelected
-                                  ? selectedAccent.withValues(alpha: 0.3)
-                                  : baseBorderColor,
-                              width: 0.5,
-                            ),
-                          ),
-                          child: Text(
-                            widget.toneTag,
-                            style: AppTypography.badgeText.copyWith(
-                              fontSize: 10,
+                    if (widget.toneTag != null && widget.toneTag!.isNotEmpty)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            widget.name,
+                            style: AppTypography.cardTitle.copyWith(
                               color: widget.isSelected
                                   ? (isDark
-                                      ? AppColors.primaryLight
-                                      : AppColors.primaryDark)
+                                      ? AppColors.darkTextPrimary
+                                      : AppColors.lightTextPrimary)
                                   : (isDark
-                                      ? AppColors.darkTextMuted
-                                      : AppColors.lightTextMuted),
+                                      ? AppColors.darkTextSecondary
+                                      : AppColors.lightTextSecondary),
+                              fontWeight: widget.isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
                             ),
                           ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: widget.isSelected
+                                  ? selectedAccent.withValues(alpha: 0.15)
+                                  : (isDark
+                                      ? AppColors.darkSurface
+                                      : AppColors.lightSurface),
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusXs),
+                              border: Border.all(
+                                color: widget.isSelected
+                                    ? selectedAccent.withValues(alpha: 0.3)
+                                    : baseBorderColor,
+                                width: 0.5,
+                              ),
+                            ),
+                            child: Text(
+                              widget.toneTag!,
+                              style: AppTypography.badgeText.copyWith(
+                                fontSize: 10,
+                                color: widget.isSelected
+                                    ? (isDark
+                                        ? AppColors.primaryLight
+                                        : AppColors.primaryDark)
+                                    : (isDark
+                                        ? AppColors.darkTextMuted
+                                        : AppColors.lightTextMuted),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Text(
+                        widget.name,
+                        style: AppTypography.cardTitle.copyWith(
+                          color: widget.isSelected
+                              ? (isDark
+                                  ? AppColors.darkTextPrimary
+                                  : AppColors.lightTextPrimary)
+                              : (isDark
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.lightTextSecondary),
+                          fontWeight: widget.isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                         ),
-                      ],
-                    ),
+                      ),
                     const SizedBox(height: 3),
                     Text(
                       widget.persona,

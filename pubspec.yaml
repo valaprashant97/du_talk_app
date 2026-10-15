@@ -23,6 +23,7 @@ dependencies:
   record: ^7.1.2
   path_provider: ^2.1.6
   permission_handler: ^13.0.2
+  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +37,7 @@ flutter:
   assets:
     - assets/app_logo/
     - assets/stt_modal/
+    - assets/svg/
 
 flutter_launcher_icons:
   image_path: "assets/app_logo/logo.png"
