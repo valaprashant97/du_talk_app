@@ -546,7 +546,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
   ) {
     final strengthsCard = _buildInsightCard(
       title: 'Key Strengths',
-      icon: Icons.check_circle_rounded,
+      icon: Icons.check_outlined,
       accentColor: isDark ? AppColors.primaryLight : AppColors.primary,
       items: controller.keyStrengths,
       isDark: isDark,

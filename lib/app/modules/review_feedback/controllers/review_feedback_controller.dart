@@ -222,7 +222,7 @@ class ReviewFeedbackController extends GetxController {
         FeedbackMetric(
           title: 'Interview Readiness',
           score: s9,
-          icon: Icons.check_circle_outline_rounded,
+          icon: Icons.check_outlined,
           status: getStatus(s9),
         ),
         FeedbackMetric(
@@ -296,7 +296,7 @@ class ReviewFeedbackController extends GetxController {
         FeedbackMetric(
           title: 'Conversation Skills',
           score: s9,
-          icon: Icons.chat_bubble_outline_rounded,
+          icon: Icons.forum_outlined,
           status: getStatus(s9),
         ),
         FeedbackMetric(
