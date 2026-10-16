@@ -593,10 +593,10 @@ class _LiveTranscriptionBubble extends StatelessWidget {
     final themeColor =
         isTranscribing ? (isDark ? AppColors.primaryLight : AppColors.primary) : AppColors.error;
     final headerTitle =
-        isTranscribing ? 'Transcribing offline...' : 'Listening...';
+        isTranscribing ? 'Transcribing...' : 'Listening...';
     final statusText = isTranscribing
-        ? 'Processing answer with Whisper Base...'
-        : 'Listening to your answer...';
+        ? 'Processing...'
+        : 'Listening...';
     final iconData =
         isTranscribing ? Icons.offline_bolt_rounded : Icons.mic_rounded;
 

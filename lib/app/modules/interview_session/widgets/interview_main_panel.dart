@@ -378,7 +378,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             ),
             const SizedBox(width: 10),
             Text(
-              'Transcribing offline with Whisper Base...',
+              'Transcribing...',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
