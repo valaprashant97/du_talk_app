@@ -127,11 +127,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 isDark: isDark,
               ),
 
-              if (widget.elapsedTimeText != null) ...[
-                AppSpacing.h12,
-                _buildSessionTimeBadge(isDark, borderColor, primaryTextColor, secondaryTextColor),
-              ],
-
               AppSpacing.h20,
 
               _buildQuestionCard(
@@ -270,43 +265,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     );
   }
 
-  Widget _buildSessionTimeBadge(
-    bool isDark,
-    Color borderColor,
-    Color primaryTextColor,
-    Color secondaryTextColor,
-  ) {
-    if (widget.elapsedTimeText == null) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkActiveItemBg : AppColors.lightCard,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        border: Border.all(color: borderColor),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.timer_outlined,
-            size: 13,
-            color: isDark ? AppColors.primaryLight : AppColors.primary,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            widget.elapsedTimeText!,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'monospace',
-              color: isDark ? AppColors.primaryLight : AppColors.primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildQuestionCard(
     bool isDark,
