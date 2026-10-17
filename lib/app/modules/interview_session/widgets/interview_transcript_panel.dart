@@ -81,7 +81,8 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     super.didUpdateWidget(oldWidget);
     final messagesChanged =
         (widget.messages?.length ?? 0) != (oldWidget.messages?.length ?? 0);
-    if (_autoScroll && (widget.isListening || widget.isTranscribing || messagesChanged)) {
+    if (_autoScroll &&
+        (widget.isListening || widget.isTranscribing || messagesChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
@@ -108,10 +109,12 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     final isDark = AppColors.isDark(context);
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final cardBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final primaryTextColor =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final primaryTextColor = isDark
+        ? AppColors.darkTextPrimary
+        : AppColors.lightTextPrimary;
+    final secondaryTextColor = isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
 
     final showBubble = widget.isListening || widget.isTranscribing;
 
@@ -124,7 +127,12 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildHeader(isDark, borderColor, primaryTextColor, secondaryTextColor),
+          _buildHeader(
+            isDark,
+            borderColor,
+            primaryTextColor,
+            secondaryTextColor,
+          ),
 
           Expanded(
             child: Scrollbar(
@@ -140,10 +148,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 itemBuilder: (context, index) {
                   if (index < _messages.length) {
                     final message = _messages[index];
-                    return _TranscriptBubble(
-                      message: message,
-                      isDark: isDark,
-                    );
+                    return _TranscriptBubble(message: message, isDark: isDark);
                   } else {
                     return _LiveTranscriptionBubble(
                       isDark: isDark,
@@ -165,6 +170,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     Color primaryTextColor,
     Color secondaryTextColor,
   ) {
+    final liveColor = isDark
+        ? const Color(0xFF22C55E)
+        : const Color(0xFF16A34A);
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
@@ -175,17 +184,11 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppSpacing.radiusMd),
         ),
-        border: Border(
-          bottom: BorderSide(color: borderColor, width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.subtitles_outlined,
-            size: 17,
-            color: primaryTextColor,
-          ),
+          Icon(Icons.subtitles_outlined, size: 17, color: primaryTextColor),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -204,11 +207,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.15),
+              color: liveColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-              border: Border.all(
-                color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.35),
-              ),
+              border: Border.all(color: liveColor.withValues(alpha: 0.35)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -217,7 +218,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   width: 5,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                    color: liveColor,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -228,7 +229,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                    color: liveColor,
                   ),
                 ),
               ],
@@ -240,7 +241,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg,
+                color: isDark
+                    ? AppColors.darkActiveItemBg
+                    : AppColors.lightActiveItemBg,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
                 border: Border.all(
                   color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
@@ -279,8 +282,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 onTap: () => _showEndSessionDialog(context),
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.error.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
@@ -324,8 +329,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor:
-            isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        backgroundColor: isDark
+            ? AppColors.darkSurface
+            : AppColors.lightSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           side: BorderSide(
@@ -374,8 +380,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             style: TextButton.styleFrom(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               ),
@@ -399,8 +404,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
               elevation: 0,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               ),
@@ -420,10 +424,7 @@ class _TranscriptBubble extends StatelessWidget {
   final TranscriptMessage message;
   final bool isDark;
 
-  const _TranscriptBubble({
-    required this.message,
-    required this.isDark,
-  });
+  const _TranscriptBubble({required this.message, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
@@ -438,14 +439,16 @@ class _TranscriptBubble extends StatelessWidget {
         ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : Colors.white;
 
-    final metaColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+    final metaColor = isDark
+        ? AppColors.darkTextMuted
+        : AppColors.lightTextMuted;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
-        crossAxisAlignment:
-            isAi ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        crossAxisAlignment: isAi
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -465,10 +468,7 @@ class _TranscriptBubble extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   message.timestamp,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: metaColor,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: metaColor),
                 ),
                 if (isAi) ...[
                   const SizedBox(width: 8),
@@ -479,10 +479,7 @@ class _TranscriptBubble extends StatelessWidget {
           ),
           Container(
             constraints: const BoxConstraints(maxWidth: 320),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: bubbleBg,
               borderRadius: BorderRadius.only(
@@ -505,23 +502,19 @@ class _TranscriptBubble extends StatelessWidget {
                         color: Colors.black.withValues(alpha: 0.15),
                         blurRadius: 4,
                         offset: const Offset(0, 1),
-                      )
+                      ),
                     ]
                   : [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.03),
                         blurRadius: 4,
                         offset: const Offset(0, 1),
-                      )
+                      ),
                     ],
             ),
             child: Text(
               message.text,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: textColor,
-              ),
+              style: TextStyle(fontSize: 13, height: 1.45, color: textColor),
             ),
           ),
         ],
@@ -556,8 +549,8 @@ class _TranscriptBubble extends StatelessWidget {
                 color: isSpeakingThis
                     ? AppColors.error.withValues(alpha: 0.15)
                     : (isDark
-                        ? AppColors.darkActiveItemBg
-                        : AppColors.lightActiveItemBg),
+                          ? AppColors.darkActiveItemBg
+                          : AppColors.lightActiveItemBg),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -567,9 +560,7 @@ class _TranscriptBubble extends StatelessWidget {
                 size: 13,
                 color: isSpeakingThis
                     ? AppColors.error
-                    : (isDark
-                        ? AppColors.primaryLight
-                        : AppColors.primary),
+                    : (isDark ? AppColors.primaryLight : AppColors.primary),
               ),
             ),
           ),
@@ -590,27 +581,23 @@ class _LiveTranscriptionBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeColor =
-        isTranscribing ? (isDark ? AppColors.primaryLight : AppColors.primary) : AppColors.error;
-    final headerTitle =
-        isTranscribing ? 'Transcribing...' : 'Listening...';
-    final statusText = isTranscribing
-        ? 'Processing...'
-        : 'Listening...';
-    final iconData =
-        isTranscribing ? Icons.offline_bolt_rounded : Icons.mic_rounded;
+    final themeColor = isTranscribing
+        ? (isDark ? AppColors.primaryLight : AppColors.primary)
+        : AppColors.error;
+    final headerTitle = isTranscribing ? 'Transcribing...' : 'Listening...';
+    final statusText = isTranscribing ? 'Processing...' : 'Listening...';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
                   headerTitle,
                   style: TextStyle(
                     fontSize: 11,
@@ -618,60 +605,54 @@ class _LiveTranscriptionBubble extends StatelessWidget {
                     color: themeColor,
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  iconData,
-                  size: 12,
-                  color: themeColor,
+              ),
+              Container(
+                constraints: const BoxConstraints(maxWidth: 320),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-              ],
-            ),
-          ),
-          Container(
-            constraints: const BoxConstraints(maxWidth: 320),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: themeColor.withValues(alpha: 0.08),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(AppSpacing.radiusMd),
-                topRight: Radius.circular(AppSpacing.radiusMd),
-                bottomLeft: Radius.circular(AppSpacing.radiusMd),
-                bottomRight: Radius.circular(2),
-              ),
-              border: Border.all(
-                color: themeColor.withValues(alpha: 0.30),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 12,
-                  height: 12,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                decoration: BoxDecoration(
+                  color: themeColor.withValues(alpha: 0.08),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(AppSpacing.radiusMd),
+                    topRight: Radius.circular(AppSpacing.radiusMd),
+                    bottomLeft: Radius.circular(AppSpacing.radiusMd),
+                    bottomRight: Radius.circular(2),
+                  ),
+                  border: Border.all(
+                    color: themeColor.withValues(alpha: 0.30),
+                    width: 1,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontStyle: FontStyle.italic,
-                      color: themeColor,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        statusText,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontStyle: FontStyle.italic,
+                          color: themeColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
