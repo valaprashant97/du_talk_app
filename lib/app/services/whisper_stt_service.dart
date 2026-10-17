@@ -76,6 +76,7 @@ class WhisperSttService extends GetxService {
   String? _currentRecordingPath;
   Timer? _recordingTimer;
   CancelToken? _downloadCancelToken;
+  Completer<bool>? _modelCheckCompleter;
 
   // Expected model: ggml-base.bin (~141MB - 148MB)
   static const WhisperModel targetModel = WhisperModel.base;
@@ -138,13 +139,16 @@ class WhisperSttService extends GetxService {
   Future<String> getModelPath() async {
     try {
       if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
-        final dir = await getApplicationSupportDirectory();
-        return '${dir.path}/$modelFileName';
+        return '${Directory.systemTemp.path}/$modelFileName';
       }
       return await _whisperController.getPath(targetModel);
     } catch (_) {
-      final dir = await getApplicationSupportDirectory();
-      return '${dir.path}/$modelFileName';
+      try {
+        final dir = await getApplicationSupportDirectory();
+        return '${dir.path}/$modelFileName';
+      } catch (_) {
+        return '${Directory.systemTemp.path}/$modelFileName';
+      }
     }
   }
 
@@ -152,7 +156,30 @@ class WhisperSttService extends GetxService {
   /// Automatically searches `assets/stt_modal/ggml-base.bin`, application support,
   /// documents, and Flutter root assets. If found in any local path, it prepares
   /// the model for offline inference without requiring external downloads.
+  ///
+  /// Uses a mutex-guarded Completer to serialize simultaneous initialization requests.
   Future<bool> checkModelStatus() async {
+    if (_modelCheckCompleter != null) {
+      return _modelCheckCompleter!.future;
+    }
+    final completer = Completer<bool>();
+    _modelCheckCompleter = completer;
+    try {
+      final result = await _performCheckModelStatus();
+      completer.complete(result);
+      return result;
+    } catch (e) {
+      debugPrint('[WhisperSttService] checkModelStatus exception: $e');
+      isModelReady.value = false;
+      statusMessage.value = 'Error checking model';
+      completer.complete(false);
+      return false;
+    } finally {
+      _modelCheckCompleter = null;
+    }
+  }
+
+  Future<bool> _performCheckModelStatus() async {
     try {
       final path = await getModelPath();
       final targetFile = File(path);
@@ -165,10 +192,12 @@ class WhisperSttService extends GetxService {
           errorMessage.value = null;
           return true;
         } else {
-          // Incomplete or corrupted file
+          // Incomplete or corrupted file: clean it up safely
+          try {
+            await targetFile.delete();
+          } catch (_) {}
           isModelReady.value = false;
           statusMessage.value = 'Model file corrupted or incomplete';
-          return false;
         }
       }
 
@@ -195,8 +224,12 @@ class WhisperSttService extends GetxService {
         try {
           var exeDir = File(Platform.resolvedExecutable).parent;
           for (int i = 0; i < 7; i++) {
-            candidatePaths.add('${exeDir.path}/assets/stt_modal/$modelFileName');
-            candidatePaths.add('${exeDir.path}/data/flutter_assets/assets/stt_modal/$modelFileName');
+            candidatePaths.add(
+              '${exeDir.path}/assets/stt_modal/$modelFileName',
+            );
+            candidatePaths.add(
+              '${exeDir.path}/data/flutter_assets/assets/stt_modal/$modelFileName',
+            );
             final parent = exeDir.parent;
             if (parent.path == exeDir.path) break;
             exeDir = parent;
@@ -214,7 +247,9 @@ class WhisperSttService extends GetxService {
       // Check standard application support directory
       try {
         final supportDir = await getApplicationSupportDirectory();
-        candidatePaths.add('${supportDir.path}/assets/stt_modal/$modelFileName');
+        candidatePaths.add(
+          '${supportDir.path}/assets/stt_modal/$modelFileName',
+        );
         candidatePaths.add('${supportDir.path}/$modelFileName');
       } catch (_) {}
 
@@ -223,11 +258,30 @@ class WhisperSttService extends GetxService {
         if (await candidateFile.exists()) {
           final length = await candidateFile.length();
           if (length >= minValidModelSizeBytes) {
-            debugPrint('[WhisperSttService] Found model at $candidate ($length bytes)');
-            if (candidateFile.path.toLowerCase() != targetFile.path.toLowerCase()) {
+            debugPrint(
+              '[WhisperSttService] Found model at $candidate ($length bytes)',
+            );
+            if (candidateFile.absolute.path.toLowerCase() !=
+                targetFile.absolute.path.toLowerCase()) {
               statusMessage.value = 'Preparing local Whisper Base model...';
               await targetFile.parent.create(recursive: true);
-              await candidateFile.copy(path);
+              final tempFile = File('$path.tmp');
+              if (await tempFile.exists()) {
+                await tempFile.delete();
+              }
+              // Stream copy with bounded 64KB buffers to avoid high memory spikes
+              final readStream = candidateFile.openRead();
+              final writeSink = tempFile.openWrite();
+              await readStream.pipe(writeSink);
+              if (await tempFile.exists() &&
+                  await tempFile.length() >= minValidModelSizeBytes) {
+                if (await targetFile.exists()) {
+                  await targetFile.delete();
+                }
+                await tempFile.rename(path);
+              } else {
+                continue;
+              }
             }
             isModelReady.value = true;
             statusMessage.value = 'Model ready (Offline)';
@@ -239,19 +293,44 @@ class WhisperSttService extends GetxService {
 
       // Check Flutter rootBundle asset package
       try {
-        final byteData = await rootBundle.load('assets/stt_modal/$modelFileName');
+        final byteData = await rootBundle.load(
+          'assets/stt_modal/$modelFileName',
+        );
         if (byteData.lengthInBytes >= minValidModelSizeBytes) {
           statusMessage.value = 'Extracting packaged Whisper Base model...';
           await targetFile.parent.create(recursive: true);
-          final buffer = byteData.buffer;
-          await targetFile.writeAsBytes(
-            buffer.asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
-            flush: true,
-          );
-          isModelReady.value = true;
-          statusMessage.value = 'Model ready (Offline)';
-          errorMessage.value = null;
-          return true;
+          final tempFile = File('$path.tmp');
+          if (await tempFile.exists()) {
+            await tempFile.delete();
+          }
+          final sink = tempFile.openWrite();
+          const chunkSize = 64 * 1024;
+          final totalBytes = byteData.lengthInBytes;
+          for (int offset = 0; offset < totalBytes; offset += chunkSize) {
+            final end = (offset + chunkSize < totalBytes)
+                ? offset + chunkSize
+                : totalBytes;
+            sink.add(
+              byteData.buffer.asUint8List(
+                byteData.offsetInBytes + offset,
+                end - offset,
+              ),
+            );
+          }
+          await sink.flush();
+          await sink.close();
+
+          if (await tempFile.exists() &&
+              await tempFile.length() >= minValidModelSizeBytes) {
+            if (await targetFile.exists()) {
+              await targetFile.delete();
+            }
+            await tempFile.rename(path);
+            isModelReady.value = true;
+            statusMessage.value = 'Model ready (Offline)';
+            errorMessage.value = null;
+            return true;
+          }
         }
       } catch (_) {
         // Asset not packaged or not found in bundle
@@ -261,7 +340,7 @@ class WhisperSttService extends GetxService {
       statusMessage.value = 'Model not downloaded';
       return false;
     } catch (e) {
-      debugPrint('[WhisperSttService] checkModelStatus error: $e');
+      debugPrint('[WhisperSttService] _performCheckModelStatus error: $e');
       isModelReady.value = false;
       statusMessage.value = 'Error checking model';
       return false;
@@ -301,7 +380,8 @@ class WhisperSttService extends GetxService {
             downloadProgress.value = progress;
             final mbReceived = (received / (1024 * 1024)).toStringAsFixed(1);
             final mbTotal = (total / (1024 * 1024)).toStringAsFixed(1);
-            statusMessage.value = 'Downloading: $mbReceived / $mbTotal MB (${(progress * 100).toInt()}%)';
+            statusMessage.value =
+                'Downloading: $mbReceived / $mbTotal MB (${(progress * 100).toInt()}%)';
           }
         },
       );
@@ -513,7 +593,7 @@ class WhisperSttService extends GetxService {
   WhisperLanguage detectLanguage(String text) {
     if (text.trim().isEmpty) return WhisperLanguage.english;
 
-    int hindiCount = 0;    // Devanagari range \u0900 - \u097F
+    int hindiCount = 0; // Devanagari range \u0900 - \u097F
     int gujaratiCount = 0; // Gujarati range \u0A80 - \u0AFF
 
     for (final rune in text.runes) {
@@ -534,19 +614,94 @@ class WhisperSttService extends GetxService {
 
     // 2. Lexical keyword detection for Romanized Hindi / Hinglish / Gujarati
     final lower = text.toLowerCase();
-    final words = lower.split(RegExp(r'[\s,.;:!?]+'));
+    final words = lower.split(RegExp(r'[\s,.;:!?\-\(\)"\x27]+'));
 
     const gujaratiKeywords = {
-      'kem', 'cho', 'chhe', 'maru', 'maro', 'mari', 'tamaru', 'tamara', 'tamari',
-      'nathi', 'aavjo', 'aavo', 'shu', 'barabar', 'saras', 'khabar', 'aaje',
-      'tame', 'ame', 'mane', 'tane', 'hve', 'pachhi'
+      'aane',
+      'shu',
+      'kahevay',
+      'kehvay',
+      'kevaay',
+      'tene',
+      'kem',
+      'cho',
+      'chhe',
+      'che',
+      'su',
+      'maru',
+      'maro',
+      'mari',
+      'tamaru',
+      'tamara',
+      'tamari',
+      'nathi',
+      'nthi',
+      'aavjo',
+      'aavo',
+      'barabar',
+      'saras',
+      'khabar',
+      'aaje',
+      'tame',
+      'ame',
+      'mane',
+      'tane',
+      'hve',
+      'pachhi',
+      'bolay',
+      'samjao',
+      'samjay',
+      'bolo',
+      'kahe',
+      'kaho',
+      'kevo',
+      'kevi',
+      'kevu',
     };
 
     const hindiKeywords = {
-      'namaste', 'mera', 'meri', 'mere', 'naam', 'aap', 'aapka', 'aapki',
-      'hum', 'hamara', 'hamari', 'kya', 'kyun', 'kaise', 'theek', 'accha',
-      'nahi', 'haan', 'karta', 'karti', 'karenge', 'hai', 'hain', 'tha', 'thi',
-      'bhi', 'bahut', 'shukriya', 'dhanyawad'
+      'isko',
+      'usko',
+      'kya',
+      'bolte',
+      'boliye',
+      'hain',
+      'hai',
+      'namaste',
+      'mera',
+      'meri',
+      'mere',
+      'naam',
+      'aap',
+      'aapka',
+      'aapki',
+      'aapke',
+      'hum',
+      'hamara',
+      'hamari',
+      'kyun',
+      'kaise',
+      'theek',
+      'accha',
+      'nahi',
+      'haan',
+      'karta',
+      'karti',
+      'karenge',
+      'karna',
+      'tha',
+      'thi',
+      'the',
+      'bhi',
+      'bahut',
+      'shukriya',
+      'dhanyawad',
+      'batao',
+      'bataiye',
+      'samjhao',
+      'suno',
+      'bolna',
+      'bolo',
     };
 
     int gujaratiMatches = 0;
@@ -596,13 +751,13 @@ class WhisperSttService extends GetxService {
   String? _getPromptForLanguage(WhisperLanguage language) {
     switch (language) {
       case WhisperLanguage.auto:
-        return 'Hello, technical interview practice. नमस्ते, तकनीकी साक्षात्कार अभ्यास। નમસ્તે, ટેકનિકલ ઇન્ટરવ્યુ વાતચીત પ્રેક્ટિસ.';
+        return 'Hello, technical interview practice. What do you call this? Isko kya bolte hain? Aane shu kahevay? नमस्ते, तकनीकी साक्षात्कार अभ्यास। નમસ્તે, ટેકનિકલ ઇન્ટરવ્યુ વાતચીત પ્રેક્ટિસ.';
       case WhisperLanguage.english:
-        return 'Hello, technical interview and conversational practice. Speak clearly.';
+        return 'Hello, technical interview and conversational practice. What do you call this? Please speak clearly in English.';
       case WhisperLanguage.hindi:
-        return 'नमस्ते, तकनीकी साक्षात्कार एवं वार्तालाप अभ्यास। कृपया स्पष्ट बोलें।';
+        return 'नमस्ते, तकनीकी साक्षात्कार अभ्यास। Isko kya bolte hain? मुझे यह समझाएं। Hindi and Hinglish conversation.';
       case WhisperLanguage.gujarati:
-        return 'નમસ્તે, ઇન્ટરવ્યુ અને વાતચીત પ્રેક્ટિસ. સ્પષ્ટ અવાજમાં બોલો.';
+        return 'નમસ્તે, ટેકનિકલ ઇન્ટરવ્યુ પ્રેક્ટિસ. Aane shu kahevay? મને આ સમજાવો. Gujarati and Gujlish conversation.';
     }
   }
 
@@ -610,6 +765,11 @@ class WhisperSttService extends GetxService {
   void onClose() {
     _recordingTimer?.cancel();
     _downloadCancelToken?.cancel();
+    if (sttState.value.isRecording) {
+      try {
+        _audioRecorderInstance?.stop();
+      } catch (_) {}
+    }
     _cleanupCurrentRecording();
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
       super.onClose();
