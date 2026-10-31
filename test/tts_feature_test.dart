@@ -136,6 +136,104 @@ void main() {
       expect(tts.currentlySpeakingId.value, isNull);
     });
 
+    test('TtsSpeechPreprocessor refines text for natural human pronunciation and clarity', () {
+      // Markdown stripping and acronym spacing
+      final sample1 = "**Welcome!** Let's test `BLoC` and `GetX` architecture in DuTalk.";
+      final processed1 = TtsSpeechPreprocessor.prepareForSpeech(sample1);
+      expect(processed1, contains('Welcome!'));
+      expect(processed1, contains('Block'));
+      expect(processed1, contains('Get X'));
+      expect(processed1, contains('Du Talk'));
+      expect(processed1, isNot(contains('**')));
+      expect(processed1, isNot(contains('`')));
+
+      // Abbreviation expansion and conversational phrasing
+      final sample2 = "You spoke at 140 wpm, e.g. pacing was 95% on Question No. 1 (9/10).";
+      final processed2 = TtsSpeechPreprocessor.prepareForSpeech(sample2);
+      expect(processed2, contains('140 words per minute'));
+      expect(processed2, contains('for example'));
+      expect(processed2, contains('95 percent'));
+      expect(processed2, contains('Question Number 1'));
+      expect(processed2, contains('9 out of 10'));
+
+      // Technical terms and cadence
+      final sample3 = "AI coach feedback: STT and TTS performance is 1.5x faster—great job...";
+      final processed3 = TtsSpeechPreprocessor.prepareForSpeech(sample3);
+      expect(processed3, contains('A I'));
+      expect(processed3, contains('S T T'));
+      expect(processed3, contains('T T S'));
+      expect(processed3, contains('1.5 times'));
+      expect(processed3.endsWith('.'), isTrue);
+    });
+
+    test('Windows voice ranking prefers resonant OneCore Mark over legacy David', () {
+      final tts = TtsService();
+      Get.put<TtsService>(tts);
+      tts.initSync();
+
+      final windowsVoices = [
+        {
+          'name': 'Microsoft David',
+          'locale': 'en-US',
+          'gender': 'male',
+          'identifier': 'MSTTS_V110_enUS_DavidM',
+        },
+        {
+          'name': 'Microsoft Mark',
+          'locale': 'en-US',
+          'gender': 'male',
+          'identifier': 'MSTTS_V110_enUS_MarkM',
+        },
+      ];
+
+      final bestMale = tts.findBestVoiceForGender(CoachVoiceGender.male, windowsVoices);
+      expect(bestMale, isNotNull);
+      expect(bestMale!['name'], equals('Microsoft Mark'));
+    });
+
+    test('macOS voice ranking prioritizes Alex and Premium over robotic novelty voices', () {
+      final tts = TtsService();
+      Get.put<TtsService>(tts);
+      tts.initSync();
+
+      final macVoices = [
+        {
+          'name': 'Fred',
+          'locale': 'en-US',
+          'gender': 'male',
+          'identifier': 'com.apple.speech.synthesis.voice.Fred',
+        },
+        {
+          'name': 'Alex',
+          'locale': 'en-US',
+          'gender': 'male',
+          'identifier': 'com.apple.speech.synthesis.voice.Alex',
+        },
+        {
+          'name': 'Samantha',
+          'locale': 'en-US',
+          'gender': 'female',
+          'quality': 'compact',
+          'identifier': 'com.apple.voice.compact.en-US.Samantha',
+        },
+        {
+          'name': 'Ava (Premium)',
+          'locale': 'en-US',
+          'gender': 'female',
+          'quality': 'premium',
+          'identifier': 'com.apple.voice.premium.en-US.Ava',
+        },
+      ];
+
+      final bestMale = tts.findBestVoiceForGender(CoachVoiceGender.male, macVoices);
+      expect(bestMale, isNotNull);
+      expect(bestMale!['name'], equals('Alex'));
+
+      final bestFemale = tts.findBestVoiceForGender(CoachVoiceGender.female, macVoices);
+      expect(bestFemale, isNotNull);
+      expect(bestFemale!['name'], equals('Ava (Premium)'));
+    });
+
     test('Reset defaults restores all voice settings to default', () {
       final tts = TtsService();
       Get.put<TtsService>(tts);

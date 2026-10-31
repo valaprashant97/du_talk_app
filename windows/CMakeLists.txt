@@ -59,6 +59,18 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Silence benign third-party C/C++ numerical conversion and macro warnings from whisper.cpp / ggml
+if(MSVC)
+  if(TARGET whisper_ggml_core)
+    target_compile_options(whisper_ggml_core PRIVATE /wd4244 /wd4267 /wd4005 /wd4018 /wd4305 /wd4804 /wd4996)
+    target_compile_definitions(whisper_ggml_core PRIVATE _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
+  endif()
+  if(TARGET whisper_ggml_plugin)
+    target_compile_options(whisper_ggml_plugin PRIVATE /wd4244 /wd4267 /wd4005 /wd4018 /wd4305 /wd4804 /wd4996)
+    target_compile_definitions(whisper_ggml_plugin PRIVATE _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
+  endif()
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
