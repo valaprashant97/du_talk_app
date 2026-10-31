@@ -51,22 +51,49 @@ class SettingsController extends GetxController {
     if (Get.isRegistered<TtsService>()) {
       final name = TtsService.to.bestMaleVoiceName ?? '';
       if (name.isNotEmpty) {
-        final clean = name.replaceAll('Desktop', '').replaceAll('Microsoft', '').replaceAll('(Online)', '').trim();
+        final clean = name
+            .replaceAll('Desktop', '')
+            .replaceAll('Microsoft', '')
+            .replaceAll('(Online)', '')
+            .replaceAll('(Natural)', '')
+            .trim();
+        final lower = name.toLowerCase();
+        final isNatural = lower.contains('natural') ||
+            lower.contains('neural') ||
+            lower.contains('premium') ||
+            lower.contains('enhanced') ||
+            lower == 'alex';
+        if (isNatural) {
+          return '$clean • Natural Human Male';
+        }
         return '$clean • Resonant Male';
       }
     }
-    return 'David / James • US Accent';
+    return 'Mark / Guy • US Accent';
   }
 
   String get femaleVoiceTag {
     if (Get.isRegistered<TtsService>()) {
       final name = TtsService.to.bestFemaleVoiceName ?? '';
       if (name.isNotEmpty) {
-        final clean = name.replaceAll('Desktop', '').replaceAll('Microsoft', '').replaceAll('(Online)', '').trim();
-        return '$clean • Clear Female';
+        final clean = name
+            .replaceAll('Desktop', '')
+            .replaceAll('Microsoft', '')
+            .replaceAll('(Online)', '')
+            .replaceAll('(Natural)', '')
+            .trim();
+        final lower = name.toLowerCase();
+        final isNatural = lower.contains('natural') ||
+            lower.contains('neural') ||
+            lower.contains('premium') ||
+            lower.contains('enhanced');
+        if (isNatural) {
+          return '$clean • Natural Human Female';
+        }
+        return '$clean • Articulate Female';
       }
     }
-    return 'Zira / Sophia • US Accent';
+    return 'Zira / Jenny • US Accent';
   }
 
   void setVoiceGender(CoachVoiceGender gender) {
