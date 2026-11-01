@@ -19,21 +19,17 @@ class AiProviderSection extends GetView<SettingsController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SettingsSectionHeader(
-            title: 'AI Intelligence Provider',
-            subtitle:
-                'Select between Ollama local on-device inference and OpenRouter cloud API',
-          ),
-          AppSpacing.h20,
-          Divider(height: 1, thickness: 1, color: dividerColor),
-          AppSpacing.h20,
-
-          // --- Provider Selector Tabs (Segmented pill matching design) ---
+          // Header with integrated segmented tabs on the right
           Obx(() {
             final active = controller.activeAiProvider.value;
-            return _buildProviderTabs(context, isDark, active);
-          }),
 
+            return SettingsSectionHeader(
+              title: 'AI Intelligence Provider',
+              subtitle:
+                  'Select between Ollama local on-device inference and OpenRouter cloud API',
+              trailing: _buildProviderTabs(context, isDark, active),
+            );
+          }),
           AppSpacing.h20,
           Divider(height: 1, thickness: 1, color: dividerColor),
           AppSpacing.h20,
