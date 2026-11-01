@@ -103,17 +103,6 @@ class SettingsController extends GetxController {
     }
 
     ai.setActiveProvider(activeAiProvider.value);
-
-    if (Get.overlayContext != null) {
-      Get.snackbar(
-        'AI Settings Saved',
-        activeAiProvider.value == AiProvider.ollama
-            ? 'Configured for Ollama (${ollamaModelController.text}).'
-            : 'Configured for OpenRouter with API key.',
-        snackPosition: SnackPosition.BOTTOM,
-        duration: const Duration(seconds: 3),
-      );
-    }
   }
 
   Future<void> testAiConnection() async {
@@ -140,35 +129,9 @@ class SettingsController extends GetxController {
     }
 
     try {
-      final models = await ai.fetchAvailableModels(provider: activeAiProvider.value);
-      if (models.isNotEmpty) {
-        if (Get.overlayContext != null) {
-          Get.snackbar(
-            'Models Discovered',
-            'Found ${models.length} model(s) on ${activeAiProvider.value.displayName}.',
-            snackPosition: SnackPosition.BOTTOM,
-            duration: const Duration(seconds: 3),
-          );
-        }
-      } else {
-        if (Get.overlayContext != null) {
-          Get.snackbar(
-            'No Models Found',
-            activeAiProvider.value == AiProvider.ollama
-                ? 'No installed models detected. Run `ollama pull <model>` to download one.'
-                : 'No models returned from OpenRouter.',
-            snackPosition: SnackPosition.BOTTOM,
-          );
-        }
-      }
-    } catch (e) {
-      if (Get.overlayContext != null) {
-        Get.snackbar(
-          'Fetch Failed',
-          e.toString(),
-          snackPosition: SnackPosition.BOTTOM,
-        );
-      }
+      await ai.fetchAvailableModels(provider: activeAiProvider.value);
+    } catch (_) {
+      // Handled in UI via inline status or model list state
     }
   }
 
