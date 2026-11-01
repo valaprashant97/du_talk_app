@@ -28,51 +28,10 @@ class AiProviderSection extends GetView<SettingsController> {
           Divider(height: 1, thickness: 1, color: dividerColor),
           AppSpacing.h20,
 
-          // --- Provider Selector Cards ---
+          // --- Provider Selector Tabs (Segmented pill matching design) ---
           Obx(() {
             final active = controller.activeAiProvider.value;
-
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 620;
-
-                final ollamaCard = _ProviderCard(
-                  provider: AiProvider.ollama,
-                  isSelected: active == AiProvider.ollama,
-                  onTap: () => controller.setAiProvider(AiProvider.ollama),
-                  title: 'Ollama (Local API)',
-                  subtitle:
-                      'Private on-device or local LAN models (e.g. Llama 3.2, Mistral). Free and offline.',
-                  badgeText: 'Local / Offline',
-                  icon: Icons.developer_board_rounded,
-                );
-
-                final openRouterCard = _ProviderCard(
-                  provider: AiProvider.openRouter,
-                  isSelected: active == AiProvider.openRouter,
-                  onTap: () => controller.setAiProvider(AiProvider.openRouter),
-                  title: 'OpenRouter (Cloud API)',
-                  subtitle:
-                      'Cloud gateway to top models (Llama 3.3, Claude, Gemini, DeepSeek). Requires API key.',
-                  badgeText: 'Cloud Gateway',
-                  icon: Icons.cloud_sync_rounded,
-                );
-
-                if (isNarrow) {
-                  return Column(
-                    children: [ollamaCard, AppSpacing.h12, openRouterCard],
-                  );
-                }
-
-                return Row(
-                  children: [
-                    Expanded(child: ollamaCard),
-                    AppSpacing.w16,
-                    Expanded(child: openRouterCard),
-                  ],
-                );
-              },
-            );
+            return _buildProviderTabs(context, isDark, active);
           }),
 
           AppSpacing.h20,
@@ -457,127 +416,127 @@ class AiProviderSection extends GetView<SettingsController> {
       ),
     );
   }
+  Widget _buildProviderTabs(
+      BuildContext context, bool isDark, AiProvider active) {
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final containerBg = isDark ? AppColors.darkCard : AppColors.lightCard;
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: containerBg,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(color: borderColor),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: AiProvider.values.map((provider) {
+            final isSelected = active == provider;
+
+            return _ProviderTabItem(
+              provider: provider,
+              isSelected: isSelected,
+              isDark: isDark,
+              onTap: () => controller.setAiProvider(provider),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
 }
 
-class _ProviderCard extends StatelessWidget {
+class _ProviderTabItem extends StatefulWidget {
   final AiProvider provider;
   final bool isSelected;
+  final bool isDark;
   final VoidCallback onTap;
-  final String title;
-  final String subtitle;
-  final String badgeText;
-  final IconData icon;
 
-  const _ProviderCard({
+  const _ProviderTabItem({
     required this.provider,
     required this.isSelected,
+    required this.isDark,
     required this.onTap,
-    required this.title,
-    required this.subtitle,
-    required this.badgeText,
-    required this.icon,
   });
 
   @override
+  State<_ProviderTabItem> createState() => _ProviderTabItemState();
+}
+
+class _ProviderTabItemState extends State<_ProviderTabItem> {
+  bool _isHovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isSelected
-        ? (isDark ? AppColors.darkBorderSelected : AppColors.primary)
-        : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
+    final isDark = widget.isDark;
+    final isSelected = widget.isSelected;
 
-    final cardBg = isSelected
-        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
-        : (isDark ? AppColors.darkCard : AppColors.lightCard);
+    final selectedBg =
+        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
+    final hoverBg =
+        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          border: Border.all(
-            color: borderColor,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primary
-                        : (isDark ? AppColors.darkBackground : Colors.white),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                        ),
+    final selectedTextColor =
+        isDark ? AppColors.darkTextPrimary : Colors.white;
+    final idleTextColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Tooltip(
+          message: widget.provider.label,
+          waitDuration: const Duration(milliseconds: 300),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            constraints: const BoxConstraints(minWidth: 96),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? selectedBg
+                  : (_isHovered ? hoverBg : Colors.transparent),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
+              border: isSelected
+                  ? Border.all(
+                      color: isDark
+                          ? AppColors.darkBorderSelected.withValues(alpha: 0.45)
+                          : AppColors.lightBorderSelected.withValues(alpha: 0.3),
+                      width: 1,
+                    )
+                  : Border.all(color: Colors.transparent, width: 1),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color:
+                            Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
                       ),
-                      Text(
-                        badgeText,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isSelected ? AppColors.primary : AppColors.lightTextMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isSelected
-                          ? AppColors.primary
-                          : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                      width: 2,
-                    ),
-                    color: isSelected ? AppColors.primary : Colors.transparent,
-                  ),
-                  child: isSelected
-                      ? const Center(
-                          child: Icon(Icons.check, size: 12, color: Colors.white),
-                        )
-                      : null,
-                ),
-              ],
+                    ]
+                  : null,
             ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
+            child: Text(
+              widget.provider.displayName,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11.5,
-                height: 1.35,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected
+                    ? selectedTextColor
+                    : (_isHovered
+                        ? (isDark ? Colors.white : AppColors.lightTextPrimary)
+                        : idleTextColor),
+                letterSpacing: -0.1,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
