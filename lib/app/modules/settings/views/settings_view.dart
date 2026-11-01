@@ -4,6 +4,7 @@ import '../controllers/settings_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../widgets/ai_provider_section.dart';
 import '../widgets/ai_voice_section.dart';
 import '../widgets/appearance_section.dart';
 
@@ -50,7 +51,7 @@ class SettingsView extends GetView<SettingsController> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Manage your interface appearance and AI speech coach preferences',
+                              'Manage your interface appearance, AI intelligence provider, and coach preferences',
                               style:
                                   AppTypography.settingsHeaderSubtitle.copyWith(
                                 color: isDark
@@ -108,6 +109,10 @@ class SettingsView extends GetView<SettingsController> {
                   AppSpacing.h24,
 
                   const AppearanceSection(),
+
+                  AppSpacing.h24,
+
+                  const AiProviderSection(),
 
                   AppSpacing.h24,
 
