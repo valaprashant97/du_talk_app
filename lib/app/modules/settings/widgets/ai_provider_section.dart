@@ -181,46 +181,52 @@ class AiProviderSection extends GetView<SettingsController> {
                 // Action Bar: Test Connection & Save Settings
                 Row(
                   children: [
-                    ElevatedButton.icon(
+                    ElevatedButton(
                       onPressed: (controller.aiService?.isTestingConnection.value ?? false)
                           ? null
                           : () => controller.testAiConnection(),
-                      icon: (controller.aiService?.isTestingConnection.value ?? false)
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.speed_rounded, size: 16),
-                      label: Text(
-                        (controller.aiService?.isTestingConnection.value ?? false)
-                            ? 'Testing...'
-                            : 'Test Connection',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                         ),
                       ),
+                      child: (controller.aiService?.isTestingConnection.value ?? false)
+                          ? const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Testing...',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            )
+                          : const Text(
+                              'Test Connection',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
                     ),
                     AppSpacing.w12,
-                    OutlinedButton.icon(
+                    OutlinedButton(
                       onPressed: () => controller.saveAiSettings(),
-                      icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
-                      label: const Text('Save Settings', style: TextStyle(fontSize: 13)),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                         ),
                       ),
+                      child: const Text('Save Settings', style: TextStyle(fontSize: 13)),
                     ),
                   ],
                 ),
