@@ -56,7 +56,7 @@ assets/stt_modal/*
 assets/models/
 assets/*.bin
 assets/*.gguf
-models/
+/models/
 *.bin
 *.gguf
 *.mlmodelc

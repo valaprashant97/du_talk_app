@@ -336,13 +336,6 @@ class TtsService extends GetxService {
     };
   }
 
-  static final _malePersonas =
-      'guy christopher james mark ryan eric steven tom brian daniel oliver alex evan nathan steffan david george'
-          .split(' ');
-  static final _femalePersonas =
-      'jenny aria ava sophia samantha zoe emma sonia libby allison victoria karen zira susan hazel'
-          .split(' ');
-
   static final _maleTokens =
       'male david mark guy christopher james alex daniel george oliver ryan eric richard steven tom brian fred aaron rishi arthur gordon evan nathan steffan #male -male _male sfg#male iom iol wavenet-b wavenet-d wavenet-i wavenet-j standard-b standard-d standard-i standard-j neural2-d neural2-i neural2-j'
           .split(' ');
