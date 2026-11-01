@@ -23,11 +23,13 @@ class SettingsSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (icon != null) ...[
-          Container(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 620;
+
+        Widget? iconWidget;
+        if (icon != null) {
+          iconWidget = Container(
             width: 38,
             height: 38,
             decoration: BoxDecoration(
@@ -45,63 +47,107 @@ class SettingsSectionHeader extends StatelessWidget {
               size: 20,
               color: isDark ? AppColors.primaryLight : AppColors.primary,
             ),
-          ),
-          AppSpacing.w16,
-        ],
-        Expanded(
-          child: Column(
+          );
+        }
+
+        final titleColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.sectionTitle.copyWith(
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (badgeText != null) ...[
+                  AppSpacing.w8,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.15),
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusFull),
+                    ),
+                    child: Text(
+                      badgeText!,
+                      style: AppTypography.badgeText.copyWith(
+                        color: isDark
+                            ? AppColors.primaryLight
+                            : AppColors.primaryDark,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              style: AppTypography.cardSubtitle.copyWith(
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
+              ),
+            ),
+          ],
+        );
+
+        if (trailing == null) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (iconWidget != null) ...[
+                iconWidget,
+                AppSpacing.w16,
+              ],
+              Expanded(child: titleColumn),
+            ],
+          );
+        }
+
+        if (isCompact) {
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    title,
-                    style: AppTypography.sectionTitle.copyWith(
-                      color: isDark
-                          ? AppColors.darkTextPrimary
-                          : AppColors.lightTextPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (badgeText != null) ...[
-                    AppSpacing.w8,
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.15),
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.radiusFull),
-                      ),
-                      child: Text(
-                        badgeText!,
-                        style: AppTypography.badgeText.copyWith(
-                          color: isDark
-                              ? AppColors.primaryLight
-                              : AppColors.primaryDark,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
+                  if (iconWidget != null) ...[
+                    iconWidget,
+                    AppSpacing.w16,
                   ],
+                  Expanded(child: titleColumn),
                 ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: AppTypography.cardSubtitle.copyWith(
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                ),
-              ),
+              AppSpacing.h16,
+              trailing!,
             ],
-          ),
-        ),
-        ?trailing,
-      ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (iconWidget != null) ...[
+              iconWidget,
+              AppSpacing.w16,
+            ],
+            Expanded(child: titleColumn),
+            AppSpacing.w16,
+            trailing!,
+          ],
+        );
+      },
     );
   }
 }
