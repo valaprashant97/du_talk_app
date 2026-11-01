@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
+import 'app/services/ai_service.dart';
 import 'app/services/tts_service.dart';
 import 'app/services/whisper_stt_service.dart';
 import 'app/core/constants/app_constants.dart';
@@ -30,6 +31,10 @@ void main() async {
   } catch (e) {
     debugPrint('GetStorage initialization note: $e');
   }
+
+  final aiService = AiService();
+  Get.put<AiService>(aiService, permanent: true);
+  await aiService.init();
 
   final ttsService = TtsService();
   Get.put<TtsService>(ttsService, permanent: true);

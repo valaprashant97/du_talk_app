@@ -10,6 +10,7 @@ import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
+import '../../../services/ai_service.dart';
 import '../../../services/tts_service.dart';
 import '../../../services/whisper_stt_service.dart';
 
@@ -69,6 +70,10 @@ class InterviewSessionController extends GetxController {
   // Stt Service accessor
   WhisperSttService? get stt =>
       Get.isRegistered<WhisperSttService>() ? WhisperSttService.to : null;
+
+  AiService? get ai =>
+      Get.isRegistered<AiService>() ? AiService.to : null;
+  final RxBool isAiGenerating = false.obs;
 
   @override
   void onInit() {
@@ -187,7 +192,7 @@ class InterviewSessionController extends GetxController {
       transcriptMessages.add(userMessage);
 
       // Generate and append follow-up response from AI
-      final aiReplyText = _generateAiFollowUpResponse(transcribedText);
+      final aiReplyText = await _generateAiResponseWithFallback(transcribedText);
       final aiMessage = TranscriptMessage(
         id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
         isAi: true,
@@ -318,6 +323,39 @@ class InterviewSessionController extends GetxController {
         ],
       ),
     );
+  }
+
+  Future<String> _generateAiResponseWithFallback(String transcribedText) async {
+    if (ai != null && ai!.isConfigured) {
+      try {
+        isAiGenerating.value = true;
+        final reply = await ai!.generateSessionReply(
+          userInput: transcribedText,
+          transcriptHistory: transcriptMessages,
+          sessionController: Get.isRegistered<SessionController>()
+              ? Get.find<SessionController>()
+              : null,
+          detectedLanguageCode: stt?.detectedLanguage.value.code,
+        );
+        if (reply.trim().isNotEmpty) {
+          return reply.trim();
+        }
+      } catch (e) {
+        debugPrint('[InterviewSessionController] AI generation error: $e');
+        final errorMsg = ai?.lastErrorMessage.value ?? e.toString();
+        if (Get.overlayContext != null) {
+          Get.snackbar(
+            'AI Notice',
+            'Using offline fallback. Note: $errorMsg',
+            snackPosition: SnackPosition.BOTTOM,
+            duration: const Duration(seconds: 4),
+          );
+        }
+      } finally {
+        isAiGenerating.value = false;
+      }
+    }
+    return _generateAiFollowUpResponse(transcribedText);
   }
 
   /// Context-aware AI interviewer follow-up generation matching the detected language

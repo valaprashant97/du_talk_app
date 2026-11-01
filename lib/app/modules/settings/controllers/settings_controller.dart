@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../data/enums/ai_provider.dart';
 import '../../../data/enums/practice_enums.dart';
+import '../../../services/ai_service.dart';
 import '../../../services/tts_service.dart';
 
 class SettingsController extends GetxController {
@@ -26,10 +28,22 @@ class SettingsController extends GetxController {
   static const String samplePhrase =
       "Hello! I'm your DuTalk AI speech coach. Let's practice your pronunciation and pacing together.";
 
+  // --- AI Provider & Model (AiService Integrated) ---
+  AiService? get aiService =>
+      Get.isRegistered<AiService>() ? AiService.to : null;
+
+  final Rx<AiProvider> activeAiProvider = AiProvider.ollama.obs;
+  final RxBool isOpenRouterKeyVisible = false.obs;
+
+  late final TextEditingController ollamaBaseUrlController;
+  late final TextEditingController ollamaModelController;
+  late final TextEditingController openRouterApiKeyController;
+
   @override
   void onInit() {
     super.onInit();
     _initTtsSync();
+    _initAiSync();
   }
 
   void _initTtsSync() {
@@ -46,6 +60,133 @@ class SettingsController extends GetxController {
       });
     }
   }
+
+  void _initAiSync() {
+    if (!Get.isRegistered<AiService>()) {
+      final ai = AiService();
+      Get.put<AiService>(ai, permanent: true);
+      ai.initSync();
+    }
+
+    final ai = AiService.to;
+    activeAiProvider.value = ai.activeProvider.value;
+
+    ollamaBaseUrlController =
+        TextEditingController(text: ai.ollamaBaseUrl.value);
+    ollamaModelController = TextEditingController(text: ai.ollamaModel.value);
+
+    openRouterApiKeyController =
+        TextEditingController(text: ai.openRouterApiKey.value);
+  }
+
+  // --- AI Provider Methods ---
+
+  void setAiProvider(AiProvider provider) {
+    activeAiProvider.value = provider;
+    aiService?.setActiveProvider(provider);
+  }
+
+  void setOllamaModel(String model) {
+    ollamaModelController.text = model;
+    aiService?.setOllamaModel(model);
+  }
+
+  void saveAiSettings() {
+    final ai = aiService;
+    if (ai == null) return;
+
+    if (activeAiProvider.value == AiProvider.ollama) {
+      ai.setOllamaBaseUrl(ollamaBaseUrlController.text);
+      ai.setOllamaModel(ollamaModelController.text);
+    } else {
+      ai.setOpenRouterApiKey(openRouterApiKeyController.text);
+    }
+
+    ai.setActiveProvider(activeAiProvider.value);
+
+    if (Get.overlayContext != null) {
+      Get.snackbar(
+        'AI Settings Saved',
+        activeAiProvider.value == AiProvider.ollama
+            ? 'Configured for Ollama (${ollamaModelController.text}).'
+            : 'Configured for OpenRouter with API key.',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 3),
+      );
+    }
+  }
+
+  Future<void> testAiConnection() async {
+    final ai = aiService;
+    if (ai == null) return;
+
+    // Apply active fields first
+    if (activeAiProvider.value == AiProvider.ollama) {
+      ai.setOllamaBaseUrl(ollamaBaseUrlController.text);
+      ai.setOllamaModel(ollamaModelController.text);
+    } else {
+      ai.setOpenRouterApiKey(openRouterApiKeyController.text);
+    }
+
+    await ai.testConnection(provider: activeAiProvider.value);
+  }
+
+  Future<void> fetchAiModels() async {
+    final ai = aiService;
+    if (ai == null) return;
+
+    if (activeAiProvider.value == AiProvider.ollama) {
+      ai.setOllamaBaseUrl(ollamaBaseUrlController.text);
+    }
+
+    try {
+      final models = await ai.fetchAvailableModels(provider: activeAiProvider.value);
+      if (models.isNotEmpty) {
+        if (Get.overlayContext != null) {
+          Get.snackbar(
+            'Models Discovered',
+            'Found ${models.length} model(s) on ${activeAiProvider.value.displayName}.',
+            snackPosition: SnackPosition.BOTTOM,
+            duration: const Duration(seconds: 3),
+          );
+        }
+      } else {
+        if (Get.overlayContext != null) {
+          Get.snackbar(
+            'No Models Found',
+            activeAiProvider.value == AiProvider.ollama
+                ? 'No installed models detected. Run `ollama pull <model>` to download one.'
+                : 'No models returned from OpenRouter.',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        }
+      }
+    } catch (e) {
+      if (Get.overlayContext != null) {
+        Get.snackbar(
+          'Fetch Failed',
+          e.toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+    }
+  }
+
+  void resetAiSettings() {
+    aiService?.resetToDefaults();
+    if (aiService != null) {
+      activeAiProvider.value = aiService!.activeProvider.value;
+      ollamaBaseUrlController.text = aiService!.ollamaBaseUrl.value;
+      ollamaModelController.text = aiService!.ollamaModel.value;
+      openRouterApiKeyController.text = aiService!.openRouterApiKey.value;
+    }
+  }
+
+  void toggleOpenRouterKeyVisibility() {
+    isOpenRouterKeyVisible.value = !isOpenRouterKeyVisible.value;
+  }
+
+  // --- Voice Persona & TTS Methods ---
 
   String get maleVoiceTag {
     if (Get.isRegistered<TtsService>()) {
@@ -173,12 +314,16 @@ class SettingsController extends GetxController {
   void resetDefaults() {
     setThemeMode(ThemeMode.system);
     resetVoiceSettings();
+    resetAiSettings();
   }
 
   @override
   void onClose() {
     _ttsWorker?.dispose();
     stopTestVoice();
+    ollamaBaseUrlController.dispose();
+    ollamaModelController.dispose();
+    openRouterApiKeyController.dispose();
     super.onClose();
   }
 }
