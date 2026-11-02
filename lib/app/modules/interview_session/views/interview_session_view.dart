@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/interview_session_controller.dart';
+import '../widgets/end_session_dialog.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../data/enums/practice_enums.dart';
@@ -13,6 +15,21 @@ import '../../../services/whisper_stt_service.dart';
 class InterviewSessionView extends GetView<InterviewSessionController> {
   const InterviewSessionView({super.key});
 
+  void _showExitConfirmation(BuildContext context, {SidebarTab? targetTab}) {
+    showEndSessionConfirmationDialog(
+      context: context,
+      onContinuePractice: () {
+        // Closes dialog and resumes practice
+      },
+      onCancelSession: () {
+        controller.cancelSession(navigateToTab: targetTab);
+      },
+      onEndSession: () {
+        controller.endSession(navigateToTab: targetTab);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
@@ -23,11 +40,20 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
         ? Get.find<SessionController>()
         : null;
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: Row(
-        children: [
-          const DesktopSidebar(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _showExitConfirmation(context);
+      },
+      child: Scaffold(
+        backgroundColor: bgColor,
+        body: Row(
+          children: [
+            DesktopSidebar(
+              onTabSelected: (tab) =>
+                  _showExitConfirmation(context, targetTab: tab),
+            ),
 
           Expanded(
             child: LayoutBuilder(
@@ -147,6 +173,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

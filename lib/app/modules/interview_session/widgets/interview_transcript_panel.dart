@@ -4,6 +4,7 @@ import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../services/tts_service.dart';
 import '../../../data/models/transcript_message.dart';
+import 'end_session_dialog.dart';
 export '../../../data/models/transcript_message.dart';
 
 class InterviewTranscriptPanel extends StatefulWidget {
@@ -326,126 +327,19 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   }
 
   void _showEndSessionDialog(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-
-    showDialog(
+    showEndSessionConfirmationDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark
-            ? AppColors.darkSurface
-            : AppColors.lightSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          side: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.warning_amber_rounded,
-                color: AppColors.error,
-                size: 20,
-              ),
-            ),
-            AppSpacing.w12,
-            Text(
-              'End Session?',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? AppColors.darkTextPrimary
-                    : AppColors.lightTextPrimary,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Are you sure you want to end this session? Your progress will be saved.',
-          style: TextStyle(
-            fontSize: 13.5,
-            height: 1.45,
-            color: isDark
-                ? AppColors.darkTextSecondary
-                : AppColors.lightTextSecondary,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        actionsOverflowButtonSpacing: 8,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              ),
-            ),
-            child: Text(
-              'Continue Practice',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
-              ),
-            ),
-          ),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              if (widget.onCancelSession != null) {
-                widget.onCancelSession!();
-              } else if (Get.key.currentState?.canPop() ?? false) {
-                Get.back();
-              }
-            },
-            style: OutlinedButton.styleFrom(
-              foregroundColor: isDark
-                  ? AppColors.darkTextPrimary
-                  : AppColors.lightTextPrimary,
-              side: BorderSide(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                width: 1.1,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              ),
-            ),
-            child: const Text(
-              'Cancel Session',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              widget.onEndSession?.call();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              ),
-            ),
-            child: const Text(
-              'End Session',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+      onContinuePractice: () {},
+      onCancelSession: () {
+        if (widget.onCancelSession != null) {
+          widget.onCancelSession!();
+        } else if (Get.key.currentState?.canPop() ?? false) {
+          Get.back();
+        }
+      },
+      onEndSession: () {
+        widget.onEndSession?.call();
+      },
     );
   }
 }
