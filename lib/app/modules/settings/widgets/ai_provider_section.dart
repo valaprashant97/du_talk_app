@@ -41,52 +41,6 @@ class AiProviderSection extends GetView<SettingsController> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Section Title & Badge
-                Row(
-                  children: [
-                    Icon(
-                      isOllama ? Icons.dns_rounded : Icons.vpn_key_rounded,
-                      size: 18,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isOllama ? 'Ollama Configuration' : 'OpenRouter Configuration',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: isOllama
-                            ? Colors.green.withValues(alpha: 0.12)
-                            : Colors.blue.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: isOllama
-                              ? Colors.green.withValues(alpha: 0.3)
-                              : Colors.blue.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Text(
-                        isOllama ? 'Local Daemon' : 'API Key Required',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isOllama ? Colors.green : Colors.blue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                AppSpacing.h16,
-
                 // If Ollama is selected: show Base URL and Model Name only
                 if (isOllama) ...[
                   // Base URL Field
