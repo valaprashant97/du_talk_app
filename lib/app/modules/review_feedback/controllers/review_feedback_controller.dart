@@ -8,6 +8,7 @@ import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
+import '../../../services/tts_service.dart';
 
 class FeedbackMetric {
   final String title;
@@ -627,14 +628,31 @@ class ReviewFeedbackController extends GetxController {
   }
 
   void backToHome() {
-    if (Get.key.currentState?.canPop() ?? false) {
-      Get.back();
-      return;
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
+    if (Get.isRegistered<SessionController>()) {
+      Get.find<SessionController>().isStarting.value = false;
     }
     if (Get.isRegistered<HomeController>()) {
-      HomeController.to.changeTab(SidebarTab.sessions);
+      HomeController.to.activeChatId.value = null;
+      HomeController.to.selectedTab.value = SidebarTab.sessions;
     }
-    Get.offAllNamed(AppRoutes.home);
+    if (Get.key.currentState != null) {
+      bool homeFound = false;
+      Get.until((route) {
+        if (route.settings.name == AppRoutes.home) {
+          homeFound = true;
+          return true;
+        }
+        return route.isFirst;
+      });
+      if (!homeFound && Get.currentRoute != AppRoutes.home) {
+        Get.offAllNamed(AppRoutes.home);
+      }
+    } else {
+      Get.offAllNamed(AppRoutes.home);
+    }
   }
 
   void viewSessionChat() {
