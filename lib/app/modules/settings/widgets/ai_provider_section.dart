@@ -99,10 +99,6 @@ class AiProviderSection extends GetView<SettingsController> {
                     hintText: 'e.g. llama3.2, mistral, deepseek-r1',
                     prefixIcon: Icons.psychology_outlined,
                   ),
-                  const SizedBox(height: 10),
-
-                  // Quick Pick Model Chips
-                  _buildModelChips(context),
                 ] else ...[
                   // If OpenRouter is selected: show API Key only
                   _buildFieldLabel(
@@ -292,39 +288,6 @@ class AiProviderSection extends GetView<SettingsController> {
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       ),
-    );
-  }
-
-  Widget _buildModelChips(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final models = controller.aiService?.availableOllamaModels.isNotEmpty == true
-        ? controller.aiService!.availableOllamaModels
-        : AiProvider.ollama.recommendedModels;
-
-    final selectedModel = controller.ollamaModelController.text;
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: models.map((m) {
-        final isSelected = selectedModel == m;
-        return ActionChip(
-          label: Text(m, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500)),
-          backgroundColor: isSelected
-              ? AppColors.primary
-              : (isDark ? AppColors.darkCard : AppColors.lightCard),
-          labelStyle: TextStyle(
-            color: isSelected
-                ? Colors.white
-                : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-          ),
-          onPressed: () {
-            controller.setOllamaModel(m);
-          },
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-        );
-      }).toList(),
     );
   }
 
