@@ -37,7 +37,6 @@ flutter:
   assets:
     - assets/app_logo/
     - assets/stt_modal/
-    - assets/svg/
 
 flutter_launcher_icons:
   image_path: "assets/app_logo/logo.png"
