@@ -444,7 +444,7 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  void endSession({SidebarTab? navigateToTab}) {
+  void endSession() {
     stopSpeech();
     _timer?.cancel();
     isListening.value = false;
@@ -456,6 +456,7 @@ class InterviewSessionController extends GetxController {
     sessionEndTime.value = now;
 
     // Save session to HomeController recent chats
+    ChatSessionItem? sessionItem;
     if (Get.isRegistered<HomeController>()) {
       final sessionCtrl = Get.isRegistered<SessionController>()
           ? Get.find<SessionController>()
@@ -472,7 +473,7 @@ class InterviewSessionController extends GetxController {
           ? PracticeModule.englishConversation
           : PracticeModule.mockInterview;
 
-      final sessionItem = ChatSessionItem(
+      sessionItem = ChatSessionItem(
         id: 'chat_${now.millisecondsSinceEpoch}',
         title: title,
         module: module,
@@ -484,27 +485,10 @@ class InterviewSessionController extends GetxController {
       HomeController.to.addChatSession(sessionItem);
     }
 
-    if (navigateToTab != null) {
-      if (Get.isRegistered<HomeController>()) {
-        HomeController.to.selectedTab.value = navigateToTab;
-        if (navigateToTab != SidebarTab.sessions) {
-          HomeController.to.activeChatId.value = null;
-        }
-      }
-      if (Get.key.currentState != null) {
-        if (Get.currentRoute == AppRoutes.interviewSession) {
-          Get.until((route) =>
-              route.settings.name == AppRoutes.home || route.isFirst);
-        } else if (Get.key.currentState!.canPop()) {
-          Get.back();
-        }
-      }
-      return;
-    }
-
     Get.toNamed(
       AppRoutes.reviewFeedback,
       arguments: {
+        if (sessionItem != null) 'session': sessionItem,
         'startTime': sessionStartTime.value,
         'endTime': now,
         'duration': elapsedDuration.value,

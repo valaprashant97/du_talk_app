@@ -25,7 +25,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
         controller.cancelSession(navigateToTab: targetTab);
       },
       onEndSession: () {
-        controller.endSession(navigateToTab: targetTab);
+        controller.endSession();
       },
     );
   }
@@ -40,12 +40,13 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
         ? Get.find<SessionController>()
         : null;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _showExitConfirmation(context);
-      },
+    return Obx(
+      () => PopScope(
+        canPop: controller.sessionEndTime.value != null,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          _showExitConfirmation(context);
+        },
       child: Scaffold(
         backgroundColor: bgColor,
         body: Row(
@@ -173,7 +174,8 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
             ),
           ),
         ],
-      ),
+        ),
+        ),
       ),
     );
   }
