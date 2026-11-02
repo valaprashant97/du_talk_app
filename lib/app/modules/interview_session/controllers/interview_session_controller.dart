@@ -407,13 +407,30 @@ class InterviewSessionController extends GetxController {
   String get formattedDurationReadable =>
       DateTimeUtils.formatDurationReadable(elapsedDuration.value);
 
-  void cancelSession() {
+  void cancelSession({SidebarTab? navigateToTab}) {
     stopSpeech();
     _timer?.cancel();
     isListening.value = false;
     isTranscribing.value = false;
     if (stt != null && stt!.sttState.value.isRecording) {
       stt!.cancelRecording();
+    }
+    if (navigateToTab != null) {
+      if (Get.isRegistered<HomeController>()) {
+        HomeController.to.selectedTab.value = navigateToTab;
+        if (navigateToTab != SidebarTab.sessions) {
+          HomeController.to.activeChatId.value = null;
+        }
+      }
+      if (Get.key.currentState != null) {
+        if (Get.currentRoute == AppRoutes.interviewSession) {
+          Get.until((route) =>
+              route.settings.name == AppRoutes.home || route.isFirst);
+        } else if (Get.key.currentState!.canPop()) {
+          Get.back();
+        }
+      }
+      return;
     }
     if (Get.key.currentState != null) {
       if (Get.key.currentState!.canPop()) {
@@ -427,9 +444,11 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  void endSession() {
+  void endSession({SidebarTab? navigateToTab}) {
     stopSpeech();
     _timer?.cancel();
+    isListening.value = false;
+    isTranscribing.value = false;
     if (stt != null && stt!.sttState.value.isRecording) {
       stt!.cancelRecording();
     }
@@ -463,6 +482,24 @@ class InterviewSessionController extends GetxController {
       );
 
       HomeController.to.addChatSession(sessionItem);
+    }
+
+    if (navigateToTab != null) {
+      if (Get.isRegistered<HomeController>()) {
+        HomeController.to.selectedTab.value = navigateToTab;
+        if (navigateToTab != SidebarTab.sessions) {
+          HomeController.to.activeChatId.value = null;
+        }
+      }
+      if (Get.key.currentState != null) {
+        if (Get.currentRoute == AppRoutes.interviewSession) {
+          Get.until((route) =>
+              route.settings.name == AppRoutes.home || route.isFirst);
+        } else if (Get.key.currentState!.canPop()) {
+          Get.back();
+        }
+      }
+      return;
     }
 
     Get.toNamed(

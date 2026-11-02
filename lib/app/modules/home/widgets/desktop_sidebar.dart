@@ -12,7 +12,9 @@ import 'sidebar_toggle_icon.dart';
 import 'theme_toggle_tile.dart';
 
 class DesktopSidebar extends GetView<HomeController> {
-  const DesktopSidebar({super.key});
+  final void Function(SidebarTab tab)? onTabSelected;
+
+  const DesktopSidebar({super.key, this.onTabSelected});
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +150,13 @@ class DesktopSidebar extends GetView<HomeController> {
                         tab: tab,
                         isSelected: isTabSelected,
                         isCollapsed: isCollapsed,
-                        onTap: () => controller.changeTab(tab),
+                        onTap: () {
+                          if (onTabSelected != null) {
+                            onTabSelected!(tab);
+                          } else {
+                            controller.changeTab(tab);
+                          }
+                        },
                       );
                     }).toList(),
                   ),
