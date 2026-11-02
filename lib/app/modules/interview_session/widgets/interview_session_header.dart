@@ -5,11 +5,13 @@ import '../../../core/constants/app_spacing.dart';
 
 class InterviewSessionHeader extends StatelessWidget {
   final VoidCallback? onEndSession;
+  final VoidCallback? onCancelSession;
   final String? elapsedTimeText;
 
   const InterviewSessionHeader({
     super.key,
     this.onEndSession,
+    this.onCancelSession,
     this.elapsedTimeText,
   });
 
@@ -60,11 +62,12 @@ class InterviewSessionHeader extends StatelessWidget {
           ),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actionsOverflowButtonSpacing: 8,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               ),
@@ -75,6 +78,33 @@ class InterviewSessionHeader extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
               ),
+            ),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              if (onCancelSession != null) {
+                onCancelSession!();
+              } else if (Get.key.currentState?.canPop() ?? false) {
+                Get.back();
+              }
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: isDark
+                  ? AppColors.darkTextPrimary
+                  : AppColors.lightTextPrimary,
+              side: BorderSide(
+                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                width: 1.1,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              ),
+            ),
+            child: const Text(
+              'Cancel Session',
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
           ElevatedButton(
