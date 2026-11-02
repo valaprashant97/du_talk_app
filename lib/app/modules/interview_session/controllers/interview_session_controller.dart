@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
@@ -405,6 +406,26 @@ class InterviewSessionController extends GetxController {
 
   String get formattedDurationReadable =>
       DateTimeUtils.formatDurationReadable(elapsedDuration.value);
+
+  void cancelSession() {
+    stopSpeech();
+    _timer?.cancel();
+    isListening.value = false;
+    isTranscribing.value = false;
+    if (stt != null && stt!.sttState.value.isRecording) {
+      stt!.cancelRecording();
+    }
+    if (Get.key.currentState != null) {
+      if (Get.key.currentState!.canPop()) {
+        Get.back();
+        return;
+      }
+      if (Get.isRegistered<HomeController>()) {
+        HomeController.to.changeTab(SidebarTab.sessions);
+      }
+      Get.offAllNamed(AppRoutes.home);
+    }
+  }
 
   void endSession() {
     stopSpeech();
