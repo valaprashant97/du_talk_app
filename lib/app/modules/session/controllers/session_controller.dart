@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../routes/app_routes.dart';
+import '../../../services/ai_service.dart';
+import '../../home/controllers/home_controller.dart';
+import '../widgets/ai_connection_error_dialog.dart';
 
 class SessionController extends GetxController {
   final Rx<PracticeModule> selectedModule = PracticeModule.mockInterview.obs;
@@ -231,13 +235,104 @@ class SessionController extends GetxController {
 
   Timer? _startTimer;
 
-  void startPractice() {
+  bool validateConfiguration() {
+    if (selectedModule.value == PracticeModule.mockInterview) {
+      if (targetJobRole.value.trim().isEmpty) {
+        if (Get.context != null) {
+          Get.snackbar(
+            'Missing Job Role',
+            'Please select a target job role for the mock interview.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.black87,
+            colorText: Colors.white,
+          );
+        }
+        return false;
+      }
+      if (selectedTechnicalSkills.isEmpty && selectedSoftSkills.isEmpty) {
+        if (Get.context != null) {
+          Get.snackbar(
+            'Skills Required',
+            'Please select at least one technical or evaluation skill.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.black87,
+            colorText: Colors.white,
+          );
+        }
+        return false;
+      }
+    } else {
+      if (isCustomTopic && customTopicController.text.trim().isEmpty) {
+        if (Get.context != null) {
+          Get.snackbar(
+            'Custom Topic Required',
+            'Please enter a topic for your English conversation practice.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.black87,
+            colorText: Colors.white,
+          );
+        }
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> startPractice() async {
+    if (!validateConfiguration()) return;
+
     isStarting.value = true;
-    _startTimer?.cancel();
-    _startTimer = Timer(const Duration(milliseconds: 300), () {
+
+    try {
+      final aiService = Get.isRegistered<AiService>() ? AiService.to : null;
+      if (aiService != null) {
+        final verification = await aiService.verifyActiveProviderAndModel();
+        if (!verification.isAvailable) {
+          isStarting.value = false;
+          _showAiUnavailableDialog(verification);
+          return;
+        }
+      }
+
+      _startTimer?.cancel();
+      _startTimer = Timer(const Duration(milliseconds: 300), () {
+        isStarting.value = false;
+        Get.toNamed(
+          AppRoutes.interviewSession,
+          arguments: {
+            'isNewSession': true,
+            'module': selectedModule.value,
+          },
+        );
+      });
+    } catch (e) {
       isStarting.value = false;
-      Get.toNamed(AppRoutes.interviewSession);
-    });
+      _showAiUnavailableDialog(
+        AiVerificationResult.failure(
+          providerName: 'AI Provider',
+          errorMessage: e.toString(),
+          suggestion: 'Please verify your AI configuration in Settings.',
+        ),
+      );
+    }
+  }
+
+  void _showAiUnavailableDialog(AiVerificationResult result) {
+    final context = Get.context;
+    if (context != null) {
+      showAiConnectionErrorDialog(
+        context: context,
+        providerName: result.providerName,
+        errorMessage: result.errorMessage ?? 'Unable to connect to AI provider.',
+        suggestion: result.suggestion,
+        failureReason: result.failureReason,
+        onOpenSettings: () {
+          if (Get.isRegistered<HomeController>()) {
+            HomeController.to.changeTab(SidebarTab.settings);
+          }
+        },
+      );
+    }
   }
 
   @override

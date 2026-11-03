@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, InternetAddress, SocketException;
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart' show IconData, Icons;
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -9,7 +10,9 @@ import '../core/utils/secure_storage_util.dart';
 import '../data/enums/ai_provider.dart';
 import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
+import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 import '../modules/session/controllers/session_controller.dart';
+import 'transcript_evaluator.dart';
 
 /// Result returned from testing an AI Provider connection.
 class AiConnectionResult {
@@ -56,6 +59,80 @@ class AiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Categorized failure reasons when verifying AI provider and model before session startup.
+enum AiVerificationFailureReason {
+  providerDisconnected,
+  internetUnavailable,
+  invalidApiKey,
+  modelUnreachable,
+  unknown;
+
+  String get defaultTitle {
+    switch (this) {
+      case AiVerificationFailureReason.providerDisconnected:
+        return 'Provider Disconnected';
+      case AiVerificationFailureReason.internetUnavailable:
+        return 'Internet Unavailable';
+      case AiVerificationFailureReason.invalidApiKey:
+        return 'Invalid API Key';
+      case AiVerificationFailureReason.modelUnreachable:
+        return 'AI Model Unreachable';
+      case AiVerificationFailureReason.unknown:
+        return 'AI Provider Unavailable';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case AiVerificationFailureReason.providerDisconnected:
+        return Icons.link_off_rounded;
+      case AiVerificationFailureReason.internetUnavailable:
+        return Icons.wifi_off_rounded;
+      case AiVerificationFailureReason.invalidApiKey:
+        return Icons.key_off_rounded;
+      case AiVerificationFailureReason.modelUnreachable:
+        return Icons.warning_amber_rounded;
+      case AiVerificationFailureReason.unknown:
+        return Icons.cloud_off_rounded;
+    }
+  }
+}
+
+/// Result returned when verifying active AI provider and model availability before starting a session.
+class AiVerificationResult {
+  final bool isAvailable;
+  final String providerName;
+  final String? modelName;
+  final AiVerificationFailureReason failureReason;
+  final String? errorMessage;
+  final String? suggestion;
+
+  const AiVerificationResult({
+    required this.isAvailable,
+    required this.providerName,
+    this.modelName,
+    this.failureReason = AiVerificationFailureReason.unknown,
+    this.errorMessage,
+    this.suggestion,
+  });
+
+  const AiVerificationResult.success({
+    required this.providerName,
+    required this.modelName,
+  })  : isAvailable = true,
+        failureReason = AiVerificationFailureReason.unknown,
+        errorMessage = null,
+        suggestion = null;
+
+  const AiVerificationResult.failure({
+    required this.providerName,
+    this.modelName,
+    this.failureReason = AiVerificationFailureReason.unknown,
+    required this.errorMessage,
+    this.suggestion,
+  }) : isAvailable = false;
 }
 
 class AiService extends GetxService {
@@ -384,6 +461,241 @@ class AiService extends GetxService {
       return AiConnectionResult.failure(msg);
     } finally {
       isTestingConnection.value = false;
+    }
+  }
+
+  // --- Session Pre-Flight Verification ---
+
+  bool? mockVerificationSuccess;
+  String? mockVerificationError;
+  String? mockVerificationSuggestion;
+  AiVerificationFailureReason? mockVerificationReason;
+
+  /// Verifies that the selected AI provider (Ollama or OpenRouter) is connected,
+  /// the model is available, and the API is reachable before starting a practice session.
+  /// For OpenRouter, checks internet connectivity and API key validity.
+  /// If disconnected, internet unavailable, API key invalid, or model unreachable,
+  /// session startup will be blocked with a clear diagnostic error message.
+  Future<AiVerificationResult> verifyActiveProviderAndModel() async {
+    if (mockVerificationSuccess != null) {
+      if (mockVerificationSuccess == true) {
+        return AiVerificationResult.success(
+          providerName: activeProvider.value.displayName,
+          modelName: currentModel,
+        );
+      } else {
+        return AiVerificationResult.failure(
+          providerName: activeProvider.value.displayName,
+          modelName: currentModel,
+          failureReason: mockVerificationReason ?? AiVerificationFailureReason.unknown,
+          errorMessage: mockVerificationError ?? 'Simulated AI connection failure.',
+          suggestion: mockVerificationSuggestion ?? 'Configure settings or check network connectivity.',
+        );
+      }
+    }
+
+    if (_isTestEnv) {
+      return AiVerificationResult.success(
+        providerName: activeProvider.value.displayName,
+        modelName: currentModel,
+      );
+    }
+
+    final provider = activeProvider.value;
+    final model = currentModel;
+
+    if (provider == AiProvider.ollama) {
+      final url = _normalizeUrl(ollamaBaseUrl.value);
+      try {
+        final models = await _fetchOllamaModels(url);
+        if (models.isEmpty) {
+          return AiVerificationResult.failure(
+            providerName: 'Ollama',
+            modelName: model,
+            failureReason: AiVerificationFailureReason.modelUnreachable,
+            errorMessage: 'No models found in Ollama locally.',
+            suggestion: 'Install $model with `ollama pull $model` or choose another model in Settings.',
+          );
+        }
+
+        final targetLower = model.toLowerCase().trim();
+        final hasModel = models.any((m) {
+          final mLower = m.toLowerCase().trim();
+          return mLower == targetLower ||
+              mLower.startsWith('$targetLower:') ||
+              targetLower.startsWith('$mLower:') ||
+              mLower.startsWith(targetLower);
+        });
+
+        if (!hasModel) {
+          return AiVerificationResult.failure(
+            providerName: 'Ollama',
+            modelName: model,
+            failureReason: AiVerificationFailureReason.modelUnreachable,
+            errorMessage: 'Model "$model" is not installed in Ollama.',
+            suggestion: 'Run `ollama pull $model` or choose an installed model in Settings.',
+          );
+        }
+
+        return AiVerificationResult.success(
+          providerName: 'Ollama',
+          modelName: model,
+        );
+      } on DioException catch (e) {
+        final isTimeout = e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.sendTimeout ||
+            e.type == DioExceptionType.receiveTimeout;
+        final isConnError = e.type == DioExceptionType.connectionError;
+        final reason = (isTimeout || isConnError)
+            ? AiVerificationFailureReason.providerDisconnected
+            : (e.response?.statusCode == 404
+                ? AiVerificationFailureReason.modelUnreachable
+                : AiVerificationFailureReason.unknown);
+
+        final shortError = (isTimeout || isConnError)
+            ? 'Cannot connect to Ollama at $url.'
+            : (e.response?.statusCode == 404
+                ? 'Model "$model" or endpoint not found on Ollama.'
+                : 'Ollama returned an unexpected error (${e.response?.statusCode ?? "network"}).');
+
+        return AiVerificationResult.failure(
+          providerName: 'Ollama',
+          modelName: model,
+          failureReason: reason,
+          errorMessage: shortError,
+          suggestion: 'Ensure Ollama is running (`ollama serve`) or check Settings.',
+        );
+      } catch (e) {
+        return AiVerificationResult.failure(
+          providerName: 'Ollama',
+          modelName: model,
+          failureReason: AiVerificationFailureReason.providerDisconnected,
+          errorMessage: 'Cannot connect to Ollama: $e',
+          suggestion: 'Ensure Ollama is running (`ollama serve`) and accessible.',
+        );
+      }
+    } else {
+      // OpenRouter: Check Internet Connectivity first
+      if (!kIsWeb && !_isTestEnv) {
+        try {
+          final lookup = await InternetAddress.lookup('openrouter.ai')
+              .timeout(const Duration(seconds: 4));
+          if (lookup.isEmpty || lookup[0].rawAddress.isEmpty) {
+            return const AiVerificationResult.failure(
+              providerName: 'OpenRouter',
+              failureReason: AiVerificationFailureReason.internetUnavailable,
+              errorMessage: 'No internet connection detected.',
+              suggestion: 'Please check your network connection and try again.',
+            );
+          }
+        } on SocketException catch (_) {
+          return const AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            failureReason: AiVerificationFailureReason.internetUnavailable,
+            errorMessage: 'Internet connection is unavailable.',
+            suggestion: 'Please check your network connection and try again.',
+          );
+        } on TimeoutException catch (_) {
+          return const AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            failureReason: AiVerificationFailureReason.internetUnavailable,
+            errorMessage: 'Network connection timed out.',
+            suggestion: 'Please check your internet connection speed.',
+          );
+        } catch (_) {}
+      }
+
+      // Check API Key Presence
+      final key = openRouterApiKey.value.trim();
+      if (key.isEmpty) {
+        return const AiVerificationResult.failure(
+          providerName: 'OpenRouter',
+          failureReason: AiVerificationFailureReason.invalidApiKey,
+          errorMessage: 'OpenRouter API key is missing.',
+          suggestion: 'Please enter your API key in Settings.',
+        );
+      }
+
+      final url = _normalizeUrl(openRouterBaseUrl.value);
+      try {
+        final models = await _fetchOpenRouterModels(url, key);
+        if (models.isEmpty) {
+          return const AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            failureReason: AiVerificationFailureReason.modelUnreachable,
+            errorMessage: 'No models returned for this OpenRouter account.',
+            suggestion: 'Check your API key permissions and credit balance.',
+          );
+        }
+
+        final targetLower = model.toLowerCase().trim();
+        final hasModel = models.any((m) {
+          final mLower = m.toLowerCase().trim();
+          return mLower == targetLower ||
+              mLower.endsWith('/$targetLower') ||
+              mLower.contains(targetLower);
+        });
+
+        if (!hasModel && models.length > 5) {
+          return AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            modelName: model,
+            failureReason: AiVerificationFailureReason.modelUnreachable,
+            errorMessage: 'Model "$model" is not accessible on your account.',
+            suggestion: 'Choose an available model in Settings.',
+          );
+        }
+
+        return AiVerificationResult.success(
+          providerName: 'OpenRouter',
+          modelName: model,
+        );
+      } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        if (status == 401 || status == 403) {
+          return const AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            failureReason: AiVerificationFailureReason.invalidApiKey,
+            errorMessage: 'Invalid OpenRouter API key.',
+            suggestion: 'Please verify or update your API key in Settings.',
+          );
+        }
+
+        if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+          return const AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            failureReason: AiVerificationFailureReason.providerDisconnected,
+            errorMessage: 'Connection timed out contacting OpenRouter.',
+            suggestion: 'Please check your network and try again.',
+          );
+        }
+
+        if (e.type == DioExceptionType.connectionError) {
+          return const AiVerificationResult.failure(
+            providerName: 'OpenRouter',
+            failureReason: AiVerificationFailureReason.internetUnavailable,
+            errorMessage: 'Unable to reach OpenRouter.',
+            suggestion: 'Please check your internet connection.',
+          );
+        }
+
+        final errorMsg = _formatDioError(e, provider, url);
+        return AiVerificationResult.failure(
+          providerName: 'OpenRouter',
+          modelName: model,
+          failureReason: AiVerificationFailureReason.unknown,
+          errorMessage: errorMsg,
+          suggestion: 'Check your network and Settings.',
+        );
+      } catch (e) {
+        return AiVerificationResult.failure(
+          providerName: 'OpenRouter',
+          modelName: model,
+          failureReason: AiVerificationFailureReason.providerDisconnected,
+          errorMessage: 'Cannot connect to OpenRouter.',
+          suggestion: 'Check your internet connection and API key in Settings.',
+        );
+      }
     }
   }
 
@@ -776,5 +1088,245 @@ Guidelines:
       temperature: 0.7,
       maxTokens: 300,
     );
+  }
+
+  /// Generates the opening interview/conversation question matching the selected mode and persona
+  Future<String> generateInitialQuestion({
+    required PracticeModule module,
+    String? role,
+    String? topic,
+    DifficultyLevel difficulty = DifficultyLevel.intermediate,
+    InterviewType? interviewType,
+    List<String> technicalSkills = const [],
+    List<String> softSkills = const [],
+    String? targetCompany,
+    String? education,
+    String? personality,
+    String? dialect,
+  }) async {
+    final isEnglish = module == PracticeModule.englishConversation;
+    if (isConfigured && !_isTestEnv) {
+      try {
+        final prompt = isEnglish
+            ? 'Generate a welcoming, natural opening greeting and introductory conversation starter (maximum 2-3 sentences) as an English fluency coach for a dialogue on the topic "$topic".'
+            : 'Generate a professional, realistic opening greeting and first interview question (maximum 2-3 sentences) as an interviewer conducting a ${difficulty.label} ${interviewType?.label ?? "Technical"} interview for the role of "$role"${(targetCompany != null && targetCompany.isNotEmpty) ? " at $targetCompany" : ""}. Key candidate skills: ${technicalSkills.join(", ")}.';
+
+        final reply = await sendChatMessage(
+          messages: [
+            {'role': 'user', 'content': prompt},
+          ],
+          temperature: 0.7,
+          maxTokens: 150,
+        );
+        if (reply.trim().isNotEmpty) {
+          return reply.trim();
+        }
+      } catch (e) {
+        debugPrint('[AiService] Note generating initial question via API: $e');
+      }
+    }
+
+    // High-quality contextual fallback opening questions
+    if (isEnglish) {
+      final actualTopic = (topic != null && topic.isNotEmpty) ? topic : 'Daily Life';
+      return switch (actualTopic.toLowerCase()) {
+        'college life' => 'Hello! Welcome to our English conversation session. How has your college experience been so far, and what classes or projects are you enjoying most?',
+        'travel' => 'Hi there! It\'s great to practice with you today. Have you traveled to any memorable places recently, or is there a destination you are planning to visit?',
+        'technology' => 'Hello! Technology is advancing at an amazing pace. What recent tech trend or tool has caught your attention the most?',
+        'job & career' => 'Welcome! Today let\'s talk about your professional aspirations. What career path are you most passionate about pursuing after graduation?',
+        'business' => 'Good day! Let\'s practice professional business communication. Could you share your thoughts on what makes a startup or company truly successful?',
+        'interview' => 'Hello! Preparing for interviews is a great way to boost speaking confidence. Could you introduce yourself and mention your proudest achievement?',
+        _ => 'Hello! I\'m your English conversation coach today. How has your day been going so far? Could you share something interesting you worked on or learned today?',
+      };
+    } else {
+      final actualRole = (role != null && role.isNotEmpty) ? role : 'Software Engineer';
+      final companyPart = (targetCompany != null && targetCompany.isNotEmpty) ? ' at $targetCompany' : '';
+      final skillsPart = technicalSkills.isNotEmpty ? technicalSkills.join(' and ') : 'software engineering';
+
+      return switch (interviewType ?? InterviewType.technical) {
+        InterviewType.hr => 'Hello! Welcome to your HR and behavioral interview for the $actualRole position$companyPart. To begin, could you introduce yourself and tell me what motivated you to pursue a career in this field?',
+        InterviewType.nonTechnical => 'Welcome to your non-technical evaluation for the $actualRole position$companyPart. Let\'s begin by discussing your background, communication approach, and how you tackle complex team challenges.',
+        InterviewType.internshipPlacement => 'Welcome to your campus placement and internship interview for the $actualRole position$companyPart. Could you walk me through your academic coursework and key projects in $skillsPart?',
+        _ => 'Hello! Welcome to your technical interview for the $actualRole position$companyPart. To get started, could you walk me through your experience with $skillsPart and the architectural patterns you typically employ?',
+      };
+    }
+  }
+
+  /// Generates a comprehensive AI evaluation from the complete session transcript
+  Future<SessionEvaluationResult> generateSessionEvaluation({
+    required List<TranscriptMessage> transcriptHistory,
+    required PracticeModule module,
+    String? role,
+    String? topic,
+    DifficultyLevel difficulty = DifficultyLevel.intermediate,
+    InterviewType? interviewType,
+    List<String> technicalSkills = const [],
+    List<String> softSkills = const [],
+    String? targetCompany,
+    String? education,
+  }) async {
+    final userMessages = transcriptHistory.where((m) => !m.isAi).toList();
+    if (userMessages.isEmpty) {
+      return TranscriptEvaluator.evaluate(
+        transcriptHistory: transcriptHistory,
+        module: module,
+        role: role,
+        topic: topic,
+        difficulty: difficulty,
+        interviewType: interviewType,
+        technicalSkills: technicalSkills,
+        softSkills: softSkills,
+        targetCompany: targetCompany,
+        education: education,
+      );
+    }
+
+    if (isConfigured && !_isTestEnv) {
+      try {
+        final isInterview = module == PracticeModule.mockInterview;
+        final transcriptText = transcriptHistory
+            .map((m) => '${m.senderName} (${m.timestamp}): ${m.text}')
+            .join('\n');
+
+        final metricNames = isInterview
+            ? [
+                'Confidence', 'Communication Skills', 'Answer Quality', 'Technical Knowledge',
+                'Problem-Solving Skills', 'Answer Structure', 'English Fluency', 'Professionalism',
+                'Interview Readiness', 'Response Relevance'
+              ]
+            : [
+                'English Fluency', 'Grammar', 'Vocabulary', 'Pronunciation', 'Confidence',
+                'Sentence Formation', 'Speaking Clarity', 'Comprehension', 'Conversation Skills',
+                'Filler Word Control'
+              ];
+
+        final systemPrompt = '''
+You are an expert AI evaluator assessing a candidate's ${isInterview ? "job interview" : "spoken English practice"} session.
+Evaluate the candidate based STRICTLY on their actual answers in the transcript below.
+You must return a single valid JSON object with no surrounding prose or markdown formatting outside the json:
+{
+  "overall_score": <integer between 50 and 98>,
+  "overall_grade": "<short grade title, e.g. Ready for Next Round / Good Potential / Needs Preparation>",
+  "summary": "<2 concise sentences summarizing actual performance and domain strengths>",
+  "metrics": [
+    ${metricNames.map((m) => '{"title": "$m", "score": <50-98>, "status": "<Excellent|Strong|Good|Needs Focus>"}').join(',\n    ')}
+  ],
+  "key_strengths": ["<strength 1 based on actual answers>", "<strength 2>", "<strength 3>"],
+  "areas_to_improve": ["<improvement 1 based on actual answers>", "<improvement 2>", "<improvement 3>"],
+  "improvement_tips": ["<actionable tip 1>", "<actionable tip 2>", "<actionable tip 3>"]
+}
+''';
+
+        final userPrompt = '''
+Session Details:
+- Practice Mode: ${module.title}
+${isInterview ? "- Target Role: $role\n- Company: ${targetCompany ?? 'General'}\n- Tech Skills: ${technicalSkills.join(', ')}\n- Soft Skills: ${softSkills.join(', ')}" : "- Topic: $topic"}
+- Difficulty: ${difficulty.label}
+
+Full Transcript:
+$transcriptText
+''';
+
+        final rawReply = await sendChatMessage(
+          messages: [
+            {'role': 'user', 'content': userPrompt},
+          ],
+          systemPrompt: systemPrompt,
+          temperature: 0.3,
+          maxTokens: 1200,
+        );
+
+        final parsed = _parseEvaluationJson(rawReply, module);
+        if (parsed != null) {
+          return parsed;
+        }
+      } catch (e) {
+        debugPrint('[AiService] Note evaluating session via AI API: $e. Falling back to TranscriptEvaluator.');
+      }
+    }
+
+    return TranscriptEvaluator.evaluate(
+      transcriptHistory: transcriptHistory,
+      module: module,
+      role: role,
+      topic: topic,
+      difficulty: difficulty,
+      interviewType: interviewType,
+      technicalSkills: technicalSkills,
+      softSkills: softSkills,
+      targetCompany: targetCompany,
+      education: education,
+    );
+  }
+
+  SessionEvaluationResult? _parseEvaluationJson(String rawText, PracticeModule module) {
+    try {
+      var cleaned = rawText.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
+      final codeBlockMatch = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(cleaned);
+      if (codeBlockMatch != null && codeBlockMatch.group(1) != null) {
+        cleaned = codeBlockMatch.group(1)!.trim();
+      }
+
+      final startIdx = cleaned.indexOf('{');
+      final endIdx = cleaned.lastIndexOf('}');
+      if (startIdx != -1 && endIdx != -1 && endIdx > startIdx) {
+        cleaned = cleaned.substring(startIdx, endIdx + 1);
+      }
+
+      final Map<String, dynamic> data = jsonDecode(cleaned) as Map<String, dynamic>;
+      final rawScore = data['overall_score'];
+      final overallScore = rawScore is num ? rawScore.toInt().clamp(0, 100) : 75;
+      final overallGrade = data['overall_grade']?.toString() ?? 'Completed';
+      final summary = data['summary']?.toString() ?? '';
+
+      final rawMetrics = data['metrics'];
+      final metrics = <FeedbackMetric>[];
+      if (rawMetrics is List) {
+        for (final item in rawMetrics) {
+          if (item is Map) {
+            final title = item['title']?.toString() ?? '';
+            final score = (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
+            final status = item['status']?.toString() ?? (score >= 88 ? 'Excellent' : (score >= 80 ? 'Strong' : 'Good'));
+            metrics.add(FeedbackMetric(
+              title: title,
+              score: score,
+              icon: FeedbackMetric.iconForTitle(title),
+              status: status,
+            ));
+          }
+        }
+      }
+
+      if (metrics.isEmpty) return null;
+
+      final strengths = (data['key_strengths'] as List?)
+              ?.map((e) => e.toString())
+              .where((s) => s.isNotEmpty)
+              .toList() ??
+          [];
+      final areas = (data['areas_to_improve'] as List?)
+              ?.map((e) => e.toString())
+              .where((s) => s.isNotEmpty)
+              .toList() ??
+          [];
+      final tips = (data['improvement_tips'] as List?)
+              ?.map((e) => e.toString())
+              .where((s) => s.isNotEmpty)
+              .toList() ??
+          [];
+
+      return SessionEvaluationResult(
+        overallScore: overallScore,
+        overallGrade: overallGrade,
+        summary: summary,
+        metrics: metrics,
+        keyStrengths: strengths,
+        areasToImprove: areas,
+        improvementTips: tips,
+      );
+    } catch (e) {
+      debugPrint('[AiService] Error parsing AI evaluation JSON: $e');
+      return null;
+    }
   }
 }
