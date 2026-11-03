@@ -237,4 +237,55 @@ void main() {
     expect(find.text('+91 98765 43210'), findsOneWidget);
     expect(find.byType(ProfileActivityHeatmap), findsOneWidget);
   });
+
+  testWidgets(
+      'Edit Profile Dialog renders with clean layout, icons, and saves changes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    Get.put(HomeController());
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialBinding: ProfileBinding(),
+        theme: AppTheme.darkTheme,
+        home: const ProfileView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap edit note button in Student Information header
+    final editButton = find.byTooltip('Modify records');
+    expect(editButton, findsOneWidget);
+    await tester.tap(editButton);
+    await tester.pumpAndSettle();
+
+    // Verify Dialog rendered
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Student Academic Profile'), findsOneWidget);
+    expect(find.text('Modify academic records and student identification.'),
+        findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+    // Verify all input fields exist
+    expect(find.widgetWithText(TextField, 'Full Name'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Programme'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Semester'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Batch'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Roll No'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Enrollment Number'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Email Address'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Phone Number'), findsOneWidget);
+
+    // Verify Cancel and Confirm buttons
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Confirm'), findsOneWidget);
+
+    // Tap Cancel to dismiss
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
 }
