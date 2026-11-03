@@ -72,6 +72,8 @@ class ProfileInfoTile extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
