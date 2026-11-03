@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../data/database/app_database.dart';
 import '../../../data/enums/ai_provider.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../services/ai_service.dart';
@@ -14,6 +17,7 @@ class SettingsController extends GetxController {
   void setThemeMode(ThemeMode mode) {
     themeMode.value = mode;
     Get.changeThemeMode(mode);
+    _saveSettingToDb('theme_mode', mode.name);
   }
 
   // --- AI Coach Voice (TtsService Integrated) ---
@@ -44,6 +48,7 @@ class SettingsController extends GetxController {
     super.onInit();
     _initTtsSync();
     _initAiSync();
+    _loadSettingsFromDb();
   }
 
   void _initTtsSync() {
@@ -202,6 +207,7 @@ class SettingsController extends GetxController {
 
   void setVoiceGender(CoachVoiceGender gender) {
     selectedVoice.value = gender;
+    _saveSettingToDb('tts_voice_gender', gender.name);
     if (Get.isRegistered<TtsService>()) {
       TtsService.to.setVoiceGender(gender);
     }
@@ -212,6 +218,7 @@ class SettingsController extends GetxController {
 
   void setVolume(double value) {
     voiceVolume.value = value.clamp(0.0, 1.0);
+    _saveSettingToDb('tts_voice_volume', voiceVolume.value.toString());
     if (isMuted.value && value > 0) {
       isMuted.value = false;
     }
@@ -222,6 +229,7 @@ class SettingsController extends GetxController {
 
   void toggleMute() {
     isMuted.value = !isMuted.value;
+    _saveSettingToDb('tts_is_muted', isMuted.value.toString());
     if (Get.isRegistered<TtsService>()) {
       TtsService.to.toggleMute();
     }
@@ -230,6 +238,7 @@ class SettingsController extends GetxController {
   void setSpeechSpeed(double value) {
     final clamped = double.parse(value.clamp(0.5, 2.0).toStringAsFixed(2));
     speechSpeed.value = clamped;
+    _saveSettingToDb('tts_speech_speed', clamped.toString());
     if (Get.isRegistered<TtsService>()) {
       TtsService.to.setSpeechSpeed(clamped);
     }
@@ -278,6 +287,43 @@ class SettingsController extends GetxController {
     setThemeMode(ThemeMode.system);
     resetVoiceSettings();
     resetAiSettings();
+  }
+
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  Future<void> _saveSettingToDb(String key, String value) async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.appSettingsDao.setSetting(key, value);
+    } catch (e) {
+      debugPrint('[SettingsController] Note saving setting to SQLite: $e');
+    }
+  }
+
+  Future<void> _loadSettingsFromDb() async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final savedTheme =
+          await AppDatabase.instance.appSettingsDao.getSetting('theme_mode');
+      if (savedTheme != null) {
+        if (savedTheme == ThemeMode.dark.name) {
+          themeMode.value = ThemeMode.dark;
+        } else if (savedTheme == ThemeMode.light.name) {
+          themeMode.value = ThemeMode.light;
+        } else if (savedTheme == ThemeMode.system.name) {
+          themeMode.value = ThemeMode.system;
+        }
+      }
+    } catch (e) {
+      debugPrint('[SettingsController] Note loading settings from SQLite: $e');
+    }
   }
 
   @override

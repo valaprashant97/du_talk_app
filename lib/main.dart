@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
+import 'app/data/database/app_database.dart';
+import 'app/data/database/app_database_service.dart';
 import 'app/services/ai_service.dart';
 import 'app/services/tts_service.dart';
 import 'app/services/whisper_stt_service.dart';
@@ -30,6 +32,15 @@ void main() async {
     await GetStorage.init();
   } catch (e) {
     debugPrint('GetStorage initialization note: $e');
+  }
+
+  AppDatabase.initializeFfiIfNeeded();
+  final dbService = AppDatabaseService();
+  Get.put<AppDatabaseService>(dbService, permanent: true);
+  try {
+    await dbService.init();
+  } catch (e) {
+    debugPrint('AppDatabase initialization note: $e');
   }
 
   final aiService = AiService();

@@ -1,4 +1,6 @@
 import 'package:get/get.dart';
+import '../../../data/database/app_database.dart';
+import '../../../data/database/app_database_service.dart';
 import '../controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
 import '../../progress/controllers/progress_controller.dart';
@@ -10,6 +12,11 @@ import '../../../services/tts_service.dart';
 class HomeBinding extends Bindings {
   @override
   void dependencies() {
+    if (!Get.isRegistered<AppDatabaseService>()) {
+      AppDatabase.initializeFfiIfNeeded();
+      final dbService = AppDatabaseService();
+      Get.put<AppDatabaseService>(dbService, permanent: true);
+    }
     if (!Get.isRegistered<AiService>()) {
       final ai = AiService();
       Get.put<AiService>(ai, permanent: true);

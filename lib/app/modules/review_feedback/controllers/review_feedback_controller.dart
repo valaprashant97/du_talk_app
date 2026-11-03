@@ -1,8 +1,12 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../../data/database/app_database.dart';
+import '../../../data/database/daos/session_metrics_dao.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
@@ -22,6 +26,78 @@ class FeedbackMetric {
     required this.icon,
     required this.status,
   });
+
+  Map<String, dynamic> toMap({String? sessionId}) {
+    final map = <String, dynamic>{
+      'title': title,
+      'score': score,
+      'icon_code_point': icon.codePoint,
+      'status': status,
+    };
+    if (sessionId != null) {
+      map['session_id'] = sessionId;
+    }
+    return map;
+  }
+
+  factory FeedbackMetric.fromMap(
+    Map<String, dynamic> map, {
+    IconData fallbackIcon = Icons.star_outline_rounded,
+  }) {
+    final title = map['title']?.toString() ?? '';
+    return FeedbackMetric(
+      title: title,
+      score: (map['score'] as int?) ?? 0,
+      icon: iconForTitle(title, fallback: fallbackIcon),
+      status: map['status']?.toString() ?? '',
+    );
+  }
+
+  static IconData iconForTitle(
+    String title, {
+    IconData fallback = Icons.star_outline_rounded,
+  }) {
+    switch (title.toLowerCase().trim()) {
+      case 'confidence':
+        return Icons.psychology_outlined;
+      case 'communication skills':
+        return Icons.forum_outlined;
+      case 'answer quality':
+        return Icons.star_outline_rounded;
+      case 'technical knowledge':
+        return Icons.code_rounded;
+      case 'problem-solving skills':
+        return Icons.lightbulb_outline_rounded;
+      case 'answer structure':
+        return Icons.account_tree_outlined;
+      case 'english fluency':
+        return Icons.record_voice_over_outlined;
+      case 'professionalism':
+        return Icons.work_outline_rounded;
+      case 'interview readiness':
+        return Icons.check_circle_outline_rounded;
+      case 'response relevance':
+        return Icons.track_changes_rounded;
+      case 'grammar':
+        return Icons.spellcheck_rounded;
+      case 'vocabulary':
+        return Icons.menu_book_rounded;
+      case 'pronunciation':
+        return Icons.graphic_eq_rounded;
+      case 'sentence formation':
+        return Icons.format_align_left_rounded;
+      case 'speaking clarity':
+        return Icons.hearing_rounded;
+      case 'comprehension':
+        return Icons.insights_rounded;
+      case 'conversation skills':
+        return Icons.chat_bubble_outline_rounded;
+      case 'filler word control':
+        return Icons.timelapse_rounded;
+      default:
+        return fallback;
+    }
+  }
 }
 
 class ReviewFeedbackController extends GetxController {
@@ -115,6 +191,16 @@ class ReviewFeedbackController extends GetxController {
     } else {
       _loadEnglishConversationFeedback(sessionCtrl);
     }
+  }
+
+  /// Manually loads feedback for a given session item.
+  void loadSessionFeedback(ChatSessionItem session) {
+    _loadSessionFeedback(session);
+  }
+
+  /// Persists the currently loaded metrics to SQLite for [sessionId].
+  Future<void> persistMetrics(String sessionId) async {
+    await _persistMetrics(sessionId);
   }
 
   void _loadSessionFeedback(ChatSessionItem session) {
@@ -324,6 +410,65 @@ class ReviewFeedbackController extends GetxController {
         'Read dialogue transcripts out loud for 10 minutes to enhance natural rhythm.',
         'Practice active listening before responding to complex open questions.',
       ];
+    }
+
+    _loadOrPersistMetrics(session.id);
+  }
+
+  Future<void> _loadOrPersistMetrics(String sessionId) async {
+    if (!kIsWeb &&
+        Platform.environment.containsKey('FLUTTER_TEST') &&
+        !AppDatabase.instance.isInitialized) {
+      return;
+    }
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final existingMetrics = await AppDatabase.instance.sessionMetricsDao
+          .getMetricsBySessionId(sessionId);
+      if (existingMetrics.isNotEmpty) {
+        metrics.value = existingMetrics
+            .map((m) => FeedbackMetric(
+                  title: m.title,
+                  score: m.score,
+                  icon: FeedbackMetric.iconForTitle(
+                    m.title,
+                    fallback: currentModule.value == PracticeModule.mockInterview
+                        ? Icons.psychology_outlined
+                        : Icons.record_voice_over_outlined,
+                  ),
+                  status: m.status,
+                ))
+            .toList();
+      } else {
+        await _persistMetrics(sessionId);
+      }
+    } catch (e) {
+      debugPrint('[ReviewFeedbackController] Note loading/persisting metrics: $e');
+    }
+  }
+
+  Future<void> _persistMetrics(String sessionId) async {
+    if (!kIsWeb &&
+        Platform.environment.containsKey('FLUTTER_TEST') &&
+        !AppDatabase.instance.isInitialized) {
+      return;
+    }
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final items = metrics.map((m) => SessionMetricItem(
+        sessionId: sessionId,
+        title: m.title,
+        score: m.score,
+        iconCodePoint: m.icon.codePoint,
+        status: m.status,
+      )).toList();
+      await AppDatabase.instance.sessionMetricsDao.saveMetrics(sessionId, items);
+    } catch (e) {
+      debugPrint('[ReviewFeedbackController] Note persisting metrics to SQLite: $e');
     }
   }
 
