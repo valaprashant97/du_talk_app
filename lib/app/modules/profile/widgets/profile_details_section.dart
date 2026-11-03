@@ -173,6 +173,40 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                       ),
                     ],
                   ),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppSpacing.lg,
+                    endIndent: AppSpacing.lg,
+                    color: borderColor,
+                  ),
+
+                  // Row 4: Email & Phone Number
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.mail_outline_rounded,
+                          label: 'Email',
+                          value: profile.email.isNotEmpty
+                              ? profile.email
+                              : 'Not set',
+                          showDivider: false,
+                        ),
+                      ),
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.phone_outlined,
+                          label: 'Phone Number',
+                          value: profile.phoneNumber.isNotEmpty
+                              ? profile.phoneNumber
+                              : 'Not set',
+                          showDivider: false,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

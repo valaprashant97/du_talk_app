@@ -22,7 +22,7 @@ void main() {
   });
 
   testWidgets(
-      'ProfileView renders all profile details and simplified Daily Activity Heatmap correctly',
+      'ProfileView renders all profile details including Email, Phone Number and Heatmap correctly',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 1000);
     tester.view.devicePixelRatio = 1.0;
@@ -53,6 +53,12 @@ void main() {
     expect(find.text('5'), findsWidgets);
     expect(find.text('A13'), findsWidgets);
     expect(find.text('315'), findsWidgets);
+
+    // Verify Email and Phone Number fields in Student Information
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('24010101294@darshan.ac.in'), findsOneWidget);
+    expect(find.text('Phone Number'), findsOneWidget);
+    expect(find.text('+91 98765 43210'), findsOneWidget);
 
     // Verify Avatar Initials
     expect(find.text('VP'), findsOneWidget);
@@ -220,6 +226,8 @@ void main() {
 
     expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
     expect(find.text('24010101294'), findsOneWidget);
+    expect(find.text('24010101294@darshan.ac.in'), findsOneWidget);
+    expect(find.text('+91 98765 43210'), findsOneWidget);
     expect(find.byType(ProfileActivityHeatmap), findsOneWidget);
   });
 }

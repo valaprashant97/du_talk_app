@@ -14,6 +14,8 @@ class DatabaseConstants {
   static const String colProfileSemester = 'semester';
   static const String colProfileBatch = 'batch';
   static const String colProfileRollNo = 'roll_no';
+  static const String colProfileEmail = 'email';
+  static const String colProfilePhoneNumber = 'phone_number';
   static const String colProfileUpdatedAt = 'updated_at';
 
   static const String createTableUserProfile = '''
@@ -25,6 +27,8 @@ class DatabaseConstants {
       $colProfileSemester TEXT NOT NULL,
       $colProfileBatch TEXT NOT NULL,
       $colProfileRollNo TEXT NOT NULL,
+      $colProfileEmail TEXT,
+      $colProfilePhoneNumber TEXT,
       $colProfileUpdatedAt INTEGER NOT NULL
     );
   ''';
