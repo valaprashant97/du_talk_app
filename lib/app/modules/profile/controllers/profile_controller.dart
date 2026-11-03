@@ -1,10 +1,13 @@
 import 'dart:io' show Platform;
 import 'package:contribution_heatmap/contribution_heatmap.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/database/app_database.dart';
 import '../../home/controllers/home_controller.dart';
 import '../models/profile_model.dart';
+import '../../../core/colors/app_colors.dart';
+import '../../../core/constants/app_spacing.dart';
 
 class ProfileController extends GetxController {
   final Rx<ProfileModel> profile = const ProfileModel(
@@ -68,6 +71,185 @@ class ProfileController extends GetxController {
     } catch (e) {
       debugPrint('[ProfileController] Note updating profile in SQLite: $e');
     }
+  }
+
+  /// Opens dialog to modify student profile information.
+  void openEditProfileDialog() {
+    final current = profile.value;
+    final nameCtrl = TextEditingController(text: current.fullName);
+    final progCtrl = TextEditingController(text: current.programme);
+    final semCtrl = TextEditingController(text: current.semester);
+    final batchCtrl = TextEditingController(text: current.batch);
+    final enCtrl = TextEditingController(text: current.enrollmentNo);
+    final rollCtrl = TextEditingController(text: current.rollNo);
+
+    final context = Get.context;
+    final isDark = context != null ? AppColors.isDark(context) : false;
+
+    Get.dialog(
+      Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        ),
+        backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.badge_outlined,
+                        color: isDark ? AppColors.primaryLight : AppColors.primary,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Student Academic Profile',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? AppColors.darkTextPrimary
+                              : AppColors.lightTextPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Modify academic records and student identification.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Full Name',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: progCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Programme',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        flex: 1,
+                        child: TextField(
+                          controller: semCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Semester',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: batchCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Batch',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: TextField(
+                          controller: rollCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Roll No',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: enCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Enrollment Number',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Get.back(),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      OutlinedButton(
+                        onPressed: () {
+                          final trimmedName = nameCtrl.text.trim();
+                          if (trimmedName.isEmpty) {
+                            Get.snackbar(
+                              'Validation',
+                              'Full Name cannot be empty.',
+                              snackPosition: SnackPosition.BOTTOM,
+                            );
+                            return;
+                          }
+                          final updated = ProfileModel(
+                            fullName: trimmedName,
+                            programme: progCtrl.text.trim(),
+                            semester: semCtrl.text.trim(),
+                            batch: batchCtrl.text.trim(),
+                            rollNo: rollCtrl.text.trim(),
+                            enrollmentNo: enCtrl.text.trim(),
+                          );
+                          updateProfile(updated);
+                          Get.back();
+                          Get.snackbar(
+                            'Profile',
+                            'Academic profile updated successfully.',
+                            snackPosition: SnackPosition.BOTTOM,
+                          );
+                        },
+                        child: const Text('Confirm'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Reloads profile from SQLite database.

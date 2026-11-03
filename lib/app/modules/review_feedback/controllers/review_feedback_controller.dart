@@ -13,6 +13,7 @@ import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
 import '../../../services/tts_service.dart';
+import '../../../services/transcript_evaluator.dart';
 
 class FeedbackMetric {
   final String title;
@@ -138,10 +139,14 @@ class ReviewFeedbackController extends GetxController {
       sessionCtrl = Get.find<SessionController>();
     }
 
-    // Extract passed session if available
     ChatSessionItem? passedSession;
+    SessionEvaluationResult? passedEvaluation;
+
     if (Get.arguments is Map) {
       final map = Get.arguments as Map;
+      if (map['evaluation'] is SessionEvaluationResult) {
+        passedEvaluation = map['evaluation'] as SessionEvaluationResult;
+      }
       if (map['session'] is ChatSessionItem) {
         passedSession = map['session'] as ChatSessionItem;
       }
@@ -154,8 +159,38 @@ class ReviewFeedbackController extends GetxController {
       if (map['duration'] is Duration) {
         sessionDuration.value = map['duration'] as Duration;
       }
+      if (map['module'] is PracticeModule) {
+        currentModule.value = map['module'] as PracticeModule;
+      }
     } else if (Get.arguments is ChatSessionItem) {
       passedSession = Get.arguments as ChatSessionItem;
+    } else if (Get.arguments is SessionEvaluationResult) {
+      passedEvaluation = Get.arguments as SessionEvaluationResult;
+    }
+
+    if (passedEvaluation != null) {
+      if (passedSession != null) {
+        currentModule.value = passedSession.module;
+        sessionStartTime.value = passedSession.startTime ?? sessionStartTime.value;
+        sessionEndTime.value = passedSession.endTime ?? sessionEndTime.value;
+        sessionDuration.value = passedSession.duration;
+        sessionRoleOrTopic.value = passedSession.title;
+        final isInterview = passedSession.module == PracticeModule.mockInterview;
+        sessionSubtitle.value = isInterview
+            ? 'Mock Interview • Evaluated • ${passedSession.formattedDuration}'
+            : 'English Conversation • Evaluated • ${passedSession.formattedDuration}';
+      }
+      overallScore.value = passedEvaluation.overallScore;
+      overallGrade.value = passedEvaluation.overallGrade;
+      performanceSummary.value = passedEvaluation.summary;
+      metrics.value = passedEvaluation.metrics;
+      keyStrengths.value = passedEvaluation.keyStrengths;
+      areasToImprove.value = passedEvaluation.areasToImprove;
+      improvementTips.value = passedEvaluation.improvementTips;
+      if (passedSession != null) {
+        _persistMetrics(passedSession.id);
+      }
+      return;
     }
 
     if (passedSession != null) {
@@ -211,7 +246,11 @@ class ReviewFeedbackController extends GetxController {
     sessionDuration.value = session.duration;
     sessionRoleOrTopic.value = session.title;
     overallScore.value = session.sessionScore;
-    performanceSummary.value = session.sessionSummary;
+    performanceSummary.value = session.sessionSummary.isNotEmpty
+        ? session.sessionSummary
+        : (session.module == PracticeModule.mockInterview
+            ? 'Structured evaluation for ${session.title}.'
+            : 'English conversation evaluation for ${session.title}.');
 
     final isInterview = session.module == PracticeModule.mockInterview;
     final score = session.sessionScore;
@@ -261,61 +300,61 @@ class ReviewFeedbackController extends GetxController {
         FeedbackMetric(
           title: 'Confidence',
           score: s1,
-          icon: Icons.psychology_outlined,
+          icon: FeedbackMetric.iconForTitle('Confidence'),
           status: getStatus(s1),
         ),
         FeedbackMetric(
           title: 'Communication Skills',
           score: s2,
-          icon: Icons.forum_outlined,
+          icon: FeedbackMetric.iconForTitle('Communication Skills'),
           status: getStatus(s2),
         ),
         FeedbackMetric(
           title: 'Answer Quality',
           score: s3,
-          icon: Icons.star_outline_rounded,
+          icon: FeedbackMetric.iconForTitle('Answer Quality'),
           status: getStatus(s3),
         ),
         FeedbackMetric(
           title: 'Technical Knowledge',
           score: s4,
-          icon: Icons.code_rounded,
+          icon: FeedbackMetric.iconForTitle('Technical Knowledge'),
           status: getStatus(s4),
         ),
         FeedbackMetric(
           title: 'Problem-Solving Skills',
           score: s5,
-          icon: Icons.lightbulb_outline_rounded,
+          icon: FeedbackMetric.iconForTitle('Problem-Solving Skills'),
           status: getStatus(s5),
         ),
         FeedbackMetric(
           title: 'Answer Structure',
           score: s6,
-          icon: Icons.account_tree_outlined,
+          icon: FeedbackMetric.iconForTitle('Answer Structure'),
           status: getStatus(s6),
         ),
         FeedbackMetric(
           title: 'English Fluency',
           score: s7,
-          icon: Icons.record_voice_over_outlined,
+          icon: FeedbackMetric.iconForTitle('English Fluency'),
           status: getStatus(s7),
         ),
         FeedbackMetric(
           title: 'Professionalism',
           score: s8,
-          icon: Icons.work_outline_rounded,
+          icon: FeedbackMetric.iconForTitle('Professionalism'),
           status: getStatus(s8),
         ),
         FeedbackMetric(
           title: 'Interview Readiness',
           score: s9,
-          icon: Icons.check_outlined,
+          icon: FeedbackMetric.iconForTitle('Interview Readiness'),
           status: getStatus(s9),
         ),
         FeedbackMetric(
           title: 'Response Relevance',
           score: s10,
-          icon: Icons.track_changes_rounded,
+          icon: FeedbackMetric.iconForTitle('Response Relevance'),
           status: getStatus(s10),
         ),
       ];
@@ -335,68 +374,95 @@ class ReviewFeedbackController extends GetxController {
         FeedbackMetric(
           title: 'English Fluency',
           score: s1,
-          icon: Icons.record_voice_over_outlined,
+          icon: FeedbackMetric.iconForTitle('English Fluency'),
           status: getStatus(s1),
         ),
         FeedbackMetric(
           title: 'Grammar',
           score: s2,
-          icon: Icons.spellcheck_rounded,
+          icon: FeedbackMetric.iconForTitle('Grammar'),
           status: getStatus(s2),
         ),
         FeedbackMetric(
           title: 'Vocabulary',
           score: s3,
-          icon: Icons.menu_book_rounded,
+          icon: FeedbackMetric.iconForTitle('Vocabulary'),
           status: getStatus(s3),
         ),
         FeedbackMetric(
           title: 'Pronunciation',
           score: s4,
-          icon: Icons.graphic_eq_rounded,
+          icon: FeedbackMetric.iconForTitle('Pronunciation'),
           status: getStatus(s4),
         ),
         FeedbackMetric(
           title: 'Confidence',
           score: s5,
-          icon: Icons.psychology_outlined,
+          icon: FeedbackMetric.iconForTitle('Confidence'),
           status: getStatus(s5),
         ),
         FeedbackMetric(
           title: 'Sentence Formation',
           score: s6,
-          icon: Icons.format_align_left_rounded,
+          icon: FeedbackMetric.iconForTitle('Sentence Formation'),
           status: getStatus(s6),
         ),
         FeedbackMetric(
           title: 'Speaking Clarity',
           score: s7,
-          icon: Icons.hearing_rounded,
+          icon: FeedbackMetric.iconForTitle('Speaking Clarity'),
           status: getStatus(s7),
         ),
         FeedbackMetric(
           title: 'Comprehension',
           score: s8,
-          icon: Icons.insights_rounded,
+          icon: FeedbackMetric.iconForTitle('Comprehension'),
           status: getStatus(s8),
         ),
         FeedbackMetric(
           title: 'Conversation Skills',
           score: s9,
-          icon: Icons.forum_outlined,
+          icon: FeedbackMetric.iconForTitle('Conversation Skills'),
           status: getStatus(s9),
         ),
         FeedbackMetric(
           title: 'Filler Word Control',
           score: s10,
-          icon: Icons.timelapse_rounded,
+          icon: FeedbackMetric.iconForTitle('Filler Word Control'),
           status: getStatus(s10),
         ),
       ];
     }
 
-    keyStrengths.value = session.sessionStrengths;
-    areasToImprove.value = session.sessionAreasToImprove;
+    if (session.sessionStrengths.isNotEmpty) {
+      keyStrengths.value = session.sessionStrengths;
+    } else {
+      keyStrengths.value = isInterview
+          ? [
+              'Clear and articulate presentation throughout the session.',
+              'Good structural organization on core questions.',
+              'Maintained steady professional tone throughout.',
+            ]
+          : [
+              'Spoke spontaneously with natural conversational flow.',
+              'Good active listening and relevant contextual replies.',
+              'Expressive communication matching the session topic.',
+            ];
+    }
+
+    if (session.sessionAreasToImprove.isNotEmpty) {
+      areasToImprove.value = session.sessionAreasToImprove;
+    } else {
+      areasToImprove.value = isInterview
+          ? [
+              'Apply the STAR framework more rigorously on complex questions.',
+              'Incorporate specific measurable impact into previous project examples.',
+            ]
+          : [
+              'Control verbal fillers by pausing silently when gathering thoughts.',
+              'Incorporate advanced descriptive vocabulary.',
+            ];
+    }
 
     if (isInterview) {
       improvementTips.value = [
@@ -545,61 +611,61 @@ class ReviewFeedbackController extends GetxController {
       FeedbackMetric(
         title: 'Confidence',
         score: confidenceScore,
-        icon: Icons.psychology_outlined,
+        icon: FeedbackMetric.iconForTitle('Confidence'),
         status: getStatus(confidenceScore),
       ),
       FeedbackMetric(
         title: 'Communication Skills',
         score: commScore,
-        icon: Icons.forum_outlined,
+        icon: FeedbackMetric.iconForTitle('Communication Skills'),
         status: getStatus(commScore),
       ),
       FeedbackMetric(
         title: 'Answer Quality',
         score: answerQualityScore,
-        icon: Icons.star_outline_rounded,
+        icon: FeedbackMetric.iconForTitle('Answer Quality'),
         status: getStatus(answerQualityScore),
       ),
       FeedbackMetric(
         title: 'Technical Knowledge',
         score: techScore,
-        icon: Icons.code_rounded,
+        icon: FeedbackMetric.iconForTitle('Technical Knowledge'),
         status: getStatus(techScore),
       ),
       FeedbackMetric(
         title: 'Problem-Solving Skills',
         score: problemScore,
-        icon: Icons.lightbulb_outline_rounded,
+        icon: FeedbackMetric.iconForTitle('Problem-Solving Skills'),
         status: getStatus(problemScore),
       ),
       FeedbackMetric(
         title: 'Answer Structure',
         score: structureScore,
-        icon: Icons.account_tree_outlined,
+        icon: FeedbackMetric.iconForTitle('Answer Structure'),
         status: getStatus(structureScore),
       ),
       FeedbackMetric(
         title: 'English Fluency',
         score: fluencyScore,
-        icon: Icons.record_voice_over_outlined,
+        icon: FeedbackMetric.iconForTitle('English Fluency'),
         status: getStatus(fluencyScore),
       ),
       FeedbackMetric(
         title: 'Professionalism',
         score: professionalismScore,
-        icon: Icons.work_outline_rounded,
+        icon: FeedbackMetric.iconForTitle('Professionalism'),
         status: getStatus(professionalismScore),
       ),
       FeedbackMetric(
         title: 'Interview Readiness',
         score: readinessScore,
-        icon: Icons.check_circle_outline_rounded,
+        icon: FeedbackMetric.iconForTitle('Interview Readiness'),
         status: getStatus(readinessScore),
       ),
       FeedbackMetric(
         title: 'Response Relevance',
         score: relevanceScore,
-        icon: Icons.track_changes_rounded,
+        icon: FeedbackMetric.iconForTitle('Response Relevance'),
         status: getStatus(relevanceScore),
       ),
     ];
@@ -693,61 +759,61 @@ class ReviewFeedbackController extends GetxController {
       FeedbackMetric(
         title: 'English Fluency',
         score: fluencyScore,
-        icon: Icons.record_voice_over_outlined,
+        icon: FeedbackMetric.iconForTitle('English Fluency'),
         status: getStatus(fluencyScore),
       ),
       FeedbackMetric(
         title: 'Grammar',
         score: grammarScore,
-        icon: Icons.spellcheck_rounded,
+        icon: FeedbackMetric.iconForTitle('Grammar'),
         status: getStatus(grammarScore),
       ),
       FeedbackMetric(
         title: 'Vocabulary',
         score: vocabScore,
-        icon: Icons.menu_book_rounded,
+        icon: FeedbackMetric.iconForTitle('Vocabulary'),
         status: getStatus(vocabScore),
       ),
       FeedbackMetric(
         title: 'Pronunciation',
         score: pronunciationScore,
-        icon: Icons.graphic_eq_rounded,
+        icon: FeedbackMetric.iconForTitle('Pronunciation'),
         status: getStatus(pronunciationScore),
       ),
       FeedbackMetric(
         title: 'Confidence',
         score: confidenceScore,
-        icon: Icons.psychology_outlined,
+        icon: FeedbackMetric.iconForTitle('Confidence'),
         status: getStatus(confidenceScore),
       ),
       FeedbackMetric(
         title: 'Sentence Formation',
         score: sentenceFormationScore,
-        icon: Icons.format_align_left_rounded,
+        icon: FeedbackMetric.iconForTitle('Sentence Formation'),
         status: getStatus(sentenceFormationScore),
       ),
       FeedbackMetric(
         title: 'Speaking Clarity',
         score: clarityScore,
-        icon: Icons.hearing_rounded,
+        icon: FeedbackMetric.iconForTitle('Speaking Clarity'),
         status: getStatus(clarityScore),
       ),
       FeedbackMetric(
         title: 'Comprehension',
         score: comprehensionScore,
-        icon: Icons.insights_rounded,
+        icon: FeedbackMetric.iconForTitle('Comprehension'),
         status: getStatus(comprehensionScore),
       ),
       FeedbackMetric(
         title: 'Conversation Skills',
         score: conversationScore,
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: FeedbackMetric.iconForTitle('Conversation Skills'),
         status: getStatus(conversationScore),
       ),
       FeedbackMetric(
         title: 'Filler Word Control',
         score: fillerWordScore,
-        icon: Icons.timelapse_rounded,
+        icon: FeedbackMetric.iconForTitle('Filler Word Control'),
         status: getStatus(fillerWordScore),
       ),
     ];

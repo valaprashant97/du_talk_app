@@ -1,18 +1,23 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/database/app_database_service.dart';
+import '../../../data/database/daos/session_metrics_dao.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../session/controllers/session_controller.dart';
 import '../../../services/ai_service.dart';
+import '../../../services/transcript_evaluator.dart';
 import '../../../services/tts_service.dart';
 import '../../../services/whisper_stt_service.dart';
 
@@ -22,6 +27,7 @@ class InterviewSessionController extends GetxController {
   final Rx<DateTime> sessionStartTime = DateTime.now().obs;
   final Rxn<DateTime> sessionEndTime = Rxn<DateTime>();
   final Rx<Duration> elapsedDuration = Duration.zero.obs;
+  final RxBool isPaused = false.obs;
 
   Timer? _timer;
 
@@ -69,6 +75,23 @@ class InterviewSessionController extends GetxController {
     ),
   ].obs;
 
+  // --- Dynamic Question & Role State ---
+  final RxString currentQuestionText = ''.obs;
+  final RxInt questionNumber = 1.obs;
+  final RxInt totalQuestions = 8.obs;
+  final RxString interviewerRole = 'Technical Interviewer'.obs;
+  final TextEditingController textInputController = TextEditingController();
+  bool _isTextInputDisposed = false;
+
+  String get latestAiQuestion {
+    for (int i = transcriptMessages.length - 1; i >= 0; i--) {
+      if (transcriptMessages[i].isAi) {
+        return transcriptMessages[i].text;
+      }
+    }
+    return '';
+  }
+
   // Stt Service accessor
   WhisperSttService? get stt =>
       Get.isRegistered<WhisperSttService>() ? WhisperSttService.to : null;
@@ -81,8 +104,93 @@ class InterviewSessionController extends GetxController {
   void onInit() {
     super.onInit();
     _syncLanguageWithSessionSettings();
-    _loadTranscriptsFromDbIfAvailable();
+
+    final args = Get.arguments;
+    if (args is Map && args['isNewSession'] == true) {
+      initNewSession();
+    } else {
+      _loadTranscriptsFromDbIfAvailable();
+      _initRoleAndQuestionDefaults();
+      startSession();
+    }
+  }
+
+  void _initRoleAndQuestionDefaults() {
+    final sessionCtrl = Get.isRegistered<SessionController>()
+        ? Get.find<SessionController>()
+        : null;
+    final isEnglish = sessionCtrl?.selectedModule.value ==
+        PracticeModule.englishConversation;
+
+    interviewerRole.value = isEnglish
+        ? 'Fluency Coach'
+        : switch (sessionCtrl?.selectedInterviewType.value ?? InterviewType.technical) {
+            InterviewType.hr => 'HR Interviewer',
+            InterviewType.nonTechnical => 'Interviewer',
+            InterviewType.internshipPlacement => 'Campus Recruiter',
+            _ => 'Technical Interviewer',
+          };
+
+    totalQuestions.value = isEnglish ? 10 : 8;
+    currentQuestionText.value = latestAiQuestion.isNotEmpty
+        ? latestAiQuestion
+        : (isEnglish
+            ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
+            : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?');
+    final aiCount = transcriptMessages.where((m) => m.isAi).length;
+    questionNumber.value = math.max(1, aiCount);
+  }
+
+  Future<void> initNewSession() async {
+    final sessionCtrl = Get.isRegistered<SessionController>()
+        ? Get.find<SessionController>()
+        : null;
+    final isEnglish = sessionCtrl?.selectedModule.value ==
+        PracticeModule.englishConversation;
+
+    interviewerRole.value = isEnglish
+        ? 'Fluency Coach'
+        : switch (sessionCtrl?.selectedInterviewType.value ?? InterviewType.technical) {
+            InterviewType.hr => 'HR Interviewer',
+            InterviewType.nonTechnical => 'Interviewer',
+            InterviewType.internshipPlacement => 'Campus Recruiter',
+            _ => 'Technical Interviewer',
+          };
+
+    totalQuestions.value = isEnglish ? 10 : 8;
+    questionNumber.value = 1;
+    transcriptMessages.clear();
     startSession();
+
+    final openingQuestion = await (ai?.generateInitialQuestion(
+          module: sessionCtrl?.selectedModule.value ?? PracticeModule.mockInterview,
+          role: sessionCtrl?.targetJobRole.value,
+          topic: sessionCtrl?.selectedTopic.value,
+          difficulty: isEnglish
+              ? (sessionCtrl?.englishDifficulty.value ?? DifficultyLevel.intermediate)
+              : (sessionCtrl?.mockDifficulty.value ?? DifficultyLevel.intermediate),
+          interviewType: sessionCtrl?.selectedInterviewType.value,
+          technicalSkills: sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+          softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+          targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+          education: sessionCtrl?.selectedEducation.value,
+          personality: sessionCtrl?.selectedPersonality.value.label,
+          dialect: sessionCtrl?.selectedDialect.value.label,
+        ) ??
+        Future.value(isEnglish
+            ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
+            : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?'));
+
+    currentQuestionText.value = openingQuestion;
+    final initialMsg = TranscriptMessage(
+      id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
+      isAi: true,
+      senderName: 'DuTalk AI',
+      text: openingQuestion,
+      timestamp: DateTimeUtils.formatTime(DateTime.now()),
+    );
+    transcriptMessages.add(initialMsg);
+    playAiResponse(openingQuestion, utteranceId: initialMsg.id);
   }
 
   Future<void> _loadTranscriptsFromDbIfAvailable() async {
@@ -127,24 +235,57 @@ class InterviewSessionController extends GetxController {
     sessionStartTime.value = DateTime.now();
     sessionEndTime.value = null;
     elapsedDuration.value = Duration.zero;
+    isPaused.value = false;
 
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      elapsedDuration.value =
-          DateTime.now().difference(sessionStartTime.value);
+      if (!isPaused.value) {
+        elapsedDuration.value += const Duration(seconds: 1);
+      }
     });
   }
 
+  void pauseSession() {
+    if (isPaused.value) return;
+    isPaused.value = true;
+    _timer?.cancel();
+    stopSpeech();
+    if (stt != null && stt!.sttState.value.isRecording) {
+      stt!.cancelRecording();
+      isListening.value = false;
+    }
+  }
+
+  void resumeSession() {
+    if (!isPaused.value) return;
+    isPaused.value = false;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!isPaused.value) {
+        elapsedDuration.value += const Duration(seconds: 1);
+      }
+    });
+  }
+
+  void togglePause() {
+    if (isPaused.value) {
+      resumeSession();
+    } else {
+      pauseSession();
+    }
+  }
+
   /// Toggle microphone recording and trigger offline Whisper Base transcription
-  Future<void> toggleListening(bool listening) async {
-    isListening.value = listening;
-    if (listening) {
+  Future<void> toggleListening([bool? listening]) async {
+    final target = listening ?? !isListening.value;
+    isListening.value = target;
+    if (target) {
       stopSpeech();
     }
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
       return;
     }
-    if (listening) {
+    if (target) {
       await startListening();
     } else {
       await stopListeningAndTranscribe();
@@ -170,6 +311,23 @@ class InterviewSessionController extends GetxController {
         colorText: Colors.white,
       );
       return;
+    }
+
+    try {
+      final status = await Permission.microphone.request();
+      if (status.isDenied || status.isPermanentlyDenied) {
+        isListening.value = false;
+        Get.snackbar(
+          'Microphone Permission Required',
+          'Please grant microphone permission in system settings to use voice input.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.black87,
+          colorText: Colors.white,
+        );
+        return;
+      }
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Permission check note: $e');
     }
 
     // Check if the offline model is loaded
@@ -213,32 +371,7 @@ class InterviewSessionController extends GetxController {
     isTranscribing.value = false;
 
     if (transcribedText != null && transcribedText.trim().isNotEmpty) {
-      final now = DateTime.now();
-      final timeStr = DateTimeUtils.formatTime(now);
-
-      // Append user's transcribed message
-      final userMessage = TranscriptMessage(
-        id: 'user_${now.millisecondsSinceEpoch}',
-        isAi: false,
-        senderName: 'You',
-        text: transcribedText.trim(),
-        timestamp: timeStr,
-      );
-      transcriptMessages.add(userMessage);
-
-      // Generate and append follow-up response from AI
-      final aiReplyText = await _generateAiResponseWithFallback(transcribedText);
-      final aiMessage = TranscriptMessage(
-        id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
-        isAi: true,
-        senderName: 'DuTalk AI',
-        text: aiReplyText,
-        timestamp: DateTimeUtils.formatTime(DateTime.now()),
-      );
-      transcriptMessages.add(aiMessage);
-
-      // Read aloud the response
-      playAiResponse(aiReplyText, utteranceId: aiMessage.id);
+      await sendUserMessage(transcribedText);
     } else {
       final error = stt!.errorMessage.value;
       if (error != null && error.isNotEmpty) {
@@ -249,6 +382,46 @@ class InterviewSessionController extends GetxController {
           duration: const Duration(seconds: 3),
         );
       }
+    }
+  }
+
+  /// Submits a user message (from voice or text input) and triggers AI response
+  Future<void> sendUserMessage(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || isAiGenerating.value) return;
+
+    textInputController.clear();
+    stopSpeech();
+
+    final now = DateTime.now();
+    final timeStr = DateTimeUtils.formatTime(now);
+
+    final userMessage = TranscriptMessage(
+      id: 'user_${now.millisecondsSinceEpoch}',
+      isAi: false,
+      senderName: 'You',
+      text: trimmed,
+      timestamp: timeStr,
+    );
+    transcriptMessages.add(userMessage);
+
+    isAiGenerating.value = true;
+    try {
+      final aiReplyText = await _generateAiResponseWithFallback(trimmed);
+      final aiMessage = TranscriptMessage(
+        id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
+        isAi: true,
+        senderName: 'DuTalk AI',
+        text: aiReplyText,
+        timestamp: DateTimeUtils.formatTime(DateTime.now()),
+      );
+      transcriptMessages.add(aiMessage);
+      currentQuestionText.value = aiReplyText;
+      questionNumber.value = math.min(totalQuestions.value, questionNumber.value + 1);
+
+      playAiResponse(aiReplyText, utteranceId: aiMessage.id);
+    } finally {
+      isAiGenerating.value = false;
     }
   }
 
@@ -402,21 +575,56 @@ class InterviewSessionController extends GetxController {
         Get.find<SessionController>().selectedModule.value ==
             PracticeModule.englishConversation;
 
+    final lower = userInput.trim().toLowerCase();
+    final isGreeting = RegExp(r'^(hi|hello|hey|hey there|good morning|good evening|good afternoon|howdy)[\.!\s]*$').hasMatch(lower);
+
     if (lang == WhisperLanguage.hindi) {
+      if (isGreeting) {
+        return isEnglishSession
+            ? 'नमस्ते! बातचीत सत्र में आपका स्वागत है। आप कैसे हैं? कृपया अपना परिचय दें।'
+            : 'नमस्ते! साक्षात्कार में आपका स्वागत है। कृपया अपना परिचय दें और अपने तकनीकी अनुभव के बारे में बताएं।';
+      }
       if (isEnglishSession) {
         return 'आपने अपने विचार बहुत अच्छे से व्यक्त किए। साक्षात्कार में इसे थोड़ा और औपचारिक शब्दों में कहना बेहतर रहेगा। क्या आप बता सकते हैं कि इस स्थिति में आपने क्या निर्णय लिया था?';
       }
       return 'बहुत बढ़िया उत्तर! आपने मुख्य बिंदुओं को सही ढंग से समझाया। क्या आप इस समाधान की परफॉरमेंस और एरर हैंडलिंग के बारे में थोड़ा और विस्तार से बता सकते हैं?';
     } else if (lang == WhisperLanguage.gujarati) {
+      if (isGreeting) {
+        return isEnglishSession
+            ? 'નમસ્તે! વાતચીત સત્રમાં આપનું સ્વાગત છે. તમારો પરિચય આપો અને તમારા દિવસ વિશે જણાવો.'
+            : 'નમસ્તે! ઇન્ટરવ્યુમાં આપનું સ્વાગત છે. કૃપા કરીને તમારો પરિચય આપો અને તમારા પ્રોજેક્ટ વિશે જણાવો.';
+      }
       if (isEnglishSession) {
         return 'ખૂબ સરસ પ્રયાસ! તમારા વિચારો સ્પષ્ટ છે. હવે આ વિષય પર તમારી અંગ્રેજી અભિવ્યક્તિને વધારે પ્રવાહી બનાવવા આગળ વધો. આ અંગે તમારો આગળનો વિચાર શું છે?';
       }
       return 'સરસ ઉત્તર! તમે આર્કિટેક્ચરનું વર્ણન સારું કર્યું. શું તમે સમજાવી શકો કે આમાં સ્ટેટ મેનેજમેન્ટ અને નેટવર્ક કેશિંગ કેવી રીતે ગોઠવશો?';
     } else {
-      if (isEnglishSession) {
-        return 'That was articulate and well-phrased. Good pacing and sentence construction. Building on that, how would you articulate the impact of that experience on your daily workflow?';
+      if (isGreeting) {
+        return isEnglishSession
+            ? 'Hello! Great to connect with you. How has your day been going so far? Could you introduce yourself and tell me what you enjoy doing?'
+            : 'Hello! Welcome to your interview session. To start off, could you please introduce yourself and walk me through your technical background and key projects?';
       }
-      return 'Great response! You clearly understand the core architectural mechanics. Following up on that, how do you handle asynchronous boundary exceptions and lifecycle disposal in production?';
+      if (isEnglishSession) {
+        final convoQuestions = [
+          'That was articulate and well-phrased. Good pacing and sentence construction. Building on that, how would you articulate the impact of that experience on your daily workflow?',
+          'I appreciate you sharing that! What are some of your favorite hobbies or activities that you look forward to during the week?',
+          'That is very interesting! When you encounter unexpected changes or challenges in your daily routine, how do you typically adapt?',
+          'Very thoughtful. Could you tell me about a person or a book that has recently inspired you or taught you something new?',
+          'You expressed that very clearly. Looking ahead, what is an exciting goal or personal project you hope to accomplish this year?',
+        ];
+        final idx = (questionNumber.value - 1).clamp(0, convoQuestions.length - 1);
+        return convoQuestions[idx];
+      }
+      final techQuestions = [
+        'Great response! You clearly understand the core architectural mechanics. Following up on that, how do you handle asynchronous boundary exceptions and lifecycle disposal in production?',
+        'Understood. When managing complex application state, how do you structure data flow between your presentation, domain, and data layers to keep components testable?',
+        'Good point. How do you identify and mitigate runtime performance bottlenecks such as frame drops, heavy widget rebuilds, or memory leaks?',
+        'That makes sense. In an offline-first architecture, what strategies do you employ for local persistence, data synchronization, and conflict resolution?',
+        'Very thorough. Could you discuss how you design automated unit and integration tests for critical business logic and network error boundaries?',
+        'Thank you for elaborating. Reflecting on your past projects, what was one of the most challenging architectural trade-offs you had to make, and what did you learn?',
+      ];
+      final idx = (questionNumber.value - 1).clamp(0, techQuestions.length - 1);
+      return techQuestions[idx];
     }
   }
 
@@ -491,6 +699,8 @@ class InterviewSessionController extends GetxController {
 
     // Save session to HomeController recent chats
     ChatSessionItem? sessionItem;
+    SessionEvaluationResult? evaluation;
+
     if (Get.isRegistered<HomeController>()) {
       final sessionCtrl = Get.isRegistered<SessionController>()
           ? Get.find<SessionController>()
@@ -507,6 +717,21 @@ class InterviewSessionController extends GetxController {
           ? PracticeModule.englishConversation
           : PracticeModule.mockInterview;
 
+      evaluation = TranscriptEvaluator.evaluate(
+        transcriptHistory: transcriptMessages,
+        module: module,
+        role: sessionCtrl?.targetJobRole.value,
+        topic: sessionCtrl?.selectedTopic.value,
+        difficulty: isEnglish
+            ? (sessionCtrl?.englishDifficulty.value ?? DifficultyLevel.intermediate)
+            : (sessionCtrl?.mockDifficulty.value ?? DifficultyLevel.intermediate),
+        interviewType: sessionCtrl?.selectedInterviewType.value,
+        technicalSkills: sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+        softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+        targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+        education: sessionCtrl?.selectedEducation.value,
+      );
+
       sessionItem = ChatSessionItem(
         id: 'chat_${now.millisecondsSinceEpoch}',
         title: title,
@@ -514,11 +739,15 @@ class InterviewSessionController extends GetxController {
         updatedAt: now,
         startTime: sessionStartTime.value,
         endTime: now,
+        score: evaluation.overallScore,
         messageCount: transcriptMessages.length,
+        summary: evaluation.summary,
+        strengths: evaluation.keyStrengths,
+        areasToImprove: evaluation.areasToImprove,
       );
 
       HomeController.to.addChatSession(sessionItem);
-      _persistTranscripts(sessionItem.id);
+      _persistCompleteSession(sessionItem, evaluation);
     }
 
     final navigationArgs = <String, dynamic>{
@@ -529,11 +758,51 @@ class InterviewSessionController extends GetxController {
     if (sessionItem != null) {
       navigationArgs['session'] = sessionItem;
     }
+    if (evaluation != null) {
+      navigationArgs['evaluation'] = evaluation;
+    }
 
     Get.toNamed(
       AppRoutes.reviewFeedback,
       arguments: navigationArgs,
     );
+  }
+
+  Future<void> _persistCompleteSession(
+    ChatSessionItem session,
+    SessionEvaluationResult evaluation,
+  ) async {
+    if (!kIsWeb &&
+        Platform.environment.containsKey('FLUTTER_TEST') &&
+        !AppDatabase.instance.isInitialized) {
+      return;
+    }
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final metricItems = evaluation.metrics.map((m) => SessionMetricItem(
+        sessionId: session.id,
+        title: m.title,
+        score: m.score,
+        iconCodePoint: m.icon.codePoint,
+        status: m.status,
+      )).toList();
+
+      if (Get.isRegistered<AppDatabaseService>()) {
+        await AppDatabaseService.to.saveCompleteSession(
+          session: session,
+          messages: transcriptMessages.toList(),
+          metrics: metricItems,
+        );
+      } else {
+        await AppDatabase.instance.chatSessionDao.insertSession(session);
+        await _persistTranscripts(session.id);
+        await AppDatabase.instance.sessionMetricsDao.saveMetrics(session.id, metricItems);
+      }
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Error persisting complete session: $e');
+    }
   }
 
   Future<void> _persistTranscripts(String sessionId) async {
@@ -561,6 +830,10 @@ class InterviewSessionController extends GetxController {
     _timer?.cancel();
     if (stt != null && stt!.sttState.value.isRecording) {
       stt!.cancelRecording();
+    }
+    if (!_isTextInputDisposed) {
+      _isTextInputDisposed = true;
+      textInputController.dispose();
     }
     super.onClose();
   }
