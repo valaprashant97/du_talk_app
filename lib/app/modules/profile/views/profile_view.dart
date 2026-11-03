@@ -57,27 +57,29 @@ class ProfileView extends StatelessWidget {
                         return const Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            ProfileAvatarCard(),
+                            ProfileAvatarCard(isExpanded: false),
                             AppSpacing.h24,
                             ProfileDetailsSection(),
                           ],
                         );
                       }
 
-                      return const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Left side: Profile avatar inside clean profile card with solid-color header
-                          SizedBox(
-                            width: 320,
-                            child: ProfileAvatarCard(),
-                          ),
-                          AppSpacing.w24,
-                          // Right side: Display all profile information in clean cards/rows
-                          Expanded(
-                            child: ProfileDetailsSection(),
-                          ),
-                        ],
+                      return const IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Left side: Profile avatar card leveled with details section
+                            SizedBox(
+                              width: 320,
+                              child: ProfileAvatarCard(isExpanded: true),
+                            ),
+                            AppSpacing.w24,
+                            // Right side: Display all profile information in clean cards/rows
+                            Expanded(
+                              child: ProfileDetailsSection(),
+                            ),
+                          ],
+                        ),
                       );
                     },
                   ),

@@ -6,7 +6,12 @@ import '../../../core/typography/app_typography.dart';
 import '../controllers/profile_controller.dart';
 
 class ProfileAvatarCard extends GetView<ProfileController> {
-  const ProfileAvatarCard({super.key});
+  final bool isExpanded;
+
+  const ProfileAvatarCard({
+    super.key,
+    this.isExpanded = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -36,8 +41,11 @@ class ProfileAvatarCard extends GetView<ProfileController> {
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: isExpanded
+              ? MainAxisAlignment.spaceBetween
+              : MainAxisAlignment.start,
           children: [
-            // Banner + Overlapping Avatar
+            // Top Section: Banner + Overlapping Avatar
             Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.bottomCenter,
@@ -122,13 +130,12 @@ class ProfileAvatarCard extends GetView<ProfileController> {
               ],
             ),
 
-            AppSpacing.h12,
-
+            // Middle Section: Name & Programme
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: Column(
                 children: [
-                  // Full Name
+                  const SizedBox(height: 8),
                   Text(
                     controller.fullName,
                     textAlign: TextAlign.center,
@@ -141,10 +148,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                           : AppColors.lightTextPrimary,
                     ),
                   ),
-
                   const SizedBox(height: 4),
-
-                  // Programme
                   Text(
                     controller.programme,
                     textAlign: TextAlign.center,
@@ -156,56 +160,59 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                           : AppColors.lightTextSecondary,
                     ),
                   ),
-
-                  AppSpacing.h16,
-
-                  // Mini Stats / Highlights row
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          isDark ? AppColors.darkCard : AppColors.lightCard,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusSm),
-                      border: Border.all(color: borderColor, width: 1),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStatItem(
-                          label: 'Sem',
-                          value: controller.semester,
-                          isDark: isDark,
-                        ),
-                        Container(
-                          height: 24,
-                          width: 1,
-                          color: borderColor,
-                        ),
-                        _buildStatItem(
-                          label: 'Batch',
-                          value: controller.batch,
-                          isDark: isDark,
-                        ),
-                        Container(
-                          height: 24,
-                          width: 1,
-                          color: borderColor,
-                        ),
-                        _buildStatItem(
-                          label: 'Roll No.',
-                          value: controller.rollNo,
-                          isDark: isDark,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  AppSpacing.h16,
+                  if (!isExpanded) AppSpacing.h16,
                 ],
+              ),
+            ),
+
+            // Bottom Section: Mini Stats / Highlights row (Leveled towards bottom)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.darkCard : AppColors.lightCard,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  border: Border.all(color: borderColor, width: 1),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildStatItem(
+                      label: 'Sem',
+                      value: controller.semester,
+                      isDark: isDark,
+                    ),
+                    Container(
+                      height: 26,
+                      width: 1,
+                      color: borderColor,
+                    ),
+                    _buildStatItem(
+                      label: 'Batch',
+                      value: controller.batch,
+                      isDark: isDark,
+                    ),
+                    Container(
+                      height: 26,
+                      width: 1,
+                      color: borderColor,
+                    ),
+                    _buildStatItem(
+                      label: 'Roll No.',
+                      value: controller.rollNo,
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

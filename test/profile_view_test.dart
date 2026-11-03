@@ -144,7 +144,9 @@ void main() {
     );
   });
 
-  testWidgets('ProfileView uses two-column layout on desktop', (tester) async {
+  testWidgets(
+      'ProfileView uses two-column layout on desktop and levels both cards equally',
+      (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -172,6 +174,11 @@ void main() {
 
     // On desktop, the avatar card is on the left and details section is on the right
     expect(detailsSectionTopLeft.dx, greaterThan(avatarCardTopLeft.dx));
+
+    // Both cards are leveled at the bottom with matching heights
+    final avatarCardSize = tester.getSize(avatarCardFinder);
+    final detailsSectionSize = tester.getSize(detailsSectionFinder);
+    expect(avatarCardSize.height, equals(detailsSectionSize.height));
   });
 
   testWidgets(
