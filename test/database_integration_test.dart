@@ -54,6 +54,8 @@ void main() {
       expect(profile.semester, equals('5'));
       expect(profile.batch, equals('A13'));
       expect(profile.rollNo, equals('315'));
+      expect(profile.email, equals('24010101294@darshan.ac.in'));
+      expect(profile.phoneNumber, equals('+91 98765 43210'));
       expect(profile.initials, equals('VP'));
     });
 
@@ -98,6 +100,8 @@ void main() {
         semester: '1',
         batch: 'B01',
         rollNo: '101',
+        email: 'prashant.mtech@darshan.ac.in',
+        phoneNumber: '+91 99999 88888',
       );
 
       final rowsAffected =
@@ -112,6 +116,8 @@ void main() {
       expect(retrieved.semester, equals('1'));
       expect(retrieved.batch, equals('B01'));
       expect(retrieved.rollNo, equals('101'));
+      expect(retrieved.email, equals('prashant.mtech@darshan.ac.in'));
+      expect(retrieved.phoneNumber, equals('+91 99999 88888'));
     });
 
     test('Deletes profile and handles empty query', () async {
@@ -122,6 +128,8 @@ void main() {
       // AppDatabaseService.getProfile() returns fallback if null
       final fallback = await dbService.getProfile();
       expect(fallback.fullName, equals('Vala Prashant maheshbhai'));
+      expect(fallback.email, equals('24010101294@darshan.ac.in'));
+      expect(fallback.phoneNumber, equals('+91 98765 43210'));
     });
   });
 
@@ -471,6 +479,8 @@ void main() {
 
       await profileController.reloadProfileFromDatabase();
       expect(profileController.fullName, equals('Vala Prashant maheshbhai'));
+      expect(profileController.email, equals('24010101294@darshan.ac.in'));
+      expect(profileController.phoneNumber, equals('+91 98765 43210'));
 
       // Update profile
       const updated = ProfileModel(
@@ -480,15 +490,21 @@ void main() {
         semester: '6',
         batch: 'A13',
         rollNo: '315',
+        email: 'prashant.updated@darshan.ac.in',
+        phoneNumber: '+91 91234 56789',
       );
       await profileController.updateProfile(updated);
       expect(profileController.fullName, equals('Prashant Vala (Updated)'));
       expect(profileController.semester, equals('6'));
+      expect(profileController.email, equals('prashant.updated@darshan.ac.in'));
+      expect(profileController.phoneNumber, equals('+91 91234 56789'));
 
       // Verify in SQLite
       final inDb = await appDatabase.userProfileDao.getProfile();
       expect(inDb!.fullName, equals('Prashant Vala (Updated)'));
       expect(inDb.semester, equals('6'));
+      expect(inDb.email, equals('prashant.updated@darshan.ac.in'));
+      expect(inDb.phoneNumber, equals('+91 91234 56789'));
     });
 
     test('ProgressController calculates overview statistics based on SQLite sessions',

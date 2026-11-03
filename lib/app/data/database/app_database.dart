@@ -97,6 +97,21 @@ class AppDatabase {
         await seedDefaultData(db, seedDemoSessions: inMemory || isTest);
       },
       onOpen: (db) async {
+        // Ensure email & phone_number columns exist for existing databases
+        try {
+          final columns = await db.rawQuery(
+              'PRAGMA table_info(${DatabaseConstants.tableUserProfile});');
+          final colNames = columns.map((c) => c['name'].toString()).toSet();
+          if (!colNames.contains(DatabaseConstants.colProfileEmail)) {
+            await db.execute(
+                'ALTER TABLE ${DatabaseConstants.tableUserProfile} ADD COLUMN ${DatabaseConstants.colProfileEmail} TEXT;');
+          }
+          if (!colNames.contains(DatabaseConstants.colProfilePhoneNumber)) {
+            await db.execute(
+                'ALTER TABLE ${DatabaseConstants.tableUserProfile} ADD COLUMN ${DatabaseConstants.colProfilePhoneNumber} TEXT;');
+          }
+        } catch (_) {}
+
         // Automatically purge dummy sessions from persistent local user database
         if (!inMemory && !isTest) {
           try {
@@ -172,6 +187,8 @@ class AppDatabase {
           semester: '5',
           batch: 'A13',
           rollNo: '315',
+          email: '24010101294@darshan.ac.in',
+          phoneNumber: '+91 98765 43210',
         ).toMap(id: 1),
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );

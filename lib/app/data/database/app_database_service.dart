@@ -50,6 +50,8 @@ class AppDatabaseService extends GetxService {
           semester: '5',
           batch: 'A13',
           rollNo: '315',
+          email: '24010101294@darshan.ac.in',
+          phoneNumber: '+91 98765 43210',
         );
   }
 

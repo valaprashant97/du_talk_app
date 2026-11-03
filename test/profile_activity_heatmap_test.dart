@@ -1,11 +1,7 @@
-import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/database/app_database.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
 import 'package:du_talk_app/app/data/models/chat_session_item.dart';
-import 'package:du_talk_app/app/modules/home/controllers/home_controller.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
-import 'package:du_talk_app/app/modules/profile/widgets/profile_activity_heatmap.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 

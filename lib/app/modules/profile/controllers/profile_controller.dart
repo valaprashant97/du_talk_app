@@ -40,6 +40,8 @@ class ProfileController extends GetxController {
     semester: '5',
     batch: 'A13',
     rollNo: '315',
+    email: '24010101294@darshan.ac.in',
+    phoneNumber: '+91 98765 43210',
   ).obs;
 
   String get screenTitle => 'Profile';
@@ -51,6 +53,8 @@ class ProfileController extends GetxController {
   String get semester => profile.value.semester;
   String get batch => profile.value.batch;
   String get rollNo => profile.value.rollNo;
+  String get email => profile.value.email;
+  String get phoneNumber => profile.value.phoneNumber;
   String get initials => profile.value.initials;
 
   // --- HEATMAP STATE & CALCULATIONS ---
@@ -304,6 +308,8 @@ class ProfileController extends GetxController {
     final batchCtrl = TextEditingController(text: current.batch);
     final enCtrl = TextEditingController(text: current.enrollmentNo);
     final rollCtrl = TextEditingController(text: current.rollNo);
+    final emailCtrl = TextEditingController(text: current.email);
+    final phoneCtrl = TextEditingController(text: current.phoneNumber);
 
     final context = Get.context;
     final isDark = context != null ? AppColors.isDark(context) : false;
@@ -426,6 +432,28 @@ class ProfileController extends GetxController {
                       isDense: true,
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Email Address',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone Number',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      prefixIcon: Icon(Icons.phone_outlined, size: 20),
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -453,6 +481,8 @@ class ProfileController extends GetxController {
                             batch: batchCtrl.text.trim(),
                             rollNo: rollCtrl.text.trim(),
                             enrollmentNo: enCtrl.text.trim(),
+                            email: emailCtrl.text.trim(),
+                            phoneNumber: phoneCtrl.text.trim(),
                           );
                           updateProfile(updated);
                           Get.back();
