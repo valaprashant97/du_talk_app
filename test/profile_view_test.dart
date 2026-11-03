@@ -78,7 +78,8 @@ void main() {
     expect(find.textContaining('Active Days:'), findsNothing);
   });
 
-  testWidgets('Daily Activity Heatmap maps actual application session data',
+  testWidgets(
+      'Daily Activity Heatmap maps actual application session data dynamically',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 1000);
     tester.view.devicePixelRatio = 1.0;
@@ -87,16 +88,14 @@ void main() {
     final homeController = Get.put(HomeController());
     final profileController = Get.put(ProfileController());
 
-    // Initially HomeController has 5 recentChats
-    expect(homeController.recentChats.length, equals(5));
-    expect(profileController.totalContributions, equals(5));
-    expect(profileController.contributionEntries.isNotEmpty, isTrue);
+    // Initially with dummy placeholder sessions excluded, real contributions count is 0
+    expect(profileController.totalContributions, equals(0));
 
-    // Add a new session to HomeController
+    // Add a real mock interview session to HomeController
     final today = DateTime.now();
     homeController.addChatSession(
       ChatSessionItem(
-        id: 'new_test_session',
+        id: 'new_test_session_1',
         title: 'New Dynamic Practice Session',
         module: PracticeModule.mockInterview,
         updatedAt: today,
@@ -104,7 +103,29 @@ void main() {
     );
 
     // ProfileController dynamically reflects the updated total count
-    expect(profileController.totalContributions, equals(6));
+    expect(profileController.totalContributions, equals(1));
+    expect(profileController.mockInterviewSessionsCount, equals(1));
+    expect(profileController.englishSessionsCount, equals(0));
+
+    // Add an English conversation session on the same day
+    homeController.addChatSession(
+      ChatSessionItem(
+        id: 'new_test_session_2',
+        title: 'Daily Life English Chat',
+        module: PracticeModule.englishConversation,
+        updatedAt: today,
+      ),
+    );
+
+    // Dynamic update reflects multiple sessions and module breakdown
+    expect(profileController.totalContributions, equals(2));
+    expect(profileController.mockInterviewSessionsCount, equals(1));
+    expect(profileController.englishSessionsCount, equals(1));
+
+    final todaySummary = profileController.getDailySummary(today);
+    expect(todaySummary.totalCount, equals(2));
+    expect(todaySummary.englishCount, equals(1));
+    expect(todaySummary.interviewCount, equals(1));
 
     // Calendar year range calculations (January 1 to December 31)
     expect(profileController.minDate.month, equals(1));

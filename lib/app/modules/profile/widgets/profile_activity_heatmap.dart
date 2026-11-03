@@ -18,7 +18,8 @@ class ProfileActivityHeatmap extends StatefulWidget {
 class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
   late final ScrollController _horizontalScrollController;
   DateTime? _hoveredDate;
-  int _hoveredCount = 0;
+  DailyActivitySummary? _hoveredSummary;
+  bool _isHoveredFuture = false;
   Rect? _hoveredCellRect;
 
   @override
@@ -33,11 +34,60 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
     super.dispose();
   }
 
-  Color _getContributionColor(int count, bool isDark) {
+  /// Maps session count to 4 distinct activity intensity levels (1, 2, 3, 4+).
+  static int _getActivityIntensityLevel(int count) {
+    if (count <= 0) return 0;
+    if (count == 1) return 1;
+    if (count == 2) return 2;
+    if (count == 3) return 3;
+    return 4; // 4 or more completed sessions
+  }
+
+  /// Returns smooth theme-adaptive color based on session intensity and future status.
+  Color _getContributionColor({
+    required int count,
+    required bool isFuture,
+    required bool isDark,
+  }) {
+    // 1. Future Dates: Muted inactive tone
+    if (isFuture) {
+      return isDark
+          ? AppColors.darkCard.withValues(alpha: 0.35)
+          : AppColors.lightCard.withValues(alpha: 0.45);
+    }
+
+    // 2. No Activity Days (Past or Today with 0 sessions): Standard card surface
     if (count <= 0) {
       return isDark ? AppColors.darkCard : AppColors.lightCard;
     }
-    return isDark ? AppColors.primaryLight : AppColors.primary;
+
+    // 3. Days with Activity: Graduated intensity based on completed sessions
+    final level = _getActivityIntensityLevel(count);
+    if (isDark) {
+      switch (level) {
+        case 1:
+          return const Color(0xFF384358); // Subtle slate blue
+        case 2:
+          return const Color(0xFF5A6B88); // Medium slate blue
+        case 3:
+          return const Color(0xFF8E9EB8); // Bright slate
+        case 4:
+        default:
+          return AppColors.primaryLight; // Color(0xFFD4D4D8) - Maximum intensity
+      }
+    } else {
+      switch (level) {
+        case 1:
+          return const Color(0xFFCBD5E1); // Light slate
+        case 2:
+          return const Color(0xFF94A3B8); // Medium slate
+        case 3:
+          return const Color(0xFF475569); // Dark slate
+        case 4:
+        default:
+          return AppColors.primary; // Color(0xFF242936) - Maximum intensity
+      }
+    }
   }
 
   List<DateTime?> _buildDateSequence(DateTime minDate, DateTime maxDate) {
@@ -109,6 +159,17 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
     return '$count practice sessions';
   }
 
+  void _clearHover() {
+    if (_hoveredDate != null) {
+      setState(() {
+        _hoveredDate = null;
+        _hoveredSummary = null;
+        _hoveredCellRect = null;
+        _isHoveredFuture = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -134,11 +195,8 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
       final dateSequence = _buildDateSequence(minDate, maxDate);
       final totalCols = (dateSequence.length / 7).ceil();
 
-      final countMap = <DateTime, int>{
-        for (final entry in entries)
-          DateTime.utc(entry.date.year, entry.date.month, entry.date.day):
-              entry.count,
-      };
+      final now = DateTime.now();
+      final todayUtc = DateTime.utc(now.year, now.month, now.day);
 
       return Container(
         width: double.infinity,
@@ -158,7 +216,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- SIMPLE HEADER ---
+            // --- HEADER ---
             Text(
               'Daily Activity & Contributions',
               style: AppTypography.sectionTitle.copyWith(
@@ -228,7 +286,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                 )..layout();
                 final topLabelHeight = monthTp.height + 6.0;
 
-                const horizontalPadding = 8.0; // padding 4 on left and right
+                const horizontalPadding = 8.0;
                 final availableGridWidth =
                     availableWidth - leftLabelWidth - horizontalPadding;
 
@@ -238,14 +296,17 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                         totalCols
                     : 12.0;
 
-                if (cellSize < 12.0 || availableGridWidth <= 0) {
+                if (!availableWidth.isFinite ||
+                    cellSize < 12.0 ||
+                    availableGridWidth <= 0) {
                   cellSize = 12.0;
                   cellSpacing = 3.0;
                 } else {
                   cellSpacing = (cellSize * 0.22).clamp(3.0, 5.0);
                   cellSize =
-                      (availableGridWidth - (totalCols - 1) * cellSpacing) /
-                          totalCols;
+                      ((availableGridWidth - (totalCols - 1) * cellSpacing) /
+                              totalCols)
+                          .clamp(12.0, 24.0);
                 }
 
                 final cellRadius = (cellSize * 0.16).clamp(2.0, 4.0);
@@ -263,57 +324,30 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                   final gridY = localPos.dy - gridTop;
 
                   if (gridX < 0 || gridY < 0) {
-                    if (_hoveredDate != null) {
-                      setState(() {
-                        _hoveredDate = null;
-                        _hoveredCellRect = null;
-                      });
-                    }
+                    _clearHover();
                     return;
                   }
 
                   final cellWithSpacing = cellSize + cellSpacing;
-                  final col = gridX ~/ cellWithSpacing;
-                  final row = gridY ~/ cellWithSpacing;
+                  final col = (gridX / cellWithSpacing).floor();
+                  final row = (gridY / cellWithSpacing).floor();
 
                   if (col < 0 || col >= totalCols || row < 0 || row >= 7) {
-                    if (_hoveredDate != null) {
-                      setState(() {
-                        _hoveredDate = null;
-                        _hoveredCellRect = null;
-                      });
-                    }
-                    return;
-                  }
-
-                  final withinX = gridX - col * cellWithSpacing;
-                  final withinY = gridY - row * cellWithSpacing;
-
-                  if (withinX > cellSize || withinY > cellSize) {
-                    if (_hoveredDate != null) {
-                      setState(() {
-                        _hoveredDate = null;
-                        _hoveredCellRect = null;
-                      });
-                    }
+                    _clearHover();
                     return;
                   }
 
                   final index = col * 7 + row;
                   if (index >= dateSequence.length ||
                       dateSequence[index] == null) {
-                    if (_hoveredDate != null) {
-                      setState(() {
-                        _hoveredDate = null;
-                        _hoveredCellRect = null;
-                      });
-                    }
+                    _clearHover();
                     return;
                   }
 
                   final date = dateSequence[index]!;
                   final dateKey = DateTime.utc(date.year, date.month, date.day);
-                  final count = countMap[dateKey] ?? 0;
+                  final isFuture = dateKey.isAfter(todayUtc);
+                  final summary = controller.getDailySummary(date);
                   final rect = Rect.fromLTWH(
                     gridLeft + col * cellWithSpacing,
                     gridTop + row * cellWithSpacing,
@@ -324,17 +358,9 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                   if (_hoveredDate != date || _hoveredCellRect != rect) {
                     setState(() {
                       _hoveredDate = date;
-                      _hoveredCount = count;
+                      _hoveredSummary = summary;
+                      _isHoveredFuture = isFuture;
                       _hoveredCellRect = rect;
-                    });
-                  }
-                }
-
-                void handleExit() {
-                  if (_hoveredDate != null) {
-                    setState(() {
-                      _hoveredDate = null;
-                      _hoveredCellRect = null;
                     });
                   }
                 }
@@ -353,7 +379,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                           MouseRegion(
                             onHover: (event) =>
                                 handleHover(event.localPosition),
-                            onExit: (_) => handleExit(),
+                            onExit: (_) => _clearHover(),
                             child: ContributionHeatmap(
                               entries: entries,
                               minDate: minDate,
@@ -368,8 +394,12 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                               showMonthLabels: true,
                               weekdayLabel: WeekdayLabel.full,
                               startWeekday: DateTime.monday,
-                              customColorScale: (value) =>
-                                  _getContributionColor(value, isDark),
+                              colorBuilder: (value, isFuture) =>
+                                  _getContributionColor(
+                                count: value,
+                                isFuture: isFuture,
+                                isDark: isDark,
+                              ),
                               monthTextStyle: TextStyle(
                                 fontSize: (cellSize * 0.85).clamp(10.0, 13.0),
                                 color: isDark
@@ -391,12 +421,12 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                           // --- HOVER TOOLTIP BALLOON ---
                           if (_hoveredDate != null && _hoveredCellRect != null)
                             Positioned(
-                              left: (_hoveredCellRect!.center.dx - 85).clamp(
+                              left: (_hoveredCellRect!.center.dx - 95).clamp(
                                 4.0,
-                                math.max(4.0, totalHeatmapWidth - 174),
+                                math.max(4.0, totalHeatmapWidth - 200),
                               ),
-                              top: _hoveredCellRect!.top >= 52
-                                  ? _hoveredCellRect!.top - 50
+                              top: _hoveredCellRect!.top >= 58
+                                  ? _hoveredCellRect!.top - 54
                                   : _hoveredCellRect!.bottom + 8,
                               child: IgnorePointer(
                                 child: Container(
@@ -406,7 +436,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isDark
-                                        ? AppColors.darkCard
+                                        ? const Color(0xFF1E2433)
                                         : AppColors.primaryDark,
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
@@ -418,7 +448,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                     boxShadow: [
                                       BoxShadow(
                                         color: Colors.black.withValues(
-                                          alpha: isDark ? 0.45 : 0.25,
+                                          alpha: isDark ? 0.5 : 0.25,
                                         ),
                                         blurRadius: 8,
                                         offset: const Offset(0, 3),
@@ -439,16 +469,78 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                         ),
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        _formatContributionCount(_hoveredCount),
-                                        style: TextStyle(
-                                          color: _hoveredCount > 0
-                                              ? (isDark ? AppColors.primaryLight : Colors.white)
-                                              : AppColors.darkTextMuted,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
+                                      if (_isHoveredFuture)
+                                        Text(
+                                          'No activity (Future date)',
+                                          style: TextStyle(
+                                            color: AppColors.darkTextMuted,
+                                            fontSize: 10,
+                                            fontStyle: FontStyle.italic,
+                                          ),
+                                        )
+                                      else if (_hoveredSummary == null ||
+                                          _hoveredSummary!.totalCount == 0)
+                                        Text(
+                                          'No practice activity',
+                                          style: TextStyle(
+                                            color: AppColors.darkTextMuted,
+                                            fontSize: 10,
+                                          ),
+                                        )
+                                      else ...[
+                                        Text(
+                                          _formatContributionCount(
+                                              _hoveredSummary!.totalCount),
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? AppColors.primaryLight
+                                                : Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
-                                      ),
+                                        if (_hoveredSummary!.englishCount > 0 &&
+                                            _hoveredSummary!.interviewCount > 0)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 2),
+                                            child: Text(
+                                              '${_hoveredSummary!.englishCount} English · ${_hoveredSummary!.interviewCount} Mock Interview',
+                                              style: TextStyle(
+                                                color:
+                                                    AppColors.darkTextSecondary,
+                                                fontSize: 9.5,
+                                              ),
+                                            ),
+                                          )
+                                        else if (_hoveredSummary!.englishCount >
+                                            0)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 2),
+                                            child: Text(
+                                              'English Conversation',
+                                              style: TextStyle(
+                                                color:
+                                                    AppColors.darkTextSecondary,
+                                                fontSize: 9.5,
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 2),
+                                            child: Text(
+                                              'Mock Interview',
+                                              style: TextStyle(
+                                                color:
+                                                    AppColors.darkTextSecondary,
+                                                fontSize: 9.5,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -468,7 +560,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
   }
 }
 
-/// Custom painted heatmap widget that strictly renders only valid Jan 1 - Dec 31 cells
+/// Custom painted heatmap widget that strictly renders valid Jan 1 - Dec 31 cells
 class ContributionHeatmap extends StatelessWidget {
   final List<ContributionEntry> entries;
   final DateTime minDate;
@@ -480,7 +572,7 @@ class ContributionHeatmap extends StatelessWidget {
   final bool showMonthLabels;
   final WeekdayLabel weekdayLabel;
   final int startWeekday;
-  final Color Function(int value) customColorScale;
+  final Color Function(int value, bool isFuture) colorBuilder;
   final TextStyle monthTextStyle;
   final TextStyle weekdayTextStyle;
   final double leftLabelWidth;
@@ -499,7 +591,7 @@ class ContributionHeatmap extends StatelessWidget {
     required this.showMonthLabels,
     required this.weekdayLabel,
     required this.startWeekday,
-    required this.customColorScale,
+    required this.colorBuilder,
     required this.monthTextStyle,
     required this.weekdayTextStyle,
     required this.leftLabelWidth,
@@ -537,7 +629,7 @@ class ContributionHeatmap extends StatelessWidget {
         showMonthLabels: showMonthLabels,
         weekdayLabel: weekdayLabel,
         startWeekday: startWeekday,
-        customColorScale: customColorScale,
+        colorBuilder: colorBuilder,
         monthTextStyle: monthTextStyle,
         weekdayTextStyle: weekdayTextStyle,
         leftLabelWidth: leftLabelWidth,
@@ -560,7 +652,7 @@ class _ContributionHeatmapPainter extends CustomPainter {
   final bool showMonthLabels;
   final WeekdayLabel weekdayLabel;
   final int startWeekday;
-  final Color Function(int value) customColorScale;
+  final Color Function(int value, bool isFuture) colorBuilder;
   final TextStyle monthTextStyle;
   final TextStyle weekdayTextStyle;
   final double leftLabelWidth;
@@ -579,7 +671,7 @@ class _ContributionHeatmapPainter extends CustomPainter {
     required this.showMonthLabels,
     required this.weekdayLabel,
     required this.startWeekday,
-    required this.customColorScale,
+    required this.colorBuilder,
     required this.monthTextStyle,
     required this.weekdayTextStyle,
     required this.leftLabelWidth,
@@ -659,6 +751,9 @@ class _ContributionHeatmapPainter extends CustomPainter {
     final paint = Paint()..isAntiAlias = true;
     final rrectRadius = Radius.circular(cellRadius);
 
+    final now = DateTime.now();
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+
     for (int i = 0; i < dateSequence.length; i++) {
       final date = dateSequence[i];
       if (date == null) continue; // SKIP! Other boxes are NOT drawn!
@@ -670,9 +765,11 @@ class _ContributionHeatmapPainter extends CustomPainter {
       final cellY = gridOrigin.dy + r * (cellSize + cellSpacing);
       final cellRect = Rect.fromLTWH(cellX, cellY, cellSize, cellSize);
 
-      final count =
-          countMap[DateTime.utc(date.year, date.month, date.day)] ?? 0;
-      paint.color = customColorScale(count);
+      final dateKey = DateTime.utc(date.year, date.month, date.day);
+      final isFuture = dateKey.isAfter(todayUtc);
+      final count = isFuture ? 0 : (countMap[dateKey] ?? 0);
+
+      paint.color = colorBuilder(count, isFuture);
 
       canvas.drawRRect(
         RRect.fromRectAndRadius(cellRect, rrectRadius),

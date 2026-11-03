@@ -126,4 +126,30 @@ class ChatSessionDao {
     );
     return count ?? 0;
   }
+
+  /// Retrieves all chat sessions completed in a given calendar year.
+  Future<List<ChatSessionItem>> getSessionsForYear(int year) async {
+    final startOfYear = DateTime(year, 1, 1).millisecondsSinceEpoch;
+    final endOfYear =
+        DateTime(year, 12, 31, 23, 59, 59, 999).millisecondsSinceEpoch;
+
+    final results = await db.query(
+      DatabaseConstants.tableChatSessions,
+      where:
+          '${DatabaseConstants.colSessionUpdatedAt} >= ? AND ${DatabaseConstants.colSessionUpdatedAt} <= ?',
+      whereArgs: [startOfYear, endOfYear],
+      orderBy: '${DatabaseConstants.colSessionUpdatedAt} ASC',
+    );
+
+    return results.map((map) => ChatSessionItem.fromMap(map)).toList();
+  }
+
+  /// Purges legacy seed / dummy sessions (chat_1 ... chat_5) from the database.
+  Future<int> purgeDummySessions() async {
+    return await db.delete(
+      DatabaseConstants.tableChatSessions,
+      where:
+          "${DatabaseConstants.colSessionId} IN ('chat_1', 'chat_2', 'chat_3', 'chat_4', 'chat_5')",
+    );
+  }
 }
