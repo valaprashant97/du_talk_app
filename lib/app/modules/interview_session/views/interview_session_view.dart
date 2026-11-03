@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/interview_session_controller.dart';
 import '../widgets/end_session_dialog.dart';
@@ -40,141 +41,172 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
         ? Get.find<SessionController>()
         : null;
 
-    return Obx(
-      () => PopScope(
-        canPop: controller.sessionEndTime.value != null,
-        onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () {
           _showExitConfirmation(context);
         },
-      child: Scaffold(
-        backgroundColor: bgColor,
-        body: Row(
-          children: [
-            DesktopSidebar(
-              onTabSelected: (tab) =>
-                  _showExitConfirmation(context, targetTab: tab),
-            ),
-
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 860;
-
-                final isEnglish = sessionCtrl?.selectedModule.value ==
-                    PracticeModule.englishConversation;
-
-                final marqueeText = sessionCtrl != null
-                    ? sessionCtrl.selectedModulesMarqueeText
-                    : 'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart';
-
-                final questionText = isEnglish
-                    ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
-                    : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?';
-
-                final interviewerRole =
-                    isEnglish ? 'Fluency Coach' : 'Technical Interviewer';
-
-                if (isCompact) {
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      children: [
-                        Obx(
-                          () => InterviewMainPanel(
-                            selectedModulesText: marqueeText,
-                            elapsedTimeText: controller.formattedElapsedTimer,
-                            questionText: questionText,
-                            interviewerRole: interviewerRole,
-                            questionNumber: 3,
-                            totalQuestions: 8,
-                            isListening: controller.isListening.value,
-                            isTranscribing: controller.isTranscribing.value,
-                            selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                WhisperLanguage.auto,
-                            onLanguageChanged: controller.setSttLanguage,
-                            isModelReady: controller.stt?.isModelReady.value ?? false,
-                            isDownloadingModel:
-                                controller.stt?.isDownloadingModel.value ?? false,
-                            downloadProgress:
-                                controller.stt?.downloadProgress.value ?? 0.0,
-                            onDownloadModel: controller.downloadModel,
-                            onMicToggle: controller.toggleListening,
-                          ),
-                        ),
-                        AppSpacing.h16,
-                        SizedBox(
-                          height: 480,
-                          child: Obx(
-                            () => InterviewTranscriptPanel(
-                              isListening: controller.isListening.value,
-                              isTranscribing: controller.isTranscribing.value,
-                              messages: controller.transcriptMessages,
-                              timerText: controller.formattedElapsedTimer,
-                              onEndSession: controller.endSession,
-                              onCancelSession: controller.cancelSession,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: Obx(
-                          () => InterviewMainPanel(
-                            selectedModulesText: marqueeText,
-                            elapsedTimeText: controller.formattedElapsedTimer,
-                            questionText: questionText,
-                            interviewerRole: interviewerRole,
-                            questionNumber: 3,
-                            totalQuestions: 8,
-                            isListening: controller.isListening.value,
-                            isTranscribing: controller.isTranscribing.value,
-                            selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                WhisperLanguage.auto,
-                            onLanguageChanged: controller.setSttLanguage,
-                            isModelReady: controller.stt?.isModelReady.value ?? false,
-                            isDownloadingModel:
-                                controller.stt?.isDownloadingModel.value ?? false,
-                            downloadProgress:
-                                controller.stt?.downloadProgress.value ?? 0.0,
-                            onDownloadModel: controller.downloadModel,
-                            onMicToggle: controller.toggleListening,
-                          ),
-                        ),
-                      ),
-
-                      AppSpacing.w20,
-
-                      SizedBox(
-                        width: constraints.maxWidth > 1200 ? 380 : 320,
-                        child: Obx(
-                          () => InterviewTranscriptPanel(
-                            isListening: controller.isListening.value,
-                            isTranscribing: controller.isTranscribing.value,
-                            messages: controller.transcriptMessages,
-                            timerText: controller.formattedElapsedTimer,
-                            onEndSession: controller.endSession,
-                            onCancelSession: controller.cancelSession,
-                          ),
-                        ),
-                      ),
-                    ],
+        const SingleActivator(LogicalKeyboardKey.space, control: true): () {
+          controller.toggleListening();
+        },
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): () {
+          controller.togglePause();
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Obx(
+          () => PopScope(
+            canPop: controller.sessionEndTime.value != null,
+            onPopInvokedWithResult: (didPop, result) {
+              if (didPop) return;
+              _showExitConfirmation(context);
+            },
+            child: Scaffold(
+              backgroundColor: bgColor,
+              body: Row(
+                children: [
+                  DesktopSidebar(
+                    onTabSelected: (tab) =>
+                        _showExitConfirmation(context, targetTab: tab),
                   ),
-                );
-              },
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isCompact = constraints.maxWidth < 860;
+
+                        final isEnglish = sessionCtrl?.selectedModule.value ==
+                            PracticeModule.englishConversation;
+
+                        final marqueeText = sessionCtrl != null
+                            ? sessionCtrl.selectedModulesMarqueeText
+                            : 'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart';
+
+                        final defaultQuestion = isEnglish
+                            ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
+                            : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?';
+
+                        final activeQuestion = controller.currentQuestionText.value.isNotEmpty
+                            ? controller.currentQuestionText.value
+                            : defaultQuestion;
+
+                        final defaultRole = isEnglish ? 'Fluency Coach' : 'Technical Interviewer';
+                        final activeRole = controller.interviewerRole.value.isNotEmpty
+                            ? controller.interviewerRole.value
+                            : defaultRole;
+
+                        if (isCompact) {
+                          return SingleChildScrollView(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Column(
+                              children: [
+                                Obx(
+                                  () => InterviewMainPanel(
+                                    selectedModulesText: marqueeText,
+                                    elapsedTimeText: controller.formattedElapsedTimer,
+                                    questionText: controller.currentQuestionText.value.isNotEmpty
+                                        ? controller.currentQuestionText.value
+                                        : activeQuestion,
+                                    interviewerRole: controller.interviewerRole.value.isNotEmpty
+                                        ? controller.interviewerRole.value
+                                        : activeRole,
+                                    questionNumber: controller.questionNumber.value,
+                                    totalQuestions: controller.totalQuestions.value,
+                                    isListening: controller.isListening.value,
+                                    isTranscribing: controller.isTranscribing.value,
+                                    selectedLanguage: controller.stt?.selectedLanguage.value ??
+                                        WhisperLanguage.auto,
+                                    onLanguageChanged: controller.setSttLanguage,
+                                    isModelReady: controller.stt?.isModelReady.value ?? false,
+                                    isDownloadingModel:
+                                        controller.stt?.isDownloadingModel.value ?? false,
+                                    downloadProgress:
+                                        controller.stt?.downloadProgress.value ?? 0.0,
+                                    onDownloadModel: controller.downloadModel,
+                                    onMicToggle: controller.toggleListening,
+                                  ),
+                                ),
+                                AppSpacing.h16,
+                                SizedBox(
+                                  height: 480,
+                                  child: Obx(
+                                    () => InterviewTranscriptPanel(
+                                      isListening: controller.isListening.value,
+                                      isTranscribing: controller.isTranscribing.value,
+                                      messages: controller.transcriptMessages,
+                                      timerText: controller.formattedElapsedTimer,
+                                      onEndSession: controller.endSession,
+                                      onCancelSession: controller.cancelSession,
+                                      isGenerating: controller.isAiGenerating.value,
+                                      onSendMessage: controller.sendUserMessage,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: 6,
+                                child: Obx(
+                                  () => InterviewMainPanel(
+                                    selectedModulesText: marqueeText,
+                                    elapsedTimeText: controller.formattedElapsedTimer,
+                                    questionText: controller.currentQuestionText.value.isNotEmpty
+                                        ? controller.currentQuestionText.value
+                                        : activeQuestion,
+                                    interviewerRole: controller.interviewerRole.value.isNotEmpty
+                                        ? controller.interviewerRole.value
+                                        : activeRole,
+                                    questionNumber: controller.questionNumber.value,
+                                    totalQuestions: controller.totalQuestions.value,
+                                    isListening: controller.isListening.value,
+                                    isTranscribing: controller.isTranscribing.value,
+                                    selectedLanguage: controller.stt?.selectedLanguage.value ??
+                                        WhisperLanguage.auto,
+                                    onLanguageChanged: controller.setSttLanguage,
+                                    isModelReady: controller.stt?.isModelReady.value ?? false,
+                                    isDownloadingModel:
+                                        controller.stt?.isDownloadingModel.value ?? false,
+                                    downloadProgress:
+                                        controller.stt?.downloadProgress.value ?? 0.0,
+                                    onDownloadModel: controller.downloadModel,
+                                    onMicToggle: controller.toggleListening,
+                                  ),
+                                ),
+                              ),
+                              AppSpacing.w20,
+                              SizedBox(
+                                width: constraints.maxWidth > 1200 ? 380 : 320,
+                                child: Obx(
+                                  () => InterviewTranscriptPanel(
+                                    isListening: controller.isListening.value,
+                                    isTranscribing: controller.isTranscribing.value,
+                                    messages: controller.transcriptMessages,
+                                    timerText: controller.formattedElapsedTimer,
+                                    onEndSession: controller.endSession,
+                                    onCancelSession: controller.cancelSession,
+                                    isGenerating: controller.isAiGenerating.value,
+                                    onSendMessage: controller.sendUserMessage,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-        ),
         ),
       ),
     );

@@ -44,22 +44,37 @@ class ProfileDetailsSection extends GetView<ProfileController> {
             // Section Card Header
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text(
-                    'Student Information',
-                    style: AppTypography.sectionTitle.copyWith(
-                      color: primaryTextColor,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Student Information',
+                          style: AppTypography.sectionTitle.copyWith(
+                            color: primaryTextColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Official academic records and enrollment details',
+                          style: AppTypography.cardSubtitle.copyWith(
+                            color: secondaryTextColor,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Official academic records and enrollment details',
-                    style: AppTypography.cardSubtitle.copyWith(
+                  IconButton(
+                    icon: Icon(
+                      Icons.edit_note_rounded,
                       color: secondaryTextColor,
+                      size: 22,
                     ),
+                    tooltip: 'Modify records',
+                    onPressed: controller.openEditProfileDialog,
                   ),
                 ],
               ),

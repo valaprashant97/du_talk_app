@@ -10,19 +10,23 @@ export '../../../data/models/transcript_message.dart';
 class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
   final bool isTranscribing;
+  final bool isGenerating;
   final List<TranscriptMessage>? messages;
   final String? timerText;
   final VoidCallback? onEndSession;
   final VoidCallback? onCancelSession;
+  final ValueChanged<String>? onSendMessage;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
     this.isTranscribing = false,
+    this.isGenerating = false,
     this.messages,
     this.timerText,
     this.onEndSession,
     this.onCancelSession,
+    this.onSendMessage,
   });
 
   @override
@@ -32,6 +36,7 @@ class InterviewTranscriptPanel extends StatefulWidget {
 
 class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _textController = TextEditingController();
   final bool _autoScroll = true;
 
   List<TranscriptMessage> get _messages => widget.messages ?? _defaultMessages;
@@ -85,7 +90,10 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     final messagesChanged =
         (widget.messages?.length ?? 0) != (oldWidget.messages?.length ?? 0);
     if (_autoScroll &&
-        (widget.isListening || widget.isTranscribing || messagesChanged)) {
+        (widget.isListening ||
+            widget.isTranscribing ||
+            widget.isGenerating ||
+            messagesChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
@@ -104,7 +112,15 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
       TtsService.to.stop();
     }
     _scrollController.dispose();
+    _textController.dispose();
     super.dispose();
+  }
+
+  void _handleSend() {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    widget.onSendMessage?.call(text);
+    _textController.clear();
   }
 
   @override
@@ -119,7 +135,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
         ? AppColors.darkTextSecondary
         : AppColors.lightTextSecondary;
 
-    final showBubble = widget.isListening || widget.isTranscribing;
+    final showLiveBubble = widget.isListening || widget.isTranscribing;
+    final showThinkingBubble = widget.isGenerating;
+    final extraCount = (showLiveBubble ? 1 : 0) + (showThinkingBubble ? 1 : 0);
 
     return Container(
       decoration: BoxDecoration(
@@ -147,18 +165,127 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   horizontal: AppSpacing.lg,
                   vertical: AppSpacing.md,
                 ),
-                itemCount: _messages.length + (showBubble ? 1 : 0),
+                itemCount: _messages.length + extraCount,
                 itemBuilder: (context, index) {
                   if (index < _messages.length) {
                     final message = _messages[index];
                     return _TranscriptBubble(message: message, isDark: isDark);
-                  } else {
+                  } else if (showLiveBubble && index == _messages.length) {
                     return _LiveTranscriptionBubble(
                       isDark: isDark,
                       isTranscribing: widget.isTranscribing,
                     );
+                  } else {
+                    return _AiThinkingBubble(isDark: isDark);
                   }
                 },
+              ),
+            ),
+          ),
+
+          if (widget.onSendMessage != null)
+            _buildTextInputBar(
+              isDark,
+              borderColor,
+              primaryTextColor,
+              secondaryTextColor,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextInputBar(
+    bool isDark,
+    Color borderColor,
+    Color primaryTextColor,
+    Color secondaryTextColor,
+  ) {
+    final isBlocked = widget.isTranscribing || widget.isGenerating;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : AppColors.lightSurface,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppSpacing.radiusMd),
+        ),
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _textController,
+              enabled: !isBlocked,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _handleSend(),
+              style: TextStyle(
+                fontSize: 13,
+                color: primaryTextColor,
+              ),
+              decoration: InputDecoration(
+                hintText: widget.isTranscribing
+                    ? 'Transcribing speech...'
+                    : (widget.isGenerating
+                        ? 'AI is formulating next question...'
+                        : 'Type your answer...'),
+                hintStyle: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                ),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  borderSide: BorderSide(
+                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: 'Send Answer',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: isBlocked ? null : _handleSend,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: isBlocked
+                        ? (isDark ? AppColors.darkActiveItemBg : Colors.grey.shade300)
+                        : (isDark ? AppColors.primaryLight : AppColors.primary),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.arrow_upward_rounded,
+                      size: 18,
+                      color: isBlocked
+                          ? Colors.grey
+                          : (isDark ? AppColors.darkBackground : Colors.white),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -509,7 +636,7 @@ class _LiveTranscriptionBubble extends StatelessWidget {
         ? (isDark ? AppColors.primaryLight : AppColors.primary)
         : AppColors.error;
     final headerTitle = isTranscribing ? 'Transcribing...' : 'Listening...';
-    final statusText = isTranscribing ? 'Processing...' : 'Listening...';
+    final statusText = isTranscribing ? 'Processing speech...' : 'Listening...';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -564,6 +691,86 @@ class _LiveTranscriptionBubble extends StatelessWidget {
                     Flexible(
                       child: Text(
                         statusText,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontStyle: FontStyle.italic,
+                          color: themeColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiThinkingBubble extends StatelessWidget {
+  final bool isDark;
+
+  const _AiThinkingBubble({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeColor = isDark ? AppColors.primaryLight : AppColors.primary;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  'DuTalk AI',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: themeColor,
+                  ),
+                ),
+              ),
+              Container(
+                constraints: const BoxConstraints(maxWidth: 320),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: themeColor.withValues(alpha: 0.08),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(AppSpacing.radiusMd),
+                    topRight: Radius.circular(AppSpacing.radiusMd),
+                    bottomLeft: Radius.circular(2),
+                    bottomRight: Radius.circular(AppSpacing.radiusMd),
+                  ),
+                  border: Border.all(
+                    color: themeColor.withValues(alpha: 0.25),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(themeColor),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Thinking of next question...',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontStyle: FontStyle.italic,
