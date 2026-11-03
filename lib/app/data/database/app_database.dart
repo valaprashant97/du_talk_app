@@ -94,7 +94,19 @@ class AppDatabase {
       },
       onCreate: (db, version) async {
         await _createTables(db);
-        await seedDefaultData(db);
+        await seedDefaultData(db, seedDemoSessions: inMemory || isTest);
+      },
+      onOpen: (db) async {
+        // Automatically purge dummy sessions from persistent local user database
+        if (!inMemory && !isTest) {
+          try {
+            await db.delete(
+              DatabaseConstants.tableChatSessions,
+              where:
+                  "${DatabaseConstants.colSessionId} IN ('chat_1', 'chat_2', 'chat_3', 'chat_4', 'chat_5')",
+            );
+          } catch (_) {}
+        }
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         // Migration hooks for future versions
@@ -145,7 +157,10 @@ class AppDatabase {
   }
 
   /// Seeds default application data (Student Profile, Seed Sessions, Default Transcripts, App Settings).
-  Future<void> seedDefaultData(Database database) async {
+  Future<void> seedDefaultData(
+    Database database, {
+    bool seedDemoSessions = true,
+  }) async {
     await database.transaction((txn) async {
       // 1. Seed Student Profile
       await txn.insert(
@@ -161,174 +176,177 @@ class AppDatabase {
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
 
-      // 2. Seed Initial Realistic Practice Sessions
-      final now = DateTime.now();
-      final seedSessions = [
-        ChatSessionItem(
-          id: 'chat_1',
-          title: 'Flutter Developer Interview',
-          module: PracticeModule.mockInterview,
-          updatedAt: now.subtract(const Duration(minutes: 15)),
-          startTime: now.subtract(const Duration(minutes: 32)),
-          endTime: now.subtract(const Duration(minutes: 15)),
-          score: 79,
-          messageCount: 18,
-          summary:
-              'Demonstrated good technical knowledge in Flutter and state management with clear, relevant responses.',
-          strengths: const [
-            'Good technical knowledge',
-            'Relevant answers',
-            'Clear problem-solving approach',
-          ],
-          areasToImprove: const [
-            'Improve answer structure with STAR method',
-            'Give more concise responses on edge cases',
-          ],
-        ),
-        ChatSessionItem(
-          id: 'chat_2',
-          title: 'Daily Life Conversation',
-          module: PracticeModule.englishConversation,
-          updatedAt: now.subtract(const Duration(hours: 2)),
-          startTime: now.subtract(const Duration(hours: 2, minutes: 20)),
-          endTime: now.subtract(const Duration(hours: 2)),
-          score: 86,
-          messageCount: 20,
-          summary:
-              'Spoke with great confidence, natural conversational pacing, and strong comprehension on daily topics.',
-          strengths: const [
-            'Good speaking confidence',
-            'Clear sentence formation',
-            'Natural conversational rhythm',
-          ],
-          areasToImprove: const [
-            'Reduce filler words',
-            'Improve vocabulary variety',
-          ],
-        ),
-        ChatSessionItem(
-          id: 'chat_3',
-          title: 'HR Behavioral Round',
-          module: PracticeModule.mockInterview,
-          updatedAt: now.subtract(const Duration(days: 1)),
-          startTime: now.subtract(const Duration(days: 1, minutes: 45)),
-          endTime: now.subtract(const Duration(days: 1)),
-          score: 83,
-          messageCount: 14,
-          summary:
-              'Polite and professional delivery with solid situational reasoning. Clear articulation of career goals.',
-          strengths: const [
-            'Professional composure and polite demeanor',
-            'Strong alignment with team collaboration values',
-          ],
-          areasToImprove: const [
-            'Highlight quantifiable achievements from past projects',
-            'Structure responses with succinct conclusions',
-          ],
-        ),
-        ChatSessionItem(
-          id: 'chat_4',
-          title: 'Casual Conversation & Idioms',
-          module: PracticeModule.englishConversation,
-          updatedAt: now.subtract(const Duration(days: 2)),
-          startTime: now.subtract(const Duration(days: 2, minutes: 15)),
-          endTime: now.subtract(const Duration(days: 2)),
-          score: 88,
-          messageCount: 16,
-          summary:
-              'Excellent spontaneous conversational flow with accurate idioms and active listening comprehension.',
-          strengths: const [
-            'Expressive conversational tone and rich vocabulary',
-            'High listening comprehension and natural inflection',
-          ],
-          areasToImprove: const [
-            'Watch subtle subject-verb agreement in fast speech',
-          ],
-        ),
-        ChatSessionItem(
-          id: 'chat_5',
-          title: 'Full-Stack System Design Mock',
-          module: PracticeModule.mockInterview,
-          updatedAt: now.subtract(const Duration(days: 4)),
-          startTime: now.subtract(const Duration(days: 4, minutes: 50)),
-          endTime: now.subtract(const Duration(days: 4)),
-          score: 77,
-          messageCount: 22,
-          summary:
-              'Good high-level architectural insight with structured breakdown of system components and caching layers.',
-          strengths: const [
-            'Logical system decomposition and data modeling',
-            'Confident articulation of trade-offs',
-          ],
-          areasToImprove: const [
-            'Detail microservice failover and telemetry metrics',
-            'Manage time allocation across high-level vs deep-dive',
-          ],
-        ),
-      ];
-
-      for (final session in seedSessions) {
-        await txn.insert(
-          DatabaseConstants.tableChatSessions,
-          session.toMap(),
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
-      }
-
-      // 3. Seed Transcript Messages for chat_1
-      const seedMessages = [
-        TranscriptMessage(
-          id: 'chat1_msg_1',
-          isAi: true,
-          senderName: 'DuTalk AI',
-          text:
-              'Hello! Welcome to your technical interview for the Senior Flutter Developer position. Let\'s start with your architectural experience. What design patterns do you usually prefer in complex Flutter apps?',
-          timestamp: '10:21 AM',
-        ),
-        TranscriptMessage(
-          id: 'chat1_msg_2',
-          isAi: false,
-          senderName: 'You',
-          text:
-              'Hi! Thanks for having me. I usually advocate for Clean Architecture combined with BLoC or GetX depending on project scale. We strictly separate the domain, data, and presentation layers to maintain testability and modularity.',
-          timestamp: '10:22 AM',
-        ),
-        TranscriptMessage(
-          id: 'chat1_msg_3',
-          isAi: true,
-          senderName: 'DuTalk AI',
-          text:
-              'That makes complete sense. How do you approach asynchronous error handling and state propagation across those distinct layers?',
-          timestamp: '10:23 AM',
-        ),
-        TranscriptMessage(
-          id: 'chat1_msg_4',
-          isAi: false,
-          senderName: 'You',
-          text:
-              'In the domain layer, we return Either types or custom Result objects from functional programming. That way, failures are treated as first-class return types rather than uncaught exceptions.',
-          timestamp: '10:23 AM',
-        ),
-        TranscriptMessage(
-          id: 'chat1_msg_5',
-          isAi: true,
-          senderName: 'DuTalk AI',
-          text:
-              'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?',
-          timestamp: '10:24 AM',
-        ),
-      ];
-
-      int timeOffset = 1000;
-      for (final msg in seedMessages) {
-        await txn.insert(
-          DatabaseConstants.tableTranscriptMessages,
-          msg.toMap(
-            sessionId: 'chat_1',
-            createdAt: now.millisecondsSinceEpoch - 100000 + (timeOffset += 1000),
+      // 2. Seed Initial Practice Sessions (Used in isolated unit/integration tests)
+      if (seedDemoSessions) {
+        final now = DateTime.now();
+        final seedSessions = [
+          ChatSessionItem(
+            id: 'chat_1',
+            title: 'Flutter Developer Interview',
+            module: PracticeModule.mockInterview,
+            updatedAt: now.subtract(const Duration(minutes: 15)),
+            startTime: now.subtract(const Duration(minutes: 32)),
+            endTime: now.subtract(const Duration(minutes: 15)),
+            score: 79,
+            messageCount: 18,
+            summary:
+                'Demonstrated good technical knowledge in Flutter and state management with clear, relevant responses.',
+            strengths: const [
+              'Good technical knowledge',
+              'Relevant answers',
+              'Clear problem-solving approach',
+            ],
+            areasToImprove: const [
+              'Improve answer structure with STAR method',
+              'Give more concise responses on edge cases',
+            ],
           ),
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
+          ChatSessionItem(
+            id: 'chat_2',
+            title: 'Daily Life Conversation',
+            module: PracticeModule.englishConversation,
+            updatedAt: now.subtract(const Duration(hours: 2)),
+            startTime: now.subtract(const Duration(hours: 2, minutes: 20)),
+            endTime: now.subtract(const Duration(hours: 2)),
+            score: 86,
+            messageCount: 20,
+            summary:
+                'Spoke with great confidence, natural conversational pacing, and strong comprehension on daily topics.',
+            strengths: const [
+              'Good speaking confidence',
+              'Clear sentence formation',
+              'Natural conversational rhythm',
+            ],
+            areasToImprove: const [
+              'Reduce filler words',
+              'Improve vocabulary variety',
+            ],
+          ),
+          ChatSessionItem(
+            id: 'chat_3',
+            title: 'HR Behavioral Round',
+            module: PracticeModule.mockInterview,
+            updatedAt: now.subtract(const Duration(days: 1)),
+            startTime: now.subtract(const Duration(days: 1, minutes: 45)),
+            endTime: now.subtract(const Duration(days: 1)),
+            score: 83,
+            messageCount: 14,
+            summary:
+                'Polite and professional delivery with solid situational reasoning. Clear articulation of career goals.',
+            strengths: const [
+              'Professional composure and polite demeanor',
+              'Strong alignment with team collaboration values',
+            ],
+            areasToImprove: const [
+              'Highlight quantifiable achievements from past projects',
+              'Structure responses with succinct conclusions',
+            ],
+          ),
+          ChatSessionItem(
+            id: 'chat_4',
+            title: 'Casual Conversation & Idioms',
+            module: PracticeModule.englishConversation,
+            updatedAt: now.subtract(const Duration(days: 2)),
+            startTime: now.subtract(const Duration(days: 2, minutes: 15)),
+            endTime: now.subtract(const Duration(days: 2)),
+            score: 88,
+            messageCount: 16,
+            summary:
+                'Excellent spontaneous conversational flow with accurate idioms and active listening comprehension.',
+            strengths: const [
+              'Expressive conversational tone and rich vocabulary',
+              'High listening comprehension and natural inflection',
+            ],
+            areasToImprove: const [
+              'Watch subtle subject-verb agreement in fast speech',
+            ],
+          ),
+          ChatSessionItem(
+            id: 'chat_5',
+            title: 'Full-Stack System Design Mock',
+            module: PracticeModule.mockInterview,
+            updatedAt: now.subtract(const Duration(days: 4)),
+            startTime: now.subtract(const Duration(days: 4, minutes: 50)),
+            endTime: now.subtract(const Duration(days: 4)),
+            score: 77,
+            messageCount: 22,
+            summary:
+                'Good high-level architectural insight with structured breakdown of system components and caching layers.',
+            strengths: const [
+              'Logical system decomposition and data modeling',
+              'Confident articulation of trade-offs',
+            ],
+            areasToImprove: const [
+              'Detail microservice failover and telemetry metrics',
+              'Manage time allocation across high-level vs deep-dive',
+            ],
+          ),
+        ];
+
+        for (final session in seedSessions) {
+          await txn.insert(
+            DatabaseConstants.tableChatSessions,
+            session.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        }
+
+        // 3. Seed Transcript Messages for chat_1 in test runs
+        const seedMessages = [
+          TranscriptMessage(
+            id: 'chat1_msg_1',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Hello! Welcome to your technical interview for the Senior Flutter Developer position. Let\'s start with your architectural experience. What design patterns do you usually prefer in complex Flutter apps?',
+            timestamp: '10:21 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat1_msg_2',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'Hi! Thanks for having me. I usually advocate for Clean Architecture combined with BLoC or GetX depending on project scale. We strictly separate the domain, data, and presentation layers to maintain testability and modularity.',
+            timestamp: '10:22 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat1_msg_3',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'That makes complete sense. How do you approach asynchronous error handling and state propagation across those distinct layers?',
+            timestamp: '10:23 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat1_msg_4',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'In the domain layer, we return Either types or custom Result objects from functional programming. That way, failures are treated as first-class return types rather than uncaught exceptions.',
+            timestamp: '10:23 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat1_msg_5',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?',
+            timestamp: '10:24 AM',
+          ),
+        ];
+
+        int timeOffset = 1000;
+        for (final msg in seedMessages) {
+          await txn.insert(
+            DatabaseConstants.tableTranscriptMessages,
+            msg.toMap(
+              sessionId: 'chat_1',
+              createdAt:
+                  now.millisecondsSinceEpoch - 100000 + (timeOffset += 1000),
+            ),
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        }
       }
 
       // 4. Seed Default Settings

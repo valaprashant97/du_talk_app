@@ -88,6 +88,14 @@ class AppDatabaseService extends GetxService {
     return await chatSessionDao.countSessions();
   }
 
+  Future<List<ChatSessionItem>> getSessionsForYear(int year) async {
+    return await chatSessionDao.getSessionsForYear(year);
+  }
+
+  Future<int> purgeDummySessions() async {
+    return await chatSessionDao.purgeDummySessions();
+  }
+
   // --- Transcript Operations ---
   Future<List<TranscriptMessage>> getTranscriptMessages(String sessionId) async {
     return await transcriptDao.getMessagesBySessionId(sessionId);
