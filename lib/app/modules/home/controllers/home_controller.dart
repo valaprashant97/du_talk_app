@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
@@ -127,6 +131,43 @@ class HomeController extends GetxController {
   ].obs;
 
   final RxnString activeChatId = RxnString();
+  final RxBool isLoadingSessions = false.obs;
+
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  @override
+  void onInit() {
+    super.onInit();
+    _loadSessionsFromDb();
+  }
+
+  /// Asynchronously syncs sessions with SQLite database.
+  Future<void> _loadSessionsFromDb() async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final sessions =
+          await AppDatabase.instance.chatSessionDao.getAllSessions();
+      if (sessions.isNotEmpty) {
+        recentChats.assignAll(sessions);
+      }
+    } catch (e) {
+      debugPrint('[HomeController] Note syncing sessions from SQLite: $e');
+    }
+  }
+
+  /// Public method to reload sessions from SQLite anytime.
+  Future<void> reloadSessionsFromDatabase() async {
+    isLoadingSessions.value = true;
+    try {
+      await _loadSessionsFromDb();
+    } finally {
+      isLoadingSessions.value = false;
+    }
+  }
 
   void selectChat(String id) {
     activeChatId.value = id;
@@ -154,21 +195,69 @@ class HomeController extends GetxController {
     if (activeChatId.value == id) {
       activeChatId.value = null;
     }
+    _deleteSessionFromDb(id);
+  }
+
+  Future<void> _deleteSessionFromDb(String id) async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.chatSessionDao.deleteSession(id);
+    } catch (e) {
+      debugPrint('[HomeController] Note deleting session from SQLite: $e');
+    }
   }
 
   void renameChat(String id, String newTitle) {
     final index = recentChats.indexWhere((chat) => chat.id == id);
     if (index != -1) {
-      recentChats[index] = recentChats[index].copyWith(
+      final updated = recentChats[index].copyWith(
         title: newTitle.trim(),
         updatedAt: DateTime.now(),
       );
+      recentChats[index] = updated;
+      _renameSessionInDb(id, newTitle.trim(), updated.updatedAt);
+    }
+  }
+
+  Future<void> _renameSessionInDb(
+    String id,
+    String newTitle,
+    DateTime updatedAt,
+  ) async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.chatSessionDao.renameSession(
+        id,
+        newTitle,
+        updatedAt: updatedAt,
+      );
+    } catch (e) {
+      debugPrint('[HomeController] Note renaming session in SQLite: $e');
     }
   }
 
   void addChatSession(ChatSessionItem session) {
     recentChats.insert(0, session);
     activeChatId.value = session.id;
+    _saveSessionToDb(session);
+  }
+
+  Future<void> _saveSessionToDb(ChatSessionItem session) async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.chatSessionDao.insertSession(session);
+    } catch (e) {
+      debugPrint('[HomeController] Note saving session to SQLite: $e');
+    }
   }
 
   void changeTab(SidebarTab tab) {

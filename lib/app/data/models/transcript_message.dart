@@ -49,6 +49,36 @@ class TranscriptMessage {
     );
   }
 
+  Map<String, dynamic> toMap({String? sessionId, int? createdAt}) {
+    final map = <String, dynamic>{
+      'id': id,
+      'is_ai': isAi ? 1 : 0,
+      'sender_name': senderName,
+      'text': text,
+      'timestamp': timestamp,
+      'created_at': createdAt ?? DateTime.now().millisecondsSinceEpoch,
+    };
+    if (sessionId != null) {
+      map['session_id'] = sessionId;
+    }
+    return map;
+  }
+
+  factory TranscriptMessage.fromMap(Map<String, dynamic> map) {
+    final rawIsAi = map['is_ai'] ?? map['isAi'];
+    final bool isAiBool = rawIsAi is int
+        ? rawIsAi == 1
+        : (rawIsAi is bool ? rawIsAi : rawIsAi.toString() == 'true');
+
+    return TranscriptMessage(
+      id: (map['id'] ?? '').toString(),
+      isAi: isAiBool,
+      senderName: (map['sender_name'] ?? map['senderName'] ?? '').toString(),
+      text: (map['text'] ?? '').toString(),
+      timestamp: (map['timestamp'] ?? '').toString(),
+    );
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
