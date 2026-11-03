@@ -15,6 +15,7 @@ import '../../../data/models/chat_session_item.dart';
 import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
+import '../../profile/controllers/profile_controller.dart';
 import '../../session/controllers/session_controller.dart';
 import '../../../services/ai_service.dart';
 import '../../../services/transcript_evaluator.dart';
@@ -747,6 +748,9 @@ class InterviewSessionController extends GetxController {
       );
 
       HomeController.to.addChatSession(sessionItem);
+      if (Get.isRegistered<ProfileController>()) {
+        ProfileController.to.onSessionCompleted(sessionItem);
+      }
       _persistCompleteSession(sessionItem, evaluation);
     }
 
