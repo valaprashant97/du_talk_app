@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../data/enums/practice_enums.dart';
+import '../../../data/database/app_database.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
@@ -80,7 +81,40 @@ class InterviewSessionController extends GetxController {
   void onInit() {
     super.onInit();
     _syncLanguageWithSessionSettings();
+    _loadTranscriptsFromDbIfAvailable();
     startSession();
+  }
+
+  Future<void> _loadTranscriptsFromDbIfAvailable() async {
+    if (!kIsWeb &&
+        Platform.environment.containsKey('FLUTTER_TEST') &&
+        !AppDatabase.instance.isInitialized) {
+      return;
+    }
+    final args = Get.arguments;
+    String? sessionId;
+    if (args is Map && args['sessionId'] != null) {
+      sessionId = args['sessionId'] as String;
+    } else if (args is ChatSessionItem) {
+      sessionId = args.id;
+    } else if (Get.isRegistered<HomeController>() &&
+        HomeController.to.activeChatId.value != null) {
+      sessionId = HomeController.to.activeChatId.value;
+    }
+    if (sessionId == null) return;
+
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final loaded = await AppDatabase.instance.transcriptMessageDao
+          .getMessagesBySessionId(sessionId);
+      if (loaded.isNotEmpty) {
+        transcriptMessages.assignAll(loaded);
+      }
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Note loading transcripts: $e');
+    }
   }
 
   void _syncLanguageWithSessionSettings() {
@@ -480,20 +514,45 @@ class InterviewSessionController extends GetxController {
         updatedAt: now,
         startTime: sessionStartTime.value,
         endTime: now,
+        messageCount: transcriptMessages.length,
       );
 
       HomeController.to.addChatSession(sessionItem);
+      _persistTranscripts(sessionItem.id);
+    }
+
+    final navigationArgs = <String, dynamic>{
+      'startTime': sessionStartTime.value,
+      'endTime': now,
+      'duration': elapsedDuration.value,
+    };
+    if (sessionItem != null) {
+      navigationArgs['session'] = sessionItem;
     }
 
     Get.toNamed(
       AppRoutes.reviewFeedback,
-      arguments: {
-        if (sessionItem != null) 'session': sessionItem,
-        'startTime': sessionStartTime.value,
-        'endTime': now,
-        'duration': elapsedDuration.value,
-      },
+      arguments: navigationArgs,
     );
+  }
+
+  Future<void> _persistTranscripts(String sessionId) async {
+    if (!kIsWeb &&
+        Platform.environment.containsKey('FLUTTER_TEST') &&
+        !AppDatabase.instance.isInitialized) {
+      return;
+    }
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.transcriptMessageDao.insertMessages(
+        sessionId,
+        transcriptMessages.toList(),
+      );
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Note saving transcripts to SQLite: $e');
+    }
   }
 
   @override

@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
 import 'package:contribution_heatmap/contribution_heatmap.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import '../../../data/database/app_database.dart';
 import '../../home/controllers/home_controller.dart';
 import '../models/profile_model.dart';
 
@@ -27,6 +30,50 @@ class ProfileController extends GetxController {
   // --- HEATMAP STATE & CALCULATIONS ---
   final Rxn<DateTime> selectedDate = Rxn<DateTime>();
   final RxInt selectedCount = 0.obs;
+
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  @override
+  void onInit() {
+    super.onInit();
+    _loadProfileFromDb();
+  }
+
+  /// Asynchronously loads stored profile from SQLite database.
+  Future<void> _loadProfileFromDb() async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final loaded = await AppDatabase.instance.userProfileDao.getProfile();
+      if (loaded != null) {
+        profile.value = loaded;
+      }
+    } catch (e) {
+      debugPrint('[ProfileController] Note loading profile from SQLite: $e');
+    }
+  }
+
+  /// Updates profile in memory and persists change to SQLite.
+  Future<void> updateProfile(ProfileModel updated) async {
+    profile.value = updated;
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.userProfileDao.insertOrUpdateProfile(updated);
+    } catch (e) {
+      debugPrint('[ProfileController] Note updating profile in SQLite: $e');
+    }
+  }
+
+  /// Reloads profile from SQLite database.
+  Future<void> reloadProfileFromDatabase() async {
+    await _loadProfileFromDb();
+  }
 
   /// Full calendar year: January 1 to December 31
   DateTime get maxDate {
