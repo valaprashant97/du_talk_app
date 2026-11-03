@@ -314,191 +314,385 @@ class ProfileController extends GetxController {
     final context = Get.context;
     final isDark = context != null ? AppColors.isDark(context) : false;
 
+    final cardBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final primaryTextColor =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final secondaryTextColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final inputFillColor = isDark ? AppColors.darkCard : AppColors.lightCard;
+    final iconColor = isDark ? AppColors.primaryLight : AppColors.primary;
+
+    InputDecoration buildDecoration({
+      required String label,
+      required IconData icon,
+    }) {
+      return InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: secondaryTextColor,
+        ),
+        prefixIcon: Icon(
+          icon,
+          size: 19,
+          color: iconColor,
+        ),
+        filled: true,
+        fillColor: inputFillColor,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          borderSide: BorderSide(color: borderColor, width: 1),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          borderSide: BorderSide(color: borderColor, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          borderSide: BorderSide(
+            color: isDark ? AppColors.primaryLight : AppColors.primary,
+            width: 1.5,
+          ),
+        ),
+      );
+    }
+
     Get.dialog(
       Dialog(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          side: BorderSide(color: borderColor, width: 1),
         ),
-        backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        backgroundColor: cardBg,
+        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Dialog Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: (isDark
+                                ? AppColors.primaryLight
+                                : AppColors.primary)
+                            .withValues(alpha: isDark ? 0.15 : 0.08),
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusSm),
+                        border: Border.all(
+                          color: (isDark
+                                  ? AppColors.primaryLight
+                                  : AppColors.primary)
+                              .withValues(alpha: isDark ? 0.3 : 0.15),
+                          width: 1,
+                        ),
+                      ),
+                      child: Icon(
                         Icons.badge_outlined,
                         color:
                             isDark ? AppColors.primaryLight : AppColors.primary,
-                        size: 24,
+                        size: 20,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Student Academic Profile',
+                    ),
+                    AppSpacing.w12,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Student Academic Profile',
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                              color: primaryTextColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Modify academic records and student identification.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: secondaryTextColor,
+                        size: 20,
+                      ),
+                      tooltip: 'Close',
+                      onPressed: () => Get.back(),
+                    ),
+                  ],
+                ),
+              ),
+
+              Divider(height: 1, thickness: 1, color: borderColor),
+
+              // Dialog Form Inputs
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 18,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Full Name
+                      TextField(
+                        controller: nameCtrl,
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? AppColors.darkTextPrimary
-                              : AppColors.lightTextPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: primaryTextColor,
+                        ),
+                        decoration: buildDecoration(
+                          label: 'Full Name',
+                          icon: Icons.person_outline_rounded,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Programme & Semester
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextField(
+                              controller: progCtrl,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: primaryTextColor,
+                              ),
+                              decoration: buildDecoration(
+                                label: 'Programme',
+                                icon: Icons.school_outlined,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            flex: 1,
+                            child: TextField(
+                              controller: semCtrl,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: primaryTextColor,
+                              ),
+                              decoration: buildDecoration(
+                                label: 'Semester',
+                                icon: Icons.auto_stories_outlined,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Batch & Roll No.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: batchCtrl,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: primaryTextColor,
+                              ),
+                              decoration: buildDecoration(
+                                label: 'Batch',
+                                icon: Icons.group_work_outlined,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: TextField(
+                              controller: rollCtrl,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: primaryTextColor,
+                              ),
+                              decoration: buildDecoration(
+                                label: 'Roll No',
+                                icon: Icons.format_list_numbered_rounded,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Enrollment Number
+                      TextField(
+                        controller: enCtrl,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: primaryTextColor,
+                        ),
+                        decoration: buildDecoration(
+                          label: 'Enrollment Number',
+                          icon: Icons.badge_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Email Address
+                      TextField(
+                        controller: emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: primaryTextColor,
+                        ),
+                        decoration: buildDecoration(
+                          label: 'Email Address',
+                          icon: Icons.mail_outline_rounded,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Phone Number
+                      TextField(
+                        controller: phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: primaryTextColor,
+                        ),
+                        decoration: buildDecoration(
+                          label: 'Phone Number',
+                          icon: Icons.phone_outlined,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Modify academic records and student identification.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Full Name',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: TextField(
-                          controller: progCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Programme',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                ),
+              ),
+
+              Divider(height: 1, thickness: 1, color: borderColor),
+
+              // Dialog Action Buttons
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => Get.back(),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: secondaryTextColor,
+                        side: BorderSide(color: borderColor, width: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusSm),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        flex: 1,
-                        child: TextField(
-                          controller: semCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Semester',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: batchCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Batch',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: TextField(
-                          controller: rollCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Roll No',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: enCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Enrollment Number',
-                      border: OutlineInputBorder(),
-                      isDense: true,
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone Number',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                      prefixIcon: Icon(Icons.phone_outlined, size: 20),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Get.back(),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      OutlinedButton(
-                        onPressed: () {
-                          final trimmedName = nameCtrl.text.trim();
-                          if (trimmedName.isEmpty) {
-                            Get.snackbar(
-                              'Validation',
-                              'Full Name cannot be empty.',
-                              snackPosition: SnackPosition.BOTTOM,
-                            );
-                            return;
-                          }
-                          final updated = ProfileModel(
-                            fullName: trimmedName,
-                            programme: progCtrl.text.trim(),
-                            semester: semCtrl.text.trim(),
-                            batch: batchCtrl.text.trim(),
-                            rollNo: rollCtrl.text.trim(),
-                            enrollmentNo: enCtrl.text.trim(),
-                            email: emailCtrl.text.trim(),
-                            phoneNumber: phoneCtrl.text.trim(),
-                          );
-                          updateProfile(updated);
-                          Get.back();
+                    const SizedBox(width: AppSpacing.sm),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        final trimmedName = nameCtrl.text.trim();
+                        if (trimmedName.isEmpty) {
                           Get.snackbar(
-                            'Profile',
-                            'Academic profile updated successfully.',
+                            'Validation',
+                            'Full Name cannot be empty.',
                             snackPosition: SnackPosition.BOTTOM,
                           );
-                        },
-                        child: const Text('Confirm'),
+                          return;
+                        }
+                        final updated = ProfileModel(
+                          fullName: trimmedName,
+                          programme: progCtrl.text.trim(),
+                          semester: semCtrl.text.trim(),
+                          batch: batchCtrl.text.trim(),
+                          rollNo: rollCtrl.text.trim(),
+                          enrollmentNo: enCtrl.text.trim(),
+                          email: emailCtrl.text.trim(),
+                          phoneNumber: phoneCtrl.text.trim(),
+                        );
+                        updateProfile(updated);
+                        Get.back();
+                        Get.snackbar(
+                          'Profile',
+                          'Academic profile updated successfully.',
+                          snackPosition: SnackPosition.BOTTOM,
+                        );
+                      },
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text(
+                        'Confirm',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ],
-                  ),
-                ],
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isDark
+                            ? AppColors.darkActiveItemBg
+                            : AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        side: BorderSide(
+                          color: isDark
+                              ? AppColors.darkBorderSelected
+                              : AppColors.primary,
+                          width: 1,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusSm),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
