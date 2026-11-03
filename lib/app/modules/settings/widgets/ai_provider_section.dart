@@ -48,10 +48,6 @@ class AiProviderSection extends GetView<SettingsController> {
                     context,
                     label: 'Base URL',
                     helper: 'Default: http://localhost:11434',
-                    onReset: () {
-                      controller.ollamaBaseUrlController.text =
-                          AiProvider.ollama.defaultBaseUrl;
-                    },
                   ),
                   const SizedBox(height: 6),
                   _buildTextField(
@@ -62,35 +58,11 @@ class AiProviderSection extends GetView<SettingsController> {
                   ),
                   AppSpacing.h16,
 
-                  // Model Name Row with Fetch Button
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildFieldLabel(
-                          context,
-                          label: 'Model Name',
-                          helper: 'Enter or select local model (e.g. llama3.2, mistral, deepseek-r1)',
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: (controller.aiService?.isFetchingModels.value ?? false)
-                            ? null
-                            : () => controller.fetchAiModels(),
-                        icon: (controller.aiService?.isFetchingModels.value ?? false)
-                            ? const SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 14),
-                        label: const Text('Fetch Models', style: TextStyle(fontSize: 12)),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        ),
-                      ),
-                    ],
+                  // Model Name Field
+                  _buildFieldLabel(
+                    context,
+                    label: 'Model Name',
+                    helper: 'Enter or select local model (e.g. llama3.2, mistral, deepseek-r1)',
                   ),
                   const SizedBox(height: 6),
                   _buildTextField(
@@ -198,48 +170,30 @@ class AiProviderSection extends GetView<SettingsController> {
     BuildContext context, {
     required String label,
     required String helper,
-    VoidCallback? onReset,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                ),
-              ),
-              Text(
-                helper,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                ),
-              ),
-            ],
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
           ),
         ),
-        if (onReset != null) ...[
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: onReset,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            ),
-            child: const Text('Reset', style: TextStyle(fontSize: 11)),
+        Text(
+          helper,
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
           ),
-        ],
+        ),
       ],
     );
   }

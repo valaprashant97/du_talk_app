@@ -7,6 +7,8 @@ import 'package:du_talk_app/app/modules/session/controllers/session_controller.d
 import 'package:du_talk_app/app/modules/interview_session/controllers/interview_session_controller.dart';
 import 'package:du_talk_app/app/modules/interview_session/views/interview_session_view.dart';
 import 'package:du_talk_app/app/modules/interview_session/widgets/interview_transcript_panel.dart';
+import 'package:du_talk_app/app/modules/review_feedback/views/review_feedback_view.dart';
+import 'package:du_talk_app/app/routes/app_pages.dart';
 
 void main() {
   setUp(() {
@@ -163,8 +165,9 @@ void main() {
       Get.put<InterviewSessionController>(interviewController);
 
       await tester.pumpWidget(
-        const GetMaterialApp(
-          home: InterviewSessionView(),
+        GetMaterialApp(
+          getPages: AppPages.routes,
+          home: const InterviewSessionView(),
         ),
       );
       await tester.pump();
@@ -246,8 +249,9 @@ void main() {
       Get.put<InterviewSessionController>(interviewController);
 
       await tester.pumpWidget(
-        const GetMaterialApp(
-          home: InterviewSessionView(),
+        GetMaterialApp(
+          getPages: AppPages.routes,
+          home: const InterviewSessionView(),
         ),
       );
       await tester.pump();
@@ -265,10 +269,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Dialog dismissed, session saved to recent chats, navigated to Progress tab
+      // Dialog dismissed, session saved to recent chats, navigated to Review & Feedback
       expect(find.text('End Session?'), findsNothing);
       expect(homeController.recentChats.length, equals(countBefore + 1));
-      expect(homeController.selectedTab.value, equals(SidebarTab.progress));
+      expect(find.byType(ReviewFeedbackView), findsOneWidget);
     });
   });
 }
