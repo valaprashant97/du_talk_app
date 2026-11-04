@@ -87,10 +87,6 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                             ? controller.interviewerRole.value
                             : defaultRole;
 
-                        final defaultQuestion = isEnglish
-                            ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
-                            : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?';
-
                         if (isCompact) {
                           return SingleChildScrollView(
                             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -100,14 +96,21 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                                   () {
                                     final activeQuestion = controller.currentQuestionText.value.isNotEmpty
                                         ? controller.currentQuestionText.value
-                                        : (controller.latestAiQuestion.isNotEmpty
-                                            ? controller.latestAiQuestion
-                                            : defaultQuestion);
+                                        : controller.latestAiQuestion;
+
+                                    final isLoadingQuestion = controller.isAiGenerating.value ||
+                                        (activeQuestion.isEmpty &&
+                                            controller.questionErrorMessage.value.isEmpty);
 
                                     return InterviewMainPanel(
                                       selectedModulesText: marqueeText,
                                       elapsedTimeText: controller.formattedElapsedTimer,
                                       questionText: activeQuestion,
+                                      isLoadingQuestion: isLoadingQuestion,
+                                      questionErrorMessage: controller.questionErrorMessage.value.isNotEmpty
+                                          ? controller.questionErrorMessage.value
+                                          : null,
+                                      onRetryQuestion: controller.retryQuestion,
                                       interviewerRole: controller.interviewerRole.value.isNotEmpty
                                           ? controller.interviewerRole.value
                                           : activeRole,
@@ -160,14 +163,21 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                                   () {
                                     final activeQuestion = controller.currentQuestionText.value.isNotEmpty
                                         ? controller.currentQuestionText.value
-                                        : (controller.latestAiQuestion.isNotEmpty
-                                            ? controller.latestAiQuestion
-                                            : defaultQuestion);
+                                        : controller.latestAiQuestion;
+
+                                    final isLoadingQuestion = controller.isAiGenerating.value ||
+                                        (activeQuestion.isEmpty &&
+                                            controller.questionErrorMessage.value.isEmpty);
 
                                     return InterviewMainPanel(
                                       selectedModulesText: marqueeText,
                                       elapsedTimeText: controller.formattedElapsedTimer,
                                       questionText: activeQuestion,
+                                      isLoadingQuestion: isLoadingQuestion,
+                                      questionErrorMessage: controller.questionErrorMessage.value.isNotEmpty
+                                          ? controller.questionErrorMessage.value
+                                          : null,
+                                      onRetryQuestion: controller.retryQuestion,
                                       interviewerRole: controller.interviewerRole.value.isNotEmpty
                                           ? controller.interviewerRole.value
                                           : activeRole,

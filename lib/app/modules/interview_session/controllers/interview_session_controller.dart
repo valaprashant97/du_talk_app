@@ -80,6 +80,8 @@ class InterviewSessionController extends GetxController {
 
   // --- Dynamic Question & Role State ---
   final RxString currentQuestionText = ''.obs;
+  final RxString questionErrorMessage = ''.obs;
+  String? _lastFailedUserMessage;
   final RxInt questionNumber = 1.obs;
   final RxInt totalQuestions = 8.obs;
   final RxString interviewerRole = 'Technical Interviewer'.obs;
@@ -164,15 +166,27 @@ class InterviewSessionController extends GetxController {
     totalQuestions.value = isEnglish ? 10 : 8;
     questionNumber.value = 1;
     transcriptMessages.clear();
+    currentQuestionText.value = '';
+    questionErrorMessage.value = '';
     startSession();
+
+    await _generateInitialQuestion();
+  }
+
+  Future<void> _generateInitialQuestion() async {
+    final sessionCtrl = Get.isRegistered<SessionController>()
+        ? Get.find<SessionController>()
+        : null;
+    final isEnglish =
+        sessionCtrl?.selectedModule.value == PracticeModule.englishConversation;
 
     final fallbackInitialQuestion = isEnglish
         ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
         : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?';
 
-    currentQuestionText.value = fallbackInitialQuestion;
-
     isAiGenerating.value = true;
+    questionErrorMessage.value = '';
+
     try {
       final openingQuestion =
           await (ai?.generateInitialQuestion(
@@ -197,6 +211,10 @@ class InterviewSessionController extends GetxController {
               ) ??
               Future.value(fallbackInitialQuestion));
 
+      if (openingQuestion.trim().isEmpty) {
+        throw Exception('Received empty question from AI.');
+      }
+
       currentQuestionText.value = openingQuestion;
       final initialMsg = TranscriptMessage(
         id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
@@ -207,8 +225,26 @@ class InterviewSessionController extends GetxController {
       );
       transcriptMessages.add(initialMsg);
       playAiResponse(openingQuestion, utteranceId: initialMsg.id);
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Note generating initial question: $e');
+      questionErrorMessage.value =
+          'Could not generate initial question. Please check your connection and retry.';
     } finally {
       isAiGenerating.value = false;
+    }
+  }
+
+  Future<void> retryQuestion() async {
+    questionErrorMessage.value = '';
+    if (transcriptMessages.isEmpty || currentQuestionText.value.isEmpty) {
+      await _generateInitialQuestion();
+    } else if (_lastFailedUserMessage != null &&
+        _lastFailedUserMessage!.isNotEmpty) {
+      final retryMsg = _lastFailedUserMessage!;
+      _lastFailedUserMessage = null;
+      await sendUserMessage(retryMsg);
+    } else {
+      await _generateInitialQuestion();
     }
   }
 
@@ -430,8 +466,12 @@ class InterviewSessionController extends GetxController {
     transcriptMessages.add(userMessage);
 
     isAiGenerating.value = true;
+    questionErrorMessage.value = '';
     try {
       final aiReplyText = await _generateAiResponseWithFallback(trimmed);
+      if (aiReplyText.trim().isEmpty) {
+        throw Exception('AI returned empty response.');
+      }
       final aiMessage = TranscriptMessage(
         id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
         isAi: true,
@@ -447,6 +487,11 @@ class InterviewSessionController extends GetxController {
       );
 
       playAiResponse(aiReplyText, utteranceId: aiMessage.id);
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Error generating AI question: $e');
+      _lastFailedUserMessage = trimmed;
+      questionErrorMessage.value =
+          'Failed to generate response. Please check your connection and retry.';
     } finally {
       isAiGenerating.value = false;
     }

@@ -9,6 +9,9 @@ import '../../../services/whisper_stt_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
+  final bool isLoadingQuestion;
+  final String? questionErrorMessage;
+  final VoidCallback? onRetryQuestion;
   final int questionNumber;
   final int totalQuestions;
   final String interviewerRole;
@@ -26,8 +29,10 @@ class InterviewMainPanel extends StatefulWidget {
 
   const InterviewMainPanel({
     super.key,
-    this.questionText =
-        'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?',
+    this.questionText = '',
+    this.isLoadingQuestion = false,
+    this.questionErrorMessage,
+    this.onRetryQuestion,
     this.questionNumber = 3,
     this.totalQuestions = 8,
     this.interviewerRole = 'Interviewer',
@@ -140,7 +145,12 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                             'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart',
                         isDark: isDark,
                       ),
-                      _buildQuestionCard(isDark, borderColor, primaryTextColor),
+                      _buildQuestionCard(
+                        isDark,
+                        borderColor,
+                        primaryTextColor,
+                        secondaryTextColor,
+                      ),
                       _buildListeningStateVisualizer(
                         isDark,
                         primaryTextColor,
@@ -248,7 +258,13 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     bool isDark,
     Color borderColor,
     Color primaryTextColor,
+    Color secondaryTextColor,
   ) {
+    final bool showShimmer = widget.isLoadingQuestion ||
+        (widget.questionText.trim().isEmpty &&
+            (widget.questionErrorMessage == null ||
+                widget.questionErrorMessage!.isEmpty));
+
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 680),
@@ -275,21 +291,90 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       ),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
-        child: Text(
-          widget.questionText.trim().isNotEmpty
-              ? widget.questionText
-              : 'Preparing your question...',
-          key: ValueKey<String>(widget.questionText),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w600,
-            height: 1.5,
-            letterSpacing: -0.2,
-            color: primaryTextColor,
-          ),
-        ),
+        child: showShimmer
+            ? _QuestionCardShimmer(
+                key: const ValueKey('question_shimmer_placeholder'),
+                isDark: isDark,
+              )
+            : (widget.questionErrorMessage != null &&
+                    widget.questionErrorMessage!.isNotEmpty)
+                ? _buildErrorContent(
+                    isDark,
+                    primaryTextColor,
+                    secondaryTextColor,
+                  )
+                : Text(
+                    widget.questionText,
+                    key: ValueKey<String>(widget.questionText),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                      letterSpacing: -0.2,
+                      color: primaryTextColor,
+                    ),
+                  ),
       ),
+    );
+  }
+
+  Widget _buildErrorContent(
+    bool isDark,
+    Color primaryTextColor,
+    Color secondaryTextColor,
+  ) {
+    return Column(
+      key: const ValueKey('question_error_state'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 20,
+              color: AppColors.error,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                widget.questionErrorMessage ?? 'Failed to generate question.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.error,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (widget.onRetryQuestion != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: widget.onRetryQuestion,
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text(
+              'Retry Question',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor:
+                  isDark ? AppColors.darkTextPrimary : AppColors.primary,
+              side: BorderSide(
+                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -749,6 +834,147 @@ class _BouncingDotsState extends State<_BouncingDots>
           }),
         );
       },
+    );
+  }
+}
+
+class _QuestionCardShimmer extends StatefulWidget {
+  final bool isDark;
+  const _QuestionCardShimmer({super.key, required this.isDark});
+
+  @override
+  State<_QuestionCardShimmer> createState() => _QuestionCardShimmerState();
+}
+
+class _QuestionCardShimmerState extends State<_QuestionCardShimmer>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _shimmerController;
+
+  @override
+  void initState() {
+    super.initState();
+    _shimmerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _shimmerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final baseColor = widget.isDark
+        ? const Color(0xFF232838)
+        : const Color(0xFFE2E8F0);
+    final highlightColor = widget.isDark
+        ? const Color(0xFF384358)
+        : const Color(0xFFF8FAFC);
+
+    return AnimatedBuilder(
+      animation: _shimmerController,
+      builder: (context, child) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) {
+            return LinearGradient(
+              begin: const Alignment(-1.0, -0.3),
+              end: const Alignment(1.0, 0.3),
+              stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+              colors: [
+                baseColor,
+                baseColor,
+                highlightColor,
+                baseColor,
+                baseColor,
+              ],
+              transform: _SlidingGradientTransform(
+                slidePercent: _shimmerController.value,
+              ),
+            ).createShader(bounds);
+          },
+          child: child,
+        );
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: baseColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 140,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: baseColor,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FractionallySizedBox(
+            widthFactor: 0.82,
+            child: Container(
+              height: 14,
+              decoration: BoxDecoration(
+                color: baseColor,
+                borderRadius: BorderRadius.circular(7),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FractionallySizedBox(
+            widthFactor: 0.94,
+            child: Container(
+              height: 14,
+              decoration: BoxDecoration(
+                color: baseColor,
+                borderRadius: BorderRadius.circular(7),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FractionallySizedBox(
+            widthFactor: 0.52,
+            child: Container(
+              height: 14,
+              decoration: BoxDecoration(
+                color: baseColor,
+                borderRadius: BorderRadius.circular(7),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlidingGradientTransform extends GradientTransform {
+  final double slidePercent;
+  const _SlidingGradientTransform({required this.slidePercent});
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    return Matrix4.translationValues(
+      (slidePercent * 2.5 - 1.25) * bounds.width,
+      0.0,
+      0.0,
     );
   }
 }
