@@ -156,7 +156,32 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           ),
 
           Expanded(
-            child: Scrollbar(
+            child: _messages.isEmpty && extraCount == 0
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 32,
+                            color: secondaryTextColor.withValues(alpha: 0.5),
+                          ),
+                          AppSpacing.h12,
+                          Text(
+                            'Starting conversation...',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Scrollbar(
               controller: _scrollController,
               thumbVisibility: true,
               child: ListView.builder(
