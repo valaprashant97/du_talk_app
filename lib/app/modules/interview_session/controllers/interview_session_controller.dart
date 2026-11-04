@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../../core/widgets/app_progress_dialog.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/database/app_database_service.dart';
@@ -29,6 +30,7 @@ class InterviewSessionController extends GetxController {
   final Rxn<DateTime> sessionEndTime = Rxn<DateTime>();
   final Rx<Duration> elapsedDuration = Duration.zero.obs;
   final RxBool isPaused = false.obs;
+  final RxBool isEndingSession = false.obs;
 
   Timer? _timer;
 
@@ -97,8 +99,7 @@ class InterviewSessionController extends GetxController {
   WhisperSttService? get stt =>
       Get.isRegistered<WhisperSttService>() ? WhisperSttService.to : null;
 
-  AiService? get ai =>
-      Get.isRegistered<AiService>() ? AiService.to : null;
+  AiService? get ai => Get.isRegistered<AiService>() ? AiService.to : null;
   final RxBool isAiGenerating = false.obs;
 
   @override
@@ -120,12 +121,13 @@ class InterviewSessionController extends GetxController {
     final sessionCtrl = Get.isRegistered<SessionController>()
         ? Get.find<SessionController>()
         : null;
-    final isEnglish = sessionCtrl?.selectedModule.value ==
-        PracticeModule.englishConversation;
+    final isEnglish =
+        sessionCtrl?.selectedModule.value == PracticeModule.englishConversation;
 
     interviewerRole.value = isEnglish
         ? 'Fluency Coach'
-        : switch (sessionCtrl?.selectedInterviewType.value ?? InterviewType.technical) {
+        : switch (sessionCtrl?.selectedInterviewType.value ??
+              InterviewType.technical) {
             InterviewType.hr => 'HR Interviewer',
             InterviewType.nonTechnical => 'Interviewer',
             InterviewType.internshipPlacement => 'Campus Recruiter',
@@ -136,8 +138,8 @@ class InterviewSessionController extends GetxController {
     currentQuestionText.value = latestAiQuestion.isNotEmpty
         ? latestAiQuestion
         : (isEnglish
-            ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
-            : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?');
+              ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
+              : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?');
     final aiCount = transcriptMessages.where((m) => m.isAi).length;
     questionNumber.value = math.max(1, aiCount);
   }
@@ -146,12 +148,13 @@ class InterviewSessionController extends GetxController {
     final sessionCtrl = Get.isRegistered<SessionController>()
         ? Get.find<SessionController>()
         : null;
-    final isEnglish = sessionCtrl?.selectedModule.value ==
-        PracticeModule.englishConversation;
+    final isEnglish =
+        sessionCtrl?.selectedModule.value == PracticeModule.englishConversation;
 
     interviewerRole.value = isEnglish
         ? 'Fluency Coach'
-        : switch (sessionCtrl?.selectedInterviewType.value ?? InterviewType.technical) {
+        : switch (sessionCtrl?.selectedInterviewType.value ??
+              InterviewType.technical) {
             InterviewType.hr => 'HR Interviewer',
             InterviewType.nonTechnical => 'Interviewer',
             InterviewType.internshipPlacement => 'Campus Recruiter',
@@ -163,24 +166,32 @@ class InterviewSessionController extends GetxController {
     transcriptMessages.clear();
     startSession();
 
-    final openingQuestion = await (ai?.generateInitialQuestion(
-          module: sessionCtrl?.selectedModule.value ?? PracticeModule.mockInterview,
-          role: sessionCtrl?.targetJobRole.value,
-          topic: sessionCtrl?.selectedTopic.value,
-          difficulty: isEnglish
-              ? (sessionCtrl?.englishDifficulty.value ?? DifficultyLevel.intermediate)
-              : (sessionCtrl?.mockDifficulty.value ?? DifficultyLevel.intermediate),
-          interviewType: sessionCtrl?.selectedInterviewType.value,
-          technicalSkills: sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
-          softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
-          targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
-          education: sessionCtrl?.selectedEducation.value,
-          personality: sessionCtrl?.selectedPersonality.value.label,
-          dialect: sessionCtrl?.selectedDialect.value.label,
-        ) ??
-        Future.value(isEnglish
-            ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
-            : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?'));
+    final openingQuestion =
+        await (ai?.generateInitialQuestion(
+              module:
+                  sessionCtrl?.selectedModule.value ??
+                  PracticeModule.mockInterview,
+              role: sessionCtrl?.targetJobRole.value,
+              topic: sessionCtrl?.selectedTopic.value,
+              difficulty: isEnglish
+                  ? (sessionCtrl?.englishDifficulty.value ??
+                        DifficultyLevel.intermediate)
+                  : (sessionCtrl?.mockDifficulty.value ??
+                        DifficultyLevel.intermediate),
+              interviewType: sessionCtrl?.selectedInterviewType.value,
+              technicalSkills:
+                  sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+              softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+              targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+              education: sessionCtrl?.selectedEducation.value,
+              personality: sessionCtrl?.selectedPersonality.value.label,
+              dialect: sessionCtrl?.selectedDialect.value.label,
+            ) ??
+            Future.value(
+              isEnglish
+                  ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
+                  : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?',
+            ));
 
     currentQuestionText.value = openingQuestion;
     final initialMsg = TranscriptMessage(
@@ -418,7 +429,10 @@ class InterviewSessionController extends GetxController {
       );
       transcriptMessages.add(aiMessage);
       currentQuestionText.value = aiReplyText;
-      questionNumber.value = math.min(totalQuestions.value, questionNumber.value + 1);
+      questionNumber.value = math.min(
+        totalQuestions.value,
+        questionNumber.value + 1,
+      );
 
       playAiResponse(aiReplyText, utteranceId: aiMessage.id);
     } finally {
@@ -443,7 +457,10 @@ class InterviewSessionController extends GetxController {
           children: [
             Icon(Icons.download_for_offline_rounded, color: Colors.blueAccent),
             SizedBox(width: 8),
-            Text('Offline Model Required', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'Offline Model Required',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Obx(() {
@@ -460,8 +477,10 @@ class InterviewSessionController extends GetxController {
                 const SizedBox(height: 12),
                 LinearProgressIndicator(value: progress > 0 ? progress : null),
                 const SizedBox(height: 8),
-                Text('${(progress * 100).toStringAsFixed(1)}% complete',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(
+                  '${(progress * 100).toStringAsFixed(1)}% complete',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ],
             );
           }
@@ -484,12 +503,20 @@ class InterviewSessionController extends GetxController {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.offline_bolt_rounded, size: 18, color: Colors.blue),
+                    Icon(
+                      Icons.offline_bolt_rounded,
+                      size: 18,
+                      color: Colors.blue,
+                    ),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '100% on-device inference. No internet needed after download.',
-                        style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.blue,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -570,14 +597,19 @@ class InterviewSessionController extends GetxController {
   /// Context-aware AI interviewer follow-up generation matching the detected language
   String _generateAiFollowUpResponse(String userInput) {
     final lang = (stt?.selectedLanguage.value.isAuto == true)
-        ? (stt?.detectedLanguage.value ?? stt?.detectLanguage(userInput) ?? WhisperLanguage.english)
+        ? (stt?.detectedLanguage.value ??
+              stt?.detectLanguage(userInput) ??
+              WhisperLanguage.english)
         : (stt?.selectedLanguage.value ?? WhisperLanguage.english);
-    final isEnglishSession = Get.isRegistered<SessionController>() &&
+    final isEnglishSession =
+        Get.isRegistered<SessionController>() &&
         Get.find<SessionController>().selectedModule.value ==
             PracticeModule.englishConversation;
 
     final lower = userInput.trim().toLowerCase();
-    final isGreeting = RegExp(r'^(hi|hello|hey|hey there|good morning|good evening|good afternoon|howdy)[\.!\s]*$').hasMatch(lower);
+    final isGreeting = RegExp(
+      r'^(hi|hello|hey|hey there|good morning|good evening|good afternoon|howdy)[\.!\s]*$',
+    ).hasMatch(lower);
 
     if (lang == WhisperLanguage.hindi) {
       if (isGreeting) {
@@ -613,7 +645,10 @@ class InterviewSessionController extends GetxController {
           'Very thoughtful. Could you tell me about a person or a book that has recently inspired you or taught you something new?',
           'You expressed that very clearly. Looking ahead, what is an exciting goal or personal project you hope to accomplish this year?',
         ];
-        final idx = (questionNumber.value - 1).clamp(0, convoQuestions.length - 1);
+        final idx = (questionNumber.value - 1).clamp(
+          0,
+          convoQuestions.length - 1,
+        );
         return convoQuestions[idx];
       }
       final techQuestions = [
@@ -651,6 +686,7 @@ class InterviewSessionController extends GetxController {
       DateTimeUtils.formatDurationReadable(elapsedDuration.value);
 
   void cancelSession({SidebarTab? navigateToTab}) {
+    if (isEndingSession.value) return;
     stopSpeech();
     _timer?.cancel();
     isListening.value = false;
@@ -667,8 +703,9 @@ class InterviewSessionController extends GetxController {
       }
       if (Get.key.currentState != null) {
         if (Get.currentRoute == AppRoutes.interviewSession) {
-          Get.until((route) =>
-              route.settings.name == AppRoutes.home || route.isFirst);
+          Get.until(
+            (route) => route.settings.name == AppRoutes.home || route.isFirst,
+          );
         } else if (Get.key.currentState!.canPop()) {
           Get.back();
         }
@@ -687,7 +724,10 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  void endSession() {
+  Future<void> endSession() async {
+    if (isEndingSession.value) return;
+    isEndingSession.value = true;
+
     stopSpeech();
     _timer?.cancel();
     isListening.value = false;
@@ -698,16 +738,51 @@ class InterviewSessionController extends GetxController {
     final now = DateTime.now();
     sessionEndTime.value = now;
 
-    // Save session to HomeController recent chats
-    ChatSessionItem? sessionItem;
-    SessionEvaluationResult? evaluation;
+    final progressController = AppProgressDialogController(
+      title: 'Analyzing your session...',
+      message: 'Extracting conversation transcript and language patterns...',
+      progress: 0.20,
+      currentStageIndex: 0,
+      stages: const [
+        'Analyzing session',
+        'Generating AI Feedback',
+        'Saving session data',
+      ],
+    );
 
-    if (Get.isRegistered<HomeController>()) {
+    // Show the animated progress dialog between Chat and Feedback screens
+    if (Get.overlayContext != null || Get.context != null) {
+      Get.dialog(
+        AppProgressDialog(controller: progressController),
+        barrierDismissible: false,
+      );
+    }
+
+    try {
+      final isTest =
+          !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+      final stepDelay = isTest
+          ? Duration.zero
+          : const Duration(milliseconds: 400);
+
+      if (stepDelay > Duration.zero) {
+        await Future.delayed(stepDelay);
+      }
+
+      // Stage 2: AI Feedback Generation
+      progressController.updateStage(
+        title: 'Generating AI Feedback...',
+        message: 'Evaluating answer quality, fluency, and technical depth...',
+        progress: 0.55,
+        stageIndex: 1,
+      );
+
       final sessionCtrl = Get.isRegistered<SessionController>()
           ? Get.find<SessionController>()
           : null;
 
-      final isEnglish = sessionCtrl?.selectedModule.value ==
+      final isEnglish =
+          sessionCtrl?.selectedModule.value ==
           PracticeModule.englishConversation;
 
       final title = isEnglish
@@ -718,22 +793,63 @@ class InterviewSessionController extends GetxController {
           ? PracticeModule.englishConversation
           : PracticeModule.mockInterview;
 
-      evaluation = TranscriptEvaluator.evaluate(
+      SessionEvaluationResult? evaluation;
+      if (ai != null && ai!.isConfigured) {
+        try {
+          evaluation = await ai!.generateSessionEvaluation(
+            transcriptHistory: transcriptMessages,
+            module: module,
+            role: sessionCtrl?.targetJobRole.value,
+            topic: sessionCtrl?.selectedTopic.value,
+            difficulty: isEnglish
+                ? (sessionCtrl?.englishDifficulty.value ??
+                      DifficultyLevel.intermediate)
+                : (sessionCtrl?.mockDifficulty.value ??
+                      DifficultyLevel.intermediate),
+            interviewType: sessionCtrl?.selectedInterviewType.value,
+            technicalSkills:
+                sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+            softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+            targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+            education: sessionCtrl?.selectedEducation.value,
+          );
+        } catch (e) {
+          debugPrint('[InterviewSessionController] AI evaluation error: $e');
+        }
+      }
+
+      // Fallback evaluation if AI generation was unavailable or threw
+      evaluation ??= TranscriptEvaluator.evaluate(
         transcriptHistory: transcriptMessages,
         module: module,
         role: sessionCtrl?.targetJobRole.value,
         topic: sessionCtrl?.selectedTopic.value,
         difficulty: isEnglish
-            ? (sessionCtrl?.englishDifficulty.value ?? DifficultyLevel.intermediate)
-            : (sessionCtrl?.mockDifficulty.value ?? DifficultyLevel.intermediate),
+            ? (sessionCtrl?.englishDifficulty.value ??
+                  DifficultyLevel.intermediate)
+            : (sessionCtrl?.mockDifficulty.value ??
+                  DifficultyLevel.intermediate),
         interviewType: sessionCtrl?.selectedInterviewType.value,
-        technicalSkills: sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+        technicalSkills:
+            sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
         softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
         targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
         education: sessionCtrl?.selectedEducation.value,
       );
 
-      sessionItem = ChatSessionItem(
+      if (stepDelay > Duration.zero) {
+        await Future.delayed(stepDelay);
+      }
+
+      // Stage 3: Saving session & database persistence
+      progressController.updateStage(
+        title: 'Saving session data...',
+        message: 'Writing session metrics, scores, and history to database...',
+        progress: 0.88,
+        stageIndex: 2,
+      );
+
+      final sessionItem = ChatSessionItem(
         id: 'chat_${now.millisecondsSinceEpoch}',
         title: title,
         module: module,
@@ -747,29 +863,57 @@ class InterviewSessionController extends GetxController {
         areasToImprove: evaluation.areasToImprove,
       );
 
-      HomeController.to.addChatSession(sessionItem);
+      if (Get.isRegistered<HomeController>()) {
+        HomeController.to.addChatSession(sessionItem);
+      }
       if (Get.isRegistered<ProfileController>()) {
         ProfileController.to.onSessionCompleted(sessionItem);
       }
-      _persistCompleteSession(sessionItem, evaluation);
-    }
 
-    final navigationArgs = <String, dynamic>{
-      'startTime': sessionStartTime.value,
-      'endTime': now,
-      'duration': elapsedDuration.value,
-    };
-    if (sessionItem != null) {
-      navigationArgs['session'] = sessionItem;
-    }
-    if (evaluation != null) {
-      navigationArgs['evaluation'] = evaluation;
-    }
+      // Keep dialog visible until database saving is fully completed
+      await _persistCompleteSession(sessionItem, evaluation);
 
-    Get.toNamed(
-      AppRoutes.reviewFeedback,
-      arguments: navigationArgs,
-    );
+      // Finalize progress
+      progressController.complete(
+        title: 'Feedback Ready!',
+        message: 'Opening your detailed review...',
+      );
+
+      if (stepDelay > Duration.zero) {
+        await Future.delayed(const Duration(milliseconds: 250));
+      }
+
+      // Dismiss dialog
+      if (Get.isDialogOpen == true) {
+        Get.back();
+      }
+
+      final navigationArgs = <String, dynamic>{
+        'startTime': sessionStartTime.value,
+        'endTime': now,
+        'duration': elapsedDuration.value,
+        'session': sessionItem,
+        'evaluation': evaluation,
+        'module': module,
+      };
+
+      // Navigate to the Feedback Screen only after successful completion
+      Get.toNamed(AppRoutes.reviewFeedback, arguments: navigationArgs);
+    } catch (e, stack) {
+      debugPrint(
+        '[InterviewSessionController] Error in endSession: $e\n$stack',
+      );
+      if (Get.isDialogOpen == true) {
+        Get.back();
+      }
+      Get.snackbar(
+        'Session Notice',
+        'Could not complete evaluation: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      isEndingSession.value = false;
+    }
   }
 
   Future<void> _persistCompleteSession(
@@ -785,13 +929,17 @@ class InterviewSessionController extends GetxController {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
       }
-      final metricItems = evaluation.metrics.map((m) => SessionMetricItem(
-        sessionId: session.id,
-        title: m.title,
-        score: m.score,
-        iconCodePoint: m.icon.codePoint,
-        status: m.status,
-      )).toList();
+      final metricItems = evaluation.metrics
+          .map(
+            (m) => SessionMetricItem(
+              sessionId: session.id,
+              title: m.title,
+              score: m.score,
+              iconCodePoint: m.icon.codePoint,
+              status: m.status,
+            ),
+          )
+          .toList();
 
       if (Get.isRegistered<AppDatabaseService>()) {
         await AppDatabaseService.to.saveCompleteSession(
@@ -802,10 +950,15 @@ class InterviewSessionController extends GetxController {
       } else {
         await AppDatabase.instance.chatSessionDao.insertSession(session);
         await _persistTranscripts(session.id);
-        await AppDatabase.instance.sessionMetricsDao.saveMetrics(session.id, metricItems);
+        await AppDatabase.instance.sessionMetricsDao.saveMetrics(
+          session.id,
+          metricItems,
+        );
       }
     } catch (e) {
-      debugPrint('[InterviewSessionController] Error persisting complete session: $e');
+      debugPrint(
+        '[InterviewSessionController] Error persisting complete session: $e',
+      );
     }
   }
 
@@ -824,7 +977,9 @@ class InterviewSessionController extends GetxController {
         transcriptMessages.toList(),
       );
     } catch (e) {
-      debugPrint('[InterviewSessionController] Note saving transcripts to SQLite: $e');
+      debugPrint(
+        '[InterviewSessionController] Note saving transcripts to SQLite: $e',
+      );
     }
   }
 
