@@ -273,15 +273,21 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 ),
               ],
       ),
-      child: Text(
-        widget.questionText,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 16.5,
-          fontWeight: FontWeight.w600,
-          height: 1.5,
-          letterSpacing: -0.2,
-          color: primaryTextColor,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: Text(
+          widget.questionText.trim().isNotEmpty
+              ? widget.questionText
+              : 'Preparing your question...',
+          key: ValueKey<String>(widget.questionText),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w600,
+            height: 1.5,
+            letterSpacing: -0.2,
+            color: primaryTextColor,
+          ),
         ),
       ),
     );

@@ -212,6 +212,9 @@ void main() {
 
         final interviewController = InterviewSessionController();
         Get.put<InterviewSessionController>(interviewController);
+        addTearDown(() {
+          interviewController.onClose();
+        });
 
         await tester.pumpWidget(
           GetMaterialApp(
@@ -249,6 +252,51 @@ void main() {
 
         // Verify navigation to ReviewFeedbackView occurred only after completion
         expect(find.byType(ReviewFeedbackView), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Question card reactively updates when currentQuestionText changes',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final homeController = HomeController();
+        Get.put<HomeController>(homeController);
+
+        final sessionController = SessionController();
+        Get.put<SessionController>(sessionController);
+
+        final interviewController = InterviewSessionController();
+        Get.put<InterviewSessionController>(interviewController);
+        addTearDown(() {
+          interviewController.onClose();
+        });
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            getPages: AppPages.routes,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            home: const InterviewSessionView(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        const updatedQuestion =
+            'Can you explain how Dart handles asynchronous programming using the Event Loop, Isolates, and Streams?';
+        interviewController.currentQuestionText.value = updatedQuestion;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text(updatedQuestion), findsOneWidget);
+
+        interviewController.pauseSession();
       },
     );
   });

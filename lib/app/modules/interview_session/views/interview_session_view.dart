@@ -87,33 +87,46 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                             ? controller.interviewerRole.value
                             : defaultRole;
 
+                        final defaultQuestion = isEnglish
+                            ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
+                            : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?';
+
                         if (isCompact) {
                           return SingleChildScrollView(
                             padding: const EdgeInsets.all(AppSpacing.lg),
                             child: Column(
                               children: [
                                 Obx(
-                                  () => InterviewMainPanel(
-                                    selectedModulesText: marqueeText,
-                                    elapsedTimeText: controller.formattedElapsedTimer,
-                                                                        interviewerRole: controller.interviewerRole.value.isNotEmpty
-                                        ? controller.interviewerRole.value
-                                        : activeRole,
-                                    questionNumber: controller.questionNumber.value,
-                                    totalQuestions: controller.totalQuestions.value,
-                                    isListening: controller.isListening.value,
-                                    isTranscribing: controller.isTranscribing.value,
-                                    selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                        WhisperLanguage.auto,
-                                    onLanguageChanged: controller.setSttLanguage,
-                                    isModelReady: controller.stt?.isModelReady.value ?? false,
-                                    isDownloadingModel:
-                                        controller.stt?.isDownloadingModel.value ?? false,
-                                    downloadProgress:
-                                        controller.stt?.downloadProgress.value ?? 0.0,
-                                    onDownloadModel: controller.downloadModel,
-                                    onMicToggle: controller.toggleListening,
-                                  ),
+                                  () {
+                                    final activeQuestion = controller.currentQuestionText.value.isNotEmpty
+                                        ? controller.currentQuestionText.value
+                                        : (controller.latestAiQuestion.isNotEmpty
+                                            ? controller.latestAiQuestion
+                                            : defaultQuestion);
+
+                                    return InterviewMainPanel(
+                                      selectedModulesText: marqueeText,
+                                      elapsedTimeText: controller.formattedElapsedTimer,
+                                      questionText: activeQuestion,
+                                      interviewerRole: controller.interviewerRole.value.isNotEmpty
+                                          ? controller.interviewerRole.value
+                                          : activeRole,
+                                      questionNumber: controller.questionNumber.value,
+                                      totalQuestions: controller.totalQuestions.value,
+                                      isListening: controller.isListening.value,
+                                      isTranscribing: controller.isTranscribing.value,
+                                      selectedLanguage: controller.stt?.selectedLanguage.value ??
+                                          WhisperLanguage.auto,
+                                      onLanguageChanged: controller.setSttLanguage,
+                                      isModelReady: controller.stt?.isModelReady.value ?? false,
+                                      isDownloadingModel:
+                                          controller.stt?.isDownloadingModel.value ?? false,
+                                      downloadProgress:
+                                          controller.stt?.downloadProgress.value ?? 0.0,
+                                      onDownloadModel: controller.downloadModel,
+                                      onMicToggle: controller.toggleListening,
+                                    );
+                                  },
                                 ),
                                 AppSpacing.h16,
                                 SizedBox(
@@ -144,27 +157,36 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                               Expanded(
                                 flex: 6,
                                 child: Obx(
-                                  () => InterviewMainPanel(
-                                    selectedModulesText: marqueeText,
-                                    elapsedTimeText: controller.formattedElapsedTimer,
-                                                                        interviewerRole: controller.interviewerRole.value.isNotEmpty
-                                        ? controller.interviewerRole.value
-                                        : activeRole,
-                                    questionNumber: controller.questionNumber.value,
-                                    totalQuestions: controller.totalQuestions.value,
-                                    isListening: controller.isListening.value,
-                                    isTranscribing: controller.isTranscribing.value,
-                                    selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                        WhisperLanguage.auto,
-                                    onLanguageChanged: controller.setSttLanguage,
-                                    isModelReady: controller.stt?.isModelReady.value ?? false,
-                                    isDownloadingModel:
-                                        controller.stt?.isDownloadingModel.value ?? false,
-                                    downloadProgress:
-                                        controller.stt?.downloadProgress.value ?? 0.0,
-                                    onDownloadModel: controller.downloadModel,
-                                    onMicToggle: controller.toggleListening,
-                                  ),
+                                  () {
+                                    final activeQuestion = controller.currentQuestionText.value.isNotEmpty
+                                        ? controller.currentQuestionText.value
+                                        : (controller.latestAiQuestion.isNotEmpty
+                                            ? controller.latestAiQuestion
+                                            : defaultQuestion);
+
+                                    return InterviewMainPanel(
+                                      selectedModulesText: marqueeText,
+                                      elapsedTimeText: controller.formattedElapsedTimer,
+                                      questionText: activeQuestion,
+                                      interviewerRole: controller.interviewerRole.value.isNotEmpty
+                                          ? controller.interviewerRole.value
+                                          : activeRole,
+                                      questionNumber: controller.questionNumber.value,
+                                      totalQuestions: controller.totalQuestions.value,
+                                      isListening: controller.isListening.value,
+                                      isTranscribing: controller.isTranscribing.value,
+                                      selectedLanguage: controller.stt?.selectedLanguage.value ??
+                                          WhisperLanguage.auto,
+                                      onLanguageChanged: controller.setSttLanguage,
+                                      isModelReady: controller.stt?.isModelReady.value ?? false,
+                                      isDownloadingModel:
+                                          controller.stt?.isDownloadingModel.value ?? false,
+                                      downloadProgress:
+                                          controller.stt?.downloadProgress.value ?? 0.0,
+                                      onDownloadModel: controller.downloadModel,
+                                      onMicToggle: controller.toggleListening,
+                                    );
+                                  },
                                 ),
                               ),
                               AppSpacing.w20,
