@@ -82,15 +82,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                             ? sessionCtrl.selectedModulesMarqueeText
                             : 'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart';
 
-                        final defaultQuestion = isEnglish
-                            ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
-                            : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?';
-
-                        final activeQuestion = controller.currentQuestionText.value.isNotEmpty
-                            ? controller.currentQuestionText.value
-                            : defaultQuestion;
-
-                        final defaultRole = isEnglish ? 'Fluency Coach' : 'Technical Interviewer';
+                                                final defaultRole = isEnglish ? 'Fluency Coach' : 'Technical Interviewer';
                         final activeRole = controller.interviewerRole.value.isNotEmpty
                             ? controller.interviewerRole.value
                             : defaultRole;
@@ -104,10 +96,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                                   () => InterviewMainPanel(
                                     selectedModulesText: marqueeText,
                                     elapsedTimeText: controller.formattedElapsedTimer,
-                                    questionText: controller.currentQuestionText.value.isNotEmpty
-                                        ? controller.currentQuestionText.value
-                                        : activeQuestion,
-                                    interviewerRole: controller.interviewerRole.value.isNotEmpty
+                                                                        interviewerRole: controller.interviewerRole.value.isNotEmpty
                                         ? controller.interviewerRole.value
                                         : activeRole,
                                     questionNumber: controller.questionNumber.value,
@@ -133,7 +122,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                                     () => InterviewTranscriptPanel(
                                       isListening: controller.isListening.value,
                                       isTranscribing: controller.isTranscribing.value,
-                                      messages: controller.transcriptMessages,
+                                      messages: controller.transcriptMessages.toList(),
                                       timerText: controller.formattedElapsedTimer,
                                       onEndSession: controller.endSession,
                                       onCancelSession: controller.cancelSession,
@@ -158,10 +147,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                                   () => InterviewMainPanel(
                                     selectedModulesText: marqueeText,
                                     elapsedTimeText: controller.formattedElapsedTimer,
-                                    questionText: controller.currentQuestionText.value.isNotEmpty
-                                        ? controller.currentQuestionText.value
-                                        : activeQuestion,
-                                    interviewerRole: controller.interviewerRole.value.isNotEmpty
+                                                                        interviewerRole: controller.interviewerRole.value.isNotEmpty
                                         ? controller.interviewerRole.value
                                         : activeRole,
                                     questionNumber: controller.questionNumber.value,
@@ -188,7 +174,7 @@ class InterviewSessionView extends GetView<InterviewSessionController> {
                                   () => InterviewTranscriptPanel(
                                     isListening: controller.isListening.value,
                                     isTranscribing: controller.isTranscribing.value,
-                                    messages: controller.transcriptMessages,
+                                    messages: controller.transcriptMessages.toList(),
                                     timerText: controller.formattedElapsedTimer,
                                     onEndSession: controller.endSession,
                                     onCancelSession: controller.cancelSession,
