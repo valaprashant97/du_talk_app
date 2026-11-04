@@ -166,43 +166,50 @@ class InterviewSessionController extends GetxController {
     transcriptMessages.clear();
     startSession();
 
-    final openingQuestion =
-        await (ai?.generateInitialQuestion(
-              module:
-                  sessionCtrl?.selectedModule.value ??
-                  PracticeModule.mockInterview,
-              role: sessionCtrl?.targetJobRole.value,
-              topic: sessionCtrl?.selectedTopic.value,
-              difficulty: isEnglish
-                  ? (sessionCtrl?.englishDifficulty.value ??
-                        DifficultyLevel.intermediate)
-                  : (sessionCtrl?.mockDifficulty.value ??
-                        DifficultyLevel.intermediate),
-              interviewType: sessionCtrl?.selectedInterviewType.value,
-              technicalSkills:
-                  sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
-              softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
-              targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
-              education: sessionCtrl?.selectedEducation.value,
-              personality: sessionCtrl?.selectedPersonality.value.label,
-              dialect: sessionCtrl?.selectedDialect.value.label,
-            ) ??
-            Future.value(
-              isEnglish
-                  ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
-                  : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?',
-            ));
+    final fallbackInitialQuestion = isEnglish
+        ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
+        : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?';
 
-    currentQuestionText.value = openingQuestion;
-    final initialMsg = TranscriptMessage(
-      id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text: openingQuestion,
-      timestamp: DateTimeUtils.formatTime(DateTime.now()),
-    );
-    transcriptMessages.add(initialMsg);
-    playAiResponse(openingQuestion, utteranceId: initialMsg.id);
+    currentQuestionText.value = fallbackInitialQuestion;
+
+    isAiGenerating.value = true;
+    try {
+      final openingQuestion =
+          await (ai?.generateInitialQuestion(
+                module:
+                    sessionCtrl?.selectedModule.value ??
+                    PracticeModule.mockInterview,
+                role: sessionCtrl?.targetJobRole.value,
+                topic: sessionCtrl?.selectedTopic.value,
+                difficulty: isEnglish
+                    ? (sessionCtrl?.englishDifficulty.value ??
+                          DifficultyLevel.intermediate)
+                    : (sessionCtrl?.mockDifficulty.value ??
+                          DifficultyLevel.intermediate),
+                interviewType: sessionCtrl?.selectedInterviewType.value,
+                technicalSkills:
+                    sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+                softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+                targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+                education: sessionCtrl?.selectedEducation.value,
+                personality: sessionCtrl?.selectedPersonality.value.label,
+                dialect: sessionCtrl?.selectedDialect.value.label,
+              ) ??
+              Future.value(fallbackInitialQuestion));
+
+      currentQuestionText.value = openingQuestion;
+      final initialMsg = TranscriptMessage(
+        id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
+        isAi: true,
+        senderName: 'DuTalk AI',
+        text: openingQuestion,
+        timestamp: DateTimeUtils.formatTime(DateTime.now()),
+      );
+      transcriptMessages.add(initialMsg);
+      playAiResponse(openingQuestion, utteranceId: initialMsg.id);
+    } finally {
+      isAiGenerating.value = false;
+    }
   }
 
   Future<void> _loadTranscriptsFromDbIfAvailable() async {
@@ -231,6 +238,11 @@ class InterviewSessionController extends GetxController {
           .getMessagesBySessionId(sessionId);
       if (loaded.isNotEmpty) {
         transcriptMessages.assignAll(loaded);
+        if (latestAiQuestion.isNotEmpty) {
+          currentQuestionText.value = latestAiQuestion;
+          final aiCount = transcriptMessages.where((m) => m.isAi).length;
+          questionNumber.value = math.max(1, aiCount);
+        }
       }
     } catch (e) {
       debugPrint('[InterviewSessionController] Note loading transcripts: $e');
