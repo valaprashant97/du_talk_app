@@ -68,7 +68,7 @@ class ProgressController extends GetxController {
     // 1. Total Completed Sessions
     final total = current.length;
     final prevTotal = _previousPeriodSessions.length;
-    final totalTrend = _calculateTrend(total.toDouble(), prevTotal.toDouble(), defaultTrend: '+12%');
+    final totalTrend = _calculateTrend(total.toDouble(), prevTotal.toDouble());
 
     // 2. Average Practice Time
     int totalSeconds = 0;
@@ -98,7 +98,6 @@ class ProgressController extends GetxController {
     final durationTrend = _calculateTrend(
       avgSeconds.toDouble(),
       prevAvgSeconds.toDouble(),
-      defaultTrend: '+8%',
     );
 
     // 3. Average Chat Messages per Session
@@ -118,7 +117,6 @@ class ProgressController extends GetxController {
     final messagesTrend = _calculateTrend(
       avgMessages.toDouble(),
       prevAvgMessages.toDouble(),
-      defaultTrend: '+5%',
     );
 
     // 4. Average Overall Score
@@ -138,7 +136,6 @@ class ProgressController extends GetxController {
     final scoreTrend = _calculateTrend(
       avgScore.toDouble(),
       prevAvgScore.toDouble(),
-      defaultTrend: '+4%',
     );
 
     return PracticeOverviewStats(
@@ -155,9 +152,12 @@ class ProgressController extends GetxController {
     );
   }
 
-  String _calculateTrend(double current, double previous, {String defaultTrend = '+5%'}) {
+  String _calculateTrend(double current, double previous) {
     if (previous <= 0) {
-      return defaultTrend;
+      if (current > 0) {
+        return '+100%';
+      }
+      return '0%';
     }
     final diff = current - previous;
     final percent = ((diff / previous) * 100).round();
