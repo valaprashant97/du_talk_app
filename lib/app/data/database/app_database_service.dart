@@ -167,6 +167,11 @@ class AppDatabaseService extends GetxService {
     });
   }
 
+  // --- Backup, Restore & Integrity ---
+  Future<bool> verifyIntegrity() => _database.verifyIntegrity();
+  Future<String?> backupDatabase({String? targetPath}) => _database.backupDatabase(targetPath: targetPath);
+  Future<bool> restoreDatabase(String backupFilePath) => _database.restoreDatabase(backupFilePath);
+
   // --- Settings Operations ---
   Future<String?> getSetting(String key, {String? defaultValue}) async {
     return await settingsDao.getSetting(key, defaultValue: defaultValue);

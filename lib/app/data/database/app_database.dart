@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -23,6 +23,8 @@ class AppDatabase {
   AppDatabase._();
 
   Database? _db;
+  String? _currentDbPath;
+  String? get currentDbPath => _currentDbPath;
   Database get db {
     if (_db == null || !_db!.isOpen) {
       throw StateError('Database has not been initialized. Call AppDatabase.instance.init() first.');
@@ -73,6 +75,7 @@ class AppDatabase {
 
     if (customDatabase != null) {
       _db = customDatabase;
+      _currentDbPath = customDatabase.path;
       _initDaos(_db!);
       return this;
     }
@@ -84,6 +87,8 @@ class AppDatabase {
     } else {
       path = await _resolveDatabasePath(dbName);
     }
+
+    _currentDbPath = path;
 
     _db = await openDatabase(
       path,
@@ -567,6 +572,108 @@ class AppDatabase {
       await _db!.close();
       _db = null;
     }
+  }
+
+  /// Performs an SQLite database integrity check.
+  /// Returns `true` if SQLite PRAGMA integrity_check returns 'ok'.
+  Future<bool> verifyIntegrity() async {
+    if (_db == null || !_db!.isOpen) {
+      return false;
+    }
+    try {
+      final result = await _db!.rawQuery('PRAGMA integrity_check;');
+      if (result.isNotEmpty) {
+        final val = result.first.values.first?.toString().toLowerCase();
+        return val == 'ok';
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Backs up the active database file to [targetPath] or a timestamped file.
+  /// Uses atomic SQLite `VACUUM INTO` if supported, falling back to safe file copy.
+  Future<String?> backupDatabase({String? targetPath}) async {
+    if (_db == null || !_db!.isOpen) {
+      throw StateError('Cannot backup an uninitialized database.');
+    }
+    if (_currentDbPath == null || _currentDbPath == inMemoryDatabasePath) {
+      return null;
+    }
+
+    final backupFile = targetPath ??
+        p.join(
+          p.dirname(_currentDbPath!),
+          'backup_${p.basenameWithoutExtension(_currentDbPath!)}_${DateTime.now().millisecondsSinceEpoch}.db',
+        );
+
+    final destDir = Directory(p.dirname(backupFile));
+    if (!destDir.existsSync()) {
+      await destDir.create(recursive: true);
+    }
+
+    // Try atomic SQLite VACUUM INTO
+    try {
+      final escaped = backupFile.replaceAll("'", "''");
+      await _db!.execute("VACUUM INTO '$escaped';");
+      return backupFile;
+    } catch (_) {
+      // Fallback: flush WAL checkpoint and copy file
+      try {
+        await _db!.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+      } catch (_) {}
+      final src = File(_currentDbPath!);
+      if (await src.exists()) {
+        await src.copy(backupFile);
+        return backupFile;
+      }
+    }
+    return null;
+  }
+
+  /// Restores the database from a given [backupFilePath].
+  /// Validates integrity before restoring and re-initializes DAOs upon completion.
+  Future<bool> restoreDatabase(String backupFilePath) async {
+    final backupFile = File(backupFilePath);
+    if (!await backupFile.exists()) {
+      throw ArgumentError('Backup file does not exist: $backupFilePath');
+    }
+
+    if (_currentDbPath == null || _currentDbPath == inMemoryDatabasePath) {
+      throw StateError('Cannot restore into an in-memory database path.');
+    }
+
+    // Verify backup file integrity
+    initializeFfiIfNeeded();
+    Database? tempDb;
+    try {
+      tempDb = await openDatabase(backupFilePath, readOnly: true);
+      final integrity = await tempDb.rawQuery('PRAGMA integrity_check;');
+      final status = integrity.isNotEmpty ? integrity.first.values.first?.toString().toLowerCase() : '';
+      if (status != 'ok') {
+        throw StateError('Backup file failed integrity check.');
+      }
+    } finally {
+      await tempDb?.close();
+    }
+
+    final targetPath = _currentDbPath!;
+    await close();
+
+    // Copy backup over destination
+    await backupFile.copy(targetPath);
+
+    // Reopen database
+    final reopenedDb = await openDatabase(
+      targetPath,
+      version: DatabaseConstants.databaseVersion,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON;');
+      },
+    );
+    await init(customDatabase: reopenedDb);
+    return true;
   }
 
   /// Clears all tables for clean testing state.

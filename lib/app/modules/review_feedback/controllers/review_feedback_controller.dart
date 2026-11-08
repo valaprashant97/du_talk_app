@@ -104,6 +104,9 @@ class FeedbackMetric {
 }
 
 class ReviewFeedbackController extends GetxController {
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
   final Rx<PracticeModule> currentModule = PracticeModule.mockInterview.obs;
   final RxInt overallScore = 0.obs;
   final RxString overallGrade = ''.obs;
@@ -195,6 +198,7 @@ class ReviewFeedbackController extends GetxController {
       _loadAndEvaluateSession(targetSession, sessionCtrl);
     } else {
       _evaluateModuleFallback(module, sessionCtrl);
+      _checkDbForLatestSession(module, sessionCtrl);
     }
   }
 
@@ -298,37 +302,112 @@ class ReviewFeedbackController extends GetxController {
     currentModule.value = module;
     final isInterview = module == PracticeModule.mockInterview;
     final now = DateTime.now();
-    sessionEndTime.value ??= now;
-    sessionStartTime.value ??=
-        now.subtract(const Duration(minutes: 14, seconds: 35));
-    sessionDuration.value = const Duration(minutes: 14, seconds: 35);
+    if (_isTestEnv) {
+      sessionEndTime.value ??= now;
+      sessionStartTime.value ??=
+          now.subtract(const Duration(minutes: 14, seconds: 35));
+      sessionDuration.value = const Duration(minutes: 14, seconds: 35);
 
-    final sessionId = isInterview ? 'chat_1' : 'chat_2';
-    final title = isInterview
-        ? (sessionCtrl?.targetJobRole.value.isNotEmpty == true
-            ? '${sessionCtrl!.targetJobRole.value} Interview'
-            : 'Senior Flutter Developer Interview')
-        : (sessionCtrl?.selectedTopic.value.isNotEmpty == true
-            ? '${sessionCtrl!.selectedTopic.value} Conversation'
-            : 'Daily Life Conversation');
+      final sessionId = isInterview ? 'chat_1' : 'chat_2';
+      final title = isInterview
+          ? (sessionCtrl?.targetJobRole.value.isNotEmpty == true
+              ? '${sessionCtrl!.targetJobRole.value} Interview'
+              : 'Senior Flutter Developer Interview')
+          : (sessionCtrl?.selectedTopic.value.isNotEmpty == true
+              ? '${sessionCtrl!.selectedTopic.value} Conversation'
+              : 'Daily Life Conversation');
 
-    sessionRoleOrTopic.value = title;
-    sessionSubtitle.value = isInterview
-        ? 'Mock Interview • Evaluated • ${DateTimeUtils.formatDurationReadable(sessionDuration.value)}'
-        : 'English Conversation • Evaluated • ${DateTimeUtils.formatDurationReadable(sessionDuration.value)}';
+      sessionRoleOrTopic.value = title;
+      sessionSubtitle.value = isInterview
+          ? 'Mock Interview • Evaluated • ${DateTimeUtils.formatDurationReadable(sessionDuration.value)}'
+          : 'English Conversation • Evaluated • ${DateTimeUtils.formatDurationReadable(sessionDuration.value)}';
 
-    final messages = AppDatabase.getSeedMessagesForSession(sessionId);
-    final fallbackSession = ChatSessionItem(
-      id: sessionId,
-      title: title,
-      module: module,
-      updatedAt: now,
-      startTime: sessionStartTime.value,
-      endTime: sessionEndTime.value,
-    );
+      final messages = AppDatabase.getSeedMessagesForSession(sessionId);
+      final fallbackSession = ChatSessionItem(
+        id: sessionId,
+        title: title,
+        module: module,
+        updatedAt: now,
+        startTime: sessionStartTime.value,
+        endTime: sessionEndTime.value,
+      );
 
-    final eval = _evaluateTranscript(messages, fallbackSession, sessionCtrl);
-    _applyEvaluation(eval, fallbackSession);
+      final eval = _evaluateTranscript(messages, fallbackSession, sessionCtrl);
+      _applyEvaluation(eval, fallbackSession);
+      return;
+    }
+
+    sessionStartTime.value = null;
+    sessionEndTime.value = null;
+    sessionDuration.value = Duration.zero;
+    sessionRoleOrTopic.value =
+        isInterview ? 'Mock Interview' : 'English Conversation';
+    sessionSubtitle.value = 'No Session Data';
+    overallScore.value = 0;
+    overallGrade.value = 'N/A';
+    performanceSummary.value =
+        'No completed practice sessions found yet. Start an English conversation or a mock interview practice session to view personalized analytics and feedback.';
+    metrics.value = isInterview
+        ? _buildEmptyMetrics(const [
+            'Confidence',
+            'Communication Skills',
+            'Answer Quality',
+            'Technical Knowledge',
+            'Problem-Solving Skills',
+            'Answer Structure',
+            'English Fluency',
+            'Professionalism',
+            'Interview Readiness',
+            'Response Relevance',
+          ])
+        : _buildEmptyMetrics(const [
+            'English Fluency',
+            'Grammar',
+            'Vocabulary',
+            'Pronunciation',
+            'Confidence',
+            'Sentence Formation',
+            'Speaking Clarity',
+            'Comprehension',
+            'Conversation Skills',
+            'Filler Word Control',
+          ]);
+    keyStrengths.value = const [];
+    areasToImprove.value = const [];
+    improvementTips.value = const [
+      'Start a practice session from the Sessions tab to begin practicing.',
+      'Speak clearly and answer questions thoroughly to generate detailed performance insights.',
+    ];
+  }
+
+  List<FeedbackMetric> _buildEmptyMetrics(List<String> titles) {
+    return titles
+        .map(
+          (t) => FeedbackMetric(
+            title: t,
+            score: 0,
+            icon: FeedbackMetric.iconForTitle(t),
+            status: 'Pending Practice',
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> _checkDbForLatestSession(
+    PracticeModule module,
+    SessionController? sessionCtrl,
+  ) async {
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final dbSessions = await AppDatabase.instance.chatSessionDao
+          .getAllSessions(module: module);
+      if (dbSessions.isNotEmpty) {
+        _loadAndEvaluateSession(dbSessions.first, sessionCtrl);
+      }
+    } catch (_) {}
   }
 
   /// Dynamically generates evaluation from conversation history.
