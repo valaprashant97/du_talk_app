@@ -31,7 +31,7 @@ void main() {
     await appDatabase.close();
 
     // Initialize fresh in-memory database with tables and default seeds
-    await appDatabase.init(inMemory: true);
+    await appDatabase.init(inMemory: true, seedDemoSessions: true);
 
     dbService = AppDatabaseService();
     Get.put<AppDatabaseService>(dbService, permanent: true);
