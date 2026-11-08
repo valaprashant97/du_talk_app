@@ -308,8 +308,52 @@ class AppDatabase {
           );
         }
 
-        // 3. Seed Transcript Messages for chat_1 in test runs
-        const seedMessages = [
+                        // 3. Seed Transcript Messages for chat_1 in test runs
+        final seedMessages = getSeedMessagesForSession('chat_1');
+
+
+        int timeOffset = 1000;
+        for (final msg in seedMessages) {
+          await txn.insert(
+            DatabaseConstants.tableTranscriptMessages,
+            msg.toMap(
+              sessionId: 'chat_1',
+              createdAt:
+                  now.millisecondsSinceEpoch - 100000 + (timeOffset += 1000),
+            ),
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        }
+      }
+
+      // 4. Seed Default Settings
+      final defaultSettings = {
+        'theme_mode': 'system',
+        'tts_voice_gender': 'male',
+        'tts_voice_volume': '0.8',
+        'tts_speech_speed': '1.0',
+        'tts_is_muted': 'false',
+        'ai_active_provider': 'ollama',
+      };
+
+      for (final entry in defaultSettings.entries) {
+        await txn.insert(
+          DatabaseConstants.tableAppSettings,
+          {
+            DatabaseConstants.colSettingKey: entry.key,
+            DatabaseConstants.colSettingValue: entry.value,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+    });
+  }
+
+  /// Returns authentic conversational transcripts for completed sessions.
+  static List<TranscriptMessage> getSeedMessagesForSession(String sessionId) {
+    switch (sessionId) {
+      case 'chat_1':
+        return const [
           TranscriptMessage(
             id: 'chat1_msg_1',
             isAi: true,
@@ -352,41 +396,169 @@ class AppDatabase {
           ),
         ];
 
-        int timeOffset = 1000;
-        for (final msg in seedMessages) {
-          await txn.insert(
-            DatabaseConstants.tableTranscriptMessages,
-            msg.toMap(
-              sessionId: 'chat_1',
-              createdAt:
-                  now.millisecondsSinceEpoch - 100000 + (timeOffset += 1000),
-            ),
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
-        }
-      }
+      case 'chat_2':
+        return const [
+          TranscriptMessage(
+            id: 'chat2_msg_1',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Hello! Welcome to your daily English conversation practice. How was your day today, and what did you spend most of your time doing?',
+            timestamp: '02:15 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat2_msg_2',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'Hi! My day was quite busy but productive. I woke up early at 6:30 AM, prepared breakfast, and attended my software engineering lectures at university. In the afternoon, I spent about three hours working on a group coding project with my classmates, and we managed to resolve a few challenging bugs.',
+            timestamp: '02:16 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat2_msg_3',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'That sounds like a full and rewarding day! When you are working in a group, how do you usually communicate ideas to ensure everyone is on the same page?',
+            timestamp: '02:17 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat2_msg_4',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'We usually start with a quick fifteen-minute sync where everyone shares their progress and blockers. Furthermore, I try to listen carefully to my teammates\' perspectives before proposing solutions. If we have differing opinions, we write down the pros and cons and decide collaboratively.',
+            timestamp: '02:18 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat2_msg_5',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'That is a very structured communication approach. What do you like to do in the evenings to unwind after such an intense day?',
+            timestamp: '02:19 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat2_msg_6',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'In the evenings, I usually take a walk in the local park while listening to my favorite English audiobooks or music. It really helps me clear my mind, relax, and maintain a healthy balance between study and personal life.',
+            timestamp: '02:20 PM',
+          ),
+        ];
 
-      // 4. Seed Default Settings
-      final defaultSettings = {
-        'theme_mode': 'system',
-        'tts_voice_gender': 'male',
-        'tts_voice_volume': '0.8',
-        'tts_speech_speed': '1.0',
-        'tts_is_muted': 'false',
-        'ai_active_provider': 'ollama',
-      };
+      case 'chat_3':
+        return const [
+          TranscriptMessage(
+            id: 'chat3_msg_1',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Welcome to your HR behavioral interview. Tell me about a time when you had to adapt quickly to an unexpected change in project requirements.',
+            timestamp: '11:00 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat3_msg_2',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'In our third-year web development project, our mentor asked us to switch our authentication system from traditional session cookies to JWT and OAuth just one week before submission. Firstly, I analyzed the architecture to identify affected endpoints. Secondly, I divided the work into auth middleware, token refresh logic, and UI state updates. As a result of this focused coordination, we completed the migration in four days with zero security regressions.',
+            timestamp: '11:02 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat3_msg_3',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Impressive adaptability. How do you handle constructive criticism when a senior team member reviews your work and points out flaws?',
+            timestamp: '11:03 AM',
+          ),
+          TranscriptMessage(
+            id: 'chat3_msg_4',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'I view constructive criticism as one of the best ways to grow as an engineer. When a senior reviewer leaves feedback, I take time to understand the architectural reason behind their suggestions rather than reacting defensively. For example, during a recent code review, a mentor pointed out that my error handling could be improved with sealed classes. I researched the pattern, refactored the module, and thanked the reviewer for the insight.',
+            timestamp: '11:05 AM',
+          ),
+        ];
 
-      for (final entry in defaultSettings.entries) {
-        await txn.insert(
-          DatabaseConstants.tableAppSettings,
-          {
-            DatabaseConstants.colSettingKey: entry.key,
-            DatabaseConstants.colSettingValue: entry.value,
-          },
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
-      }
-    });
+      case 'chat_4':
+        return const [
+          TranscriptMessage(
+            id: 'chat4_msg_1',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Hello! Today we are exploring idioms and natural expressions in everyday English. Have you ever encountered a situation that seemed bad at first, but turned out to be a blessing in disguise?',
+            timestamp: '04:10 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat4_msg_2',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'Yes, absolutely! Last semester, I was not selected for a competitive college committee I had prepared weeks for. At first, I was quite dejected. However, having that free time allowed me to focus completely on competitive programming and build an open-source mobile app. That project later helped me land an internship interview, so it was truly a blessing in disguise.',
+            timestamp: '04:12 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat4_msg_3',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'What a fantastic story! Have you ever had to bite the bullet and tackle something you were dreading?',
+            timestamp: '04:13 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat4_msg_4',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'Yes, definitely. I used to have severe stage fright and avoided speaking in front of large crowds. Last month, our club needed someone to present our annual project showcase to over a hundred people. I decided to bite the bullet and volunteer. I practiced diligently every evening, and the presentation went smoothly. It taught me that facing your fears head-on builds lasting confidence.',
+            timestamp: '04:15 PM',
+          ),
+        ];
+
+      case 'chat_5':
+        return const [
+          TranscriptMessage(
+            id: 'chat5_msg_1',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Welcome to your Full-Stack System Design mock interview. Today we are designing a scalable distributed notification service that delivers push notifications, SMS, and emails to millions of users. How would you design the system architecture?',
+            timestamp: '03:00 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat5_msg_2',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'To design a resilient notification system, I would use an event-driven architecture decoupled by message queues. Firstly, incoming notification requests are validated at an API Gateway and pushed to an Apache Kafka or RabbitMQ topic partitioned by user ID. Secondly, worker services consume messages from the queue, apply rate limiting to prevent spamming users, and dispatch requests to third-party providers such as FCM for push notifications or Twilio for SMS. Furthermore, we maintain a PostgreSQL database for audit logs and Redis for idempotency keys to ensure notifications are never delivered twice.',
+            timestamp: '03:04 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat5_msg_3',
+            isAi: true,
+            senderName: 'DuTalk AI',
+            text:
+                'Excellent decoupling. How do you handle third-party provider failures or network outages while maintaining guaranteed delivery?',
+            timestamp: '03:06 PM',
+          ),
+          TranscriptMessage(
+            id: 'chat5_msg_4',
+            isAi: false,
+            senderName: 'You',
+            text:
+                'We handle downstream provider outages using a Dead Letter Queue with exponential backoff and jitter. If an external service returns a 5xx error or times out, the notification is routed to a retry queue with exponential delays. If repeated retries fail, it lands in the DLQ for operator inspection. Additionally, we implement circuit breakers to fast-fail traffic and switch to backup third-party providers automatically when error rates exceed our defined SLA threshold.',
+            timestamp: '03:09 PM',
+          ),
+        ];
+
+      default:
+        return const [];
+    }
   }
 
   /// Closes database connection.
