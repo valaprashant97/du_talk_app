@@ -21,9 +21,9 @@ enum TimePeriod {
     final now = DateTime.now();
     switch (this) {
       case TimePeriod.last7Days:
-        return dateTime.isAfter(now.subtract(const Duration(days: 7)));
+        return !dateTime.isBefore(now.subtract(const Duration(days: 7)));
       case TimePeriod.last30Days:
-        return dateTime.isAfter(now.subtract(const Duration(days: 30)));
+        return !dateTime.isBefore(now.subtract(const Duration(days: 30)));
       case TimePeriod.allTime:
         return true;
     }

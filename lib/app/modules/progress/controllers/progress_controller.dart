@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:get/get.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
@@ -15,6 +19,11 @@ class ProgressController extends GetxController {
       ProgressFeedbackFilter.all.obs;
   final RxBool isLoading = false.obs;
 
+  /// Internal cache of sessions directly loaded from SQLite database
+  final RxList<ChatSessionItem> directDatabaseSessions = <ChatSessionItem>[].obs;
+
+  StreamSubscription? _homeSessionsSubscription;
+
   String get screenTitle => 'Progress';
   String get screenSubtitle =>
       'Track your practice activity and improve your communication skills.';
@@ -26,18 +35,126 @@ class ProgressController extends GetxController {
     return null;
   }
 
-  /// All completed sessions from the app's centralized session repository
+  @override
+  void onInit() {
+    super.onInit();
+    _bindHomeSessionsListener();
+    loadSessionsFromDatabase();
+  }
+
+  @override
+  void onClose() {
+    _homeSessionsSubscription?.cancel();
+    super.onClose();
+  }
+
+  /// Listens to HomeController's reactive recentChats stream to auto-update
+  void _bindHomeSessionsListener() {
+    if (Get.isRegistered<HomeController>()) {
+      _homeSessionsSubscription = HomeController.to.recentChats.listen((_) {
+        update();
+      });
+    }
+  }
+
+  /// Synchronizes completed sessions from SQLite database
+  Future<void> loadSessionsFromDatabase() async {
+    if (!kIsWeb &&
+        Platform.environment.containsKey('FLUTTER_TEST') &&
+        !AppDatabase.instance.isInitialized) {
+      return;
+    }
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final sessions =
+          await AppDatabase.instance.chatSessionDao.getAllSessions();
+      directDatabaseSessions.assignAll(sessions);
+    } catch (e) {
+      debugPrint('[ProgressController] Note loading sessions from SQLite: $e');
+    }
+  }
+
+  /// Manually trigger reload of sessions from database
+  Future<void> reloadSessions() async {
+    isLoading.value = true;
+    try {
+      await loadSessionsFromDatabase();
+      if (_homeController != null) {
+        await _homeController!.reloadSessionsFromDatabase();
+      }
+      update();
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Injects test sessions directly for unit testing
+  void setSessionsForTesting(List<ChatSessionItem> sessions) {
+    directDatabaseSessions.assignAll(sessions);
+    update();
+  }
+
+  /// Callback when a session is completed and persisted
+  void onSessionCompleted(ChatSessionItem session) {
+    final idx = directDatabaseSessions.indexWhere((s) => s.id == session.id);
+    if (idx != -1) {
+      directDatabaseSessions[idx] = session;
+    } else {
+      directDatabaseSessions.insert(0, session);
+    }
+    update();
+  }
+
+  /// Callback when a session is deleted
+  void onSessionDeleted(String id) {
+    directDatabaseSessions.removeWhere((s) => s.id == id);
+    update();
+  }
+
+  /// All raw sessions available from HomeController or direct database cache
   List<ChatSessionItem> get allSessions {
-    return _homeController?.recentChats.toList() ?? [];
+    if (_homeController != null && _homeController!.recentChats.isNotEmpty) {
+      return _homeController!.recentChats.toList();
+    }
+    if (directDatabaseSessions.isNotEmpty) {
+      return directDatabaseSessions.toList();
+    }
+    if (_homeController != null) {
+      return _homeController!.recentChats.toList();
+    }
+    return directDatabaseSessions.toList();
+  }
+
+  /// Evaluates whether a session is genuinely completed and eligible for progress analytics.
+  /// Excludes incomplete, deleted, empty, or un-evaluated sessions.
+  static bool isValidCompletedSession(ChatSessionItem s) {
+    if (s.id.trim().isEmpty) return false;
+    if (s.title.trim().isEmpty) return false;
+    // An incomplete or abandoned session has no score or zero/negative score
+    if (s.score == null || s.score! <= 0 || s.score! > 100) return false;
+    // A completed session must have at least 1 recorded message
+    final msgCount = s.messageCount ?? 0;
+    if (msgCount <= 0) return false;
+    return true;
+  }
+
+  /// Valid completed sessions eligible for progress analytics
+  List<ChatSessionItem> get allCompletedSessions {
+    return allSessions.where(isValidCompletedSession).toList();
   }
 
   /// Sessions filtered by the active time-period selector
   List<ChatSessionItem> get periodSessions {
     final period = selectedPeriod.value;
-    return allSessions.where((s) => period.isWithinPeriod(s.updatedAt)).toList();
+    return allCompletedSessions.where((s) {
+      final sessionDate = s.endTime ?? s.updatedAt;
+      return period.isWithinPeriod(sessionDate);
+    }).toList();
   }
 
-  /// Previous period sessions for dynamic trend calculations
+  /// Previous period sessions for dynamic period-over-period trend calculations
   List<ChatSessionItem> get _previousPeriodSessions {
     final period = selectedPeriod.value;
     final now = DateTime.now();
@@ -45,41 +162,51 @@ class ProgressController extends GetxController {
     if (period == TimePeriod.last7Days) {
       final start = now.subtract(const Duration(days: 14));
       final end = now.subtract(const Duration(days: 7));
-      return allSessions
-          .where((s) => s.updatedAt.isAfter(start) && !s.updatedAt.isAfter(end))
-          .toList();
+      return allCompletedSessions.where((s) {
+        final sessionDate = s.endTime ?? s.updatedAt;
+        return !sessionDate.isBefore(start) && sessionDate.isBefore(end);
+      }).toList();
     } else if (period == TimePeriod.last30Days) {
       final start = now.subtract(const Duration(days: 60));
       final end = now.subtract(const Duration(days: 30));
-      return allSessions
-          .where((s) => s.updatedAt.isAfter(start) && !s.updatedAt.isAfter(end))
-          .toList();
+      return allCompletedSessions.where((s) {
+        final sessionDate = s.endTime ?? s.updatedAt;
+        return !sessionDate.isBefore(start) && sessionDate.isBefore(end);
+      }).toList();
     }
     return [];
   }
 
   /// Reactive calculation of the four practice overview statistic cards
   PracticeOverviewStats get overviewStats {
-    final current = periodSessions;
-    if (current.isEmpty) {
+    if (allCompletedSessions.isEmpty) {
       return PracticeOverviewStats.empty();
     }
+
+    final current = periodSessions;
+    final isAllTime = selectedPeriod.value == TimePeriod.allTime;
 
     // 1. Total Completed Sessions
     final total = current.length;
     final prevTotal = _previousPeriodSessions.length;
-    final totalTrend = _calculateTrend(total.toDouble(), prevTotal.toDouble());
+    final totalTrend = _calculateTrend(
+      total.toDouble(),
+      prevTotal.toDouble(),
+      isAllTime: isAllTime,
+    );
 
     // 2. Average Practice Time
     int totalSeconds = 0;
     int timedSessionCount = 0;
     for (final s in current) {
-      if (s.duration.inSeconds > 0) {
-        totalSeconds += s.duration.inSeconds;
+      final sec = s.duration.isNegative ? 0 : s.duration.inSeconds;
+      if (sec > 0) {
+        totalSeconds += sec;
         timedSessionCount++;
       }
     }
-    final avgSeconds = timedSessionCount > 0 ? (totalSeconds / timedSessionCount).round() : 0;
+    final avgSeconds =
+        timedSessionCount > 0 ? (totalSeconds / timedSessionCount).round() : 0;
     final avgPracticeDuration = Duration(seconds: avgSeconds);
     final avgPracticeTimeStr = avgSeconds > 0
         ? DateTimeUtils.formatDurationReadable(avgPracticeDuration)
@@ -89,27 +216,31 @@ class ProgressController extends GetxController {
     int prevSeconds = 0;
     int prevTimedCount = 0;
     for (final s in _previousPeriodSessions) {
-      if (s.duration.inSeconds > 0) {
-        prevSeconds += s.duration.inSeconds;
+      final sec = s.duration.isNegative ? 0 : s.duration.inSeconds;
+      if (sec > 0) {
+        prevSeconds += sec;
         prevTimedCount++;
       }
     }
-    final prevAvgSeconds = prevTimedCount > 0 ? (prevSeconds / prevTimedCount).round() : 0;
+    final prevAvgSeconds =
+        prevTimedCount > 0 ? (prevSeconds / prevTimedCount).round() : 0;
     final durationTrend = _calculateTrend(
       avgSeconds.toDouble(),
       prevAvgSeconds.toDouble(),
+      isAllTime: isAllTime,
     );
 
     // 3. Average Chat Messages per Session
     int totalMessages = 0;
     for (final s in current) {
-      totalMessages += s.sessionMessageCount;
+      totalMessages += (s.messageCount ?? 0);
     }
-    final avgMessages = (totalMessages / current.length).round();
+    final avgMessages =
+        current.isNotEmpty ? (totalMessages / current.length).round() : 0;
 
     int prevMessages = 0;
     for (final s in _previousPeriodSessions) {
-      prevMessages += s.sessionMessageCount;
+      prevMessages += (s.messageCount ?? 0);
     }
     final prevAvgMessages = _previousPeriodSessions.isNotEmpty
         ? (prevMessages / _previousPeriodSessions.length).round()
@@ -117,18 +248,20 @@ class ProgressController extends GetxController {
     final messagesTrend = _calculateTrend(
       avgMessages.toDouble(),
       prevAvgMessages.toDouble(),
+      isAllTime: isAllTime,
     );
 
     // 4. Average Overall Score
     int totalScore = 0;
     for (final s in current) {
-      totalScore += s.sessionScore;
+      totalScore += (s.score ?? 0);
     }
-    final avgScore = (totalScore / current.length).round();
+    final avgScore =
+        current.isNotEmpty ? (totalScore / current.length).round() : 0;
 
     int prevScore = 0;
     for (final s in _previousPeriodSessions) {
-      prevScore += s.sessionScore;
+      prevScore += (s.score ?? 0);
     }
     final prevAvgScore = _previousPeriodSessions.isNotEmpty
         ? (prevScore / _previousPeriodSessions.length).round()
@@ -136,6 +269,7 @@ class ProgressController extends GetxController {
     final scoreTrend = _calculateTrend(
       avgScore.toDouble(),
       prevAvgScore.toDouble(),
+      isAllTime: isAllTime,
     );
 
     return PracticeOverviewStats(
@@ -152,12 +286,19 @@ class ProgressController extends GetxController {
     );
   }
 
-  String _calculateTrend(double current, double previous) {
+  String _calculateTrend(
+    double current,
+    double previous, {
+    bool isAllTime = false,
+  }) {
+    if (isAllTime) {
+      return '+0%';
+    }
     if (previous <= 0) {
       if (current > 0) {
         return '+100%';
       }
-      return '0%';
+      return '+0%';
     }
     final diff = current - previous;
     final percent = ((diff / previous) * 100).round();
@@ -167,21 +308,31 @@ class ProgressController extends GetxController {
     return '$percent%';
   }
 
-  /// Recent feedback list filtered by module selection
+  /// Recent feedback list filtered by module selection, containing only completed sessions
   List<ChatSessionItem> get filteredFeedbackSessions {
     final filter = selectedFilter.value;
-    final list = allSessions.where((s) => filter.matches(s.module)).toList();
+    final list = allCompletedSessions
+        .where((s) => filter.matches(s.module))
+        .toList();
     // Sort by latest session first
-    list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    list.sort((a, b) {
+      final dateA = a.endTime ?? a.updatedAt;
+      final dateB = b.endTime ?? b.updatedAt;
+      final cmp = dateB.compareTo(dateA);
+      if (cmp != 0) return cmp;
+      return b.id.compareTo(a.id);
+    });
     return list;
   }
 
-  /// Count of items for each module filter
-  int get allFeedbackCount => allSessions.length;
-  int get englishConversationCount =>
-      allSessions.where((s) => s.module == PracticeModule.englishConversation).length;
-  int get mockInterviewCount =>
-      allSessions.where((s) => s.module == PracticeModule.mockInterview).length;
+  /// Count of items for each module filter among completed sessions
+  int get allFeedbackCount => allCompletedSessions.length;
+  int get englishConversationCount => allCompletedSessions
+      .where((s) => s.module == PracticeModule.englishConversation)
+      .length;
+  int get mockInterviewCount => allCompletedSessions
+      .where((s) => s.module == PracticeModule.mockInterview)
+      .length;
 
   void setPeriod(TimePeriod period) {
     if (selectedPeriod.value != period) {
