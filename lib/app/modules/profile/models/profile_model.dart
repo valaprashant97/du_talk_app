@@ -9,20 +9,28 @@ class ProfileModel {
   final String phoneNumber;
 
   const ProfileModel({
-    required this.fullName,
-    required this.programme,
-    required this.enrollmentNo,
-    required this.semester,
-    required this.batch,
-    required this.rollNo,
-    this.email = '24010101294@darshan.ac.in',
-    this.phoneNumber = '+91 98765 43210',
+    this.fullName = 'Student User',
+    this.programme = 'Not Specified',
+    this.enrollmentNo = 'Not Set',
+    this.semester = '-',
+    this.batch = '-',
+    this.rollNo = '-',
+    this.email = '',
+    this.phoneNumber = '',
   });
 
+  static const ProfileModel defaultProfile = ProfileModel();
+
   String get initials {
-    final parts = fullName.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return 'VP';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
+    final trimmed = fullName.trim();
+    if (trimmed.isEmpty) return 'SU';
+    final parts = trimmed.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'SU';
+    if (parts.length == 1) {
+      return parts[0].length >= 2
+          ? parts[0].substring(0, 2).toUpperCase()
+          : parts[0][0].toUpperCase();
+    }
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
@@ -64,24 +72,36 @@ class ProfileModel {
   }
 
   factory ProfileModel.fromMap(Map<String, dynamic> map) {
-    final emailVal = (map['email'] ?? map['email_address'])?.toString();
-    final phoneVal =
-        (map['phone_number'] ?? map['phoneNumber'] ?? map['phone'])?.toString();
+    final rawName = (map['full_name'] ?? map['fullName'] ?? '').toString();
+    final rawProg = (map['programme'] ?? '').toString();
+    final rawEn = (map['enrollment_no'] ?? map['enrollmentNo'] ?? '').toString();
+    final rawSem = (map['semester'] ?? '').toString();
+    final rawBatch = (map['batch'] ?? '').toString();
+    final rawRoll = (map['roll_no'] ?? map['rollNo'] ?? '').toString();
+    final rawEmail = (map['email'] ?? map['email_address'] ?? '').toString();
+    final rawPhone =
+        (map['phone_number'] ?? map['phoneNumber'] ?? map['phone'] ?? '').toString();
+
+    // Sanitize any legacy personal data from previous seeds
+    final isLegacyPersonalData = rawName.toLowerCase().contains('prashant') ||
+        rawName.toLowerCase().contains('vala') ||
+        rawEn == '24010101294' ||
+        rawEmail.contains('darshan.ac.in') ||
+        rawPhone.contains('98765');
+
+    if (isLegacyPersonalData) {
+      return const ProfileModel();
+    }
 
     return ProfileModel(
-      fullName: (map['full_name'] ?? map['fullName'] ?? '').toString(),
-      programme: (map['programme'] ?? '').toString(),
-      enrollmentNo:
-          (map['enrollment_no'] ?? map['enrollmentNo'] ?? '').toString(),
-      semester: (map['semester'] ?? '').toString(),
-      batch: (map['batch'] ?? '').toString(),
-      rollNo: (map['roll_no'] ?? map['rollNo'] ?? '').toString(),
-      email: (emailVal != null && emailVal.isNotEmpty)
-          ? emailVal
-          : '24010101294@darshan.ac.in',
-      phoneNumber: (phoneVal != null && phoneVal.isNotEmpty)
-          ? phoneVal
-          : '+91 98765 43210',
+      fullName: rawName.isNotEmpty ? rawName : 'Student User',
+      programme: rawProg.isNotEmpty ? rawProg : 'Not Specified',
+      enrollmentNo: rawEn.isNotEmpty ? rawEn : 'Not Set',
+      semester: rawSem.isNotEmpty ? rawSem : '-',
+      batch: rawBatch.isNotEmpty ? rawBatch : '-',
+      rollNo: rawRoll.isNotEmpty ? rawRoll : '-',
+      email: rawEmail,
+      phoneNumber: rawPhone,
     );
   }
 

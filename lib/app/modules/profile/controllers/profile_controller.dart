@@ -34,14 +34,14 @@ class ProfileController extends GetxController {
   static ProfileController get to => Get.find<ProfileController>();
 
   final Rx<ProfileModel> profile = const ProfileModel(
-    fullName: 'Vala Prashant maheshbhai',
-    programme: 'B. Tech (CSE)',
-    enrollmentNo: '24010101294',
-    semester: '5',
-    batch: 'A13',
-    rollNo: '315',
-    email: '24010101294@darshan.ac.in',
-    phoneNumber: '+91 98765 43210',
+    fullName: 'Student User',
+    programme: 'Not Specified',
+    enrollmentNo: 'Not Set',
+    semester: '-',
+    batch: '-',
+    rollNo: '-',
+    email: '',
+    phoneNumber: '',
   ).obs;
 
   String get screenTitle => 'Profile';
@@ -96,7 +96,17 @@ class ProfileController extends GetxController {
       }
       final loaded = await AppDatabase.instance.userProfileDao.getProfile();
       if (loaded != null) {
-        profile.value = loaded;
+        final name = loaded.fullName.toLowerCase();
+        final isLegacy = name.contains('prashant') ||
+            name.contains('vala') ||
+            loaded.enrollmentNo == '24010101294';
+        if (isLegacy) {
+          const sanitized = ProfileModel();
+          profile.value = sanitized;
+          await AppDatabase.instance.userProfileDao.insertOrUpdateProfile(sanitized);
+        } else {
+          profile.value = loaded;
+        }
       }
     } catch (e) {
       debugPrint('[ProfileController] Note loading profile from SQLite: $e');
@@ -302,12 +312,12 @@ class ProfileController extends GetxController {
   /// Opens dialog to modify student profile information.
   void openEditProfileDialog() {
     final current = profile.value;
-    final nameCtrl = TextEditingController(text: current.fullName);
-    final progCtrl = TextEditingController(text: current.programme);
-    final semCtrl = TextEditingController(text: current.semester);
-    final batchCtrl = TextEditingController(text: current.batch);
-    final enCtrl = TextEditingController(text: current.enrollmentNo);
-    final rollCtrl = TextEditingController(text: current.rollNo);
+    final nameCtrl = TextEditingController(text: current.fullName == 'Student User' ? '' : current.fullName);
+    final progCtrl = TextEditingController(text: current.programme == 'Not Specified' ? '' : current.programme);
+    final semCtrl = TextEditingController(text: current.semester == '-' ? '' : current.semester);
+    final batchCtrl = TextEditingController(text: current.batch == '-' ? '' : current.batch);
+    final enCtrl = TextEditingController(text: current.enrollmentNo == 'Not Set' ? '' : current.enrollmentNo);
+    final rollCtrl = TextEditingController(text: current.rollNo == '-' ? '' : current.rollNo);
     final emailCtrl = TextEditingController(text: current.email);
     final phoneCtrl = TextEditingController(text: current.phoneNumber);
 
@@ -643,11 +653,21 @@ class ProfileController extends GetxController {
                         }
                         final updated = ProfileModel(
                           fullName: trimmedName,
-                          programme: progCtrl.text.trim(),
-                          semester: semCtrl.text.trim(),
-                          batch: batchCtrl.text.trim(),
-                          rollNo: rollCtrl.text.trim(),
-                          enrollmentNo: enCtrl.text.trim(),
+                          programme: progCtrl.text.trim().isNotEmpty
+                              ? progCtrl.text.trim()
+                              : 'Not Specified',
+                          semester: semCtrl.text.trim().isNotEmpty
+                              ? semCtrl.text.trim()
+                              : '-',
+                          batch: batchCtrl.text.trim().isNotEmpty
+                              ? batchCtrl.text.trim()
+                              : '-',
+                          rollNo: rollCtrl.text.trim().isNotEmpty
+                              ? rollCtrl.text.trim()
+                              : '-',
+                          enrollmentNo: enCtrl.text.trim().isNotEmpty
+                              ? enCtrl.text.trim()
+                              : 'Not Set',
                           email: emailCtrl.text.trim(),
                           phoneNumber: phoneCtrl.text.trim(),
                         );

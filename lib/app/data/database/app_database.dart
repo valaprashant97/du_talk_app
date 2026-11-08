@@ -117,7 +117,21 @@ class AppDatabase {
           }
         } catch (_) {}
 
-        // Automatically purge dummy sessions from persistent local user database
+        // Automatically purge legacy personal data and dummy sessions
+        try {
+          final existingProfiles = await db.query(DatabaseConstants.tableUserProfile, where: 'id = 1');
+          if (existingProfiles.isNotEmpty) {
+            final name = (existingProfiles.first[DatabaseConstants.colProfileFullName] ?? '').toString().toLowerCase();
+            final enNo = (existingProfiles.first[DatabaseConstants.colProfileEnrollmentNo] ?? '').toString();
+            if (name.contains('prashant') || name.contains('vala') || enNo == '24010101294') {
+              await db.update(
+                DatabaseConstants.tableUserProfile,
+                const ProfileModel().toMap(id: 1),
+                where: 'id = 1',
+              );
+            }
+          }
+        } catch (_) {}
         if (!inMemory && !isTest) {
           try {
             await db.delete(
@@ -186,14 +200,14 @@ class AppDatabase {
       await txn.insert(
         DatabaseConstants.tableUserProfile,
         const ProfileModel(
-          fullName: 'Vala Prashant maheshbhai',
-          programme: 'B. Tech (CSE)',
-          enrollmentNo: '24010101294',
-          semester: '5',
-          batch: 'A13',
-          rollNo: '315',
-          email: '24010101294@darshan.ac.in',
-          phoneNumber: '+91 98765 43210',
+          fullName: 'Student User',
+          programme: 'Not Specified',
+          enrollmentNo: 'Not Set',
+          semester: '-',
+          batch: '-',
+          rollNo: '-',
+          email: '',
+          phoneNumber: '',
         ).toMap(id: 1),
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
