@@ -32,7 +32,8 @@ class ChatSessionItem {
 
   Duration get duration {
     if (startTime != null && endTime != null) {
-      return endTime!.difference(startTime!);
+      final diff = endTime!.difference(startTime!);
+      return diff.isNegative ? Duration.zero : diff;
     }
     return Duration.zero;
   }

@@ -17,6 +17,7 @@ import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
+import '../../progress/controllers/progress_controller.dart';
 import '../../session/controllers/session_controller.dart';
 import '../../../services/ai_service.dart';
 import '../../../services/transcript_evaluator.dart';
@@ -934,6 +935,9 @@ class InterviewSessionController extends GetxController {
       }
       if (Get.isRegistered<ProfileController>()) {
         ProfileController.to.onSessionCompleted(sessionItem);
+      }
+      if (Get.isRegistered<ProgressController>()) {
+        ProgressController.to.onSessionCompleted(sessionItem);
       }
 
       // Keep dialog visible until database saving is fully completed
