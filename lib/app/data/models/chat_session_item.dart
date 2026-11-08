@@ -44,60 +44,25 @@ class ChatSessionItem {
   String get formattedDate => DateTimeUtils.formatDate(updatedAt);
   String get formattedRelativeDate => DateTimeUtils.formatRelativeDateTime(updatedAt);
 
-  int get sessionScore {
-    if (score != null) return score!;
-    // Deterministic fallback score based on title & duration
-    final seed = title.codeUnits.fold(0, (sum, c) => sum + c);
-    final base = (module == PracticeModule.englishConversation) ? 84 : 80;
-    return (base + (seed % 12) - 4).clamp(65, 96);
-  }
+  int get sessionScore => score ?? 0;
 
   String get formattedScore => '$sessionScore/100';
 
-  int get sessionMessageCount {
-    if (messageCount != null) return messageCount!;
-    final minutes = duration.inMinutes;
-    if (minutes <= 0) return 14;
-    return (minutes * 1.1 + 8).round().clamp(10, 35);
-  }
+  int get sessionMessageCount => messageCount ?? 0;
 
   String get sessionSummary {
     if (summary != null && summary!.isNotEmpty) return summary!;
-    if (module == PracticeModule.englishConversation) {
-      return 'Spoke with good confidence and conversational pacing. Handled topic nuances with clarity and steady flow.';
-    } else {
-      return 'Demonstrated solid domain preparation and structured reasoning with clear communication of technical concepts.';
-    }
+    return 'No summary recorded for this session.';
   }
 
   List<String> get sessionStrengths {
     if (strengths != null && strengths!.isNotEmpty) return strengths!;
-    if (module == PracticeModule.englishConversation) {
-      return const [
-        'Good speaking confidence and rhythm',
-        'Clear sentence formation and comprehension',
-      ];
-    } else {
-      return const [
-        'Good technical knowledge and domain depth',
-        'Relevant and structured answers',
-      ];
-    }
+    return const [];
   }
 
   List<String> get sessionAreasToImprove {
     if (areasToImprove != null && areasToImprove!.isNotEmpty) return areasToImprove!;
-    if (module == PracticeModule.englishConversation) {
-      return const [
-        'Reduce filler words during transitions',
-        'Improve vocabulary variety and descriptive idioms',
-      ];
-    } else {
-      return const [
-        'Improve answer structure with STAR framework',
-        'Give more concise responses on edge cases',
-      ];
-    }
+    return const [];
   }
 
   ChatSessionItem copyWith({
