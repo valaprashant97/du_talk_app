@@ -19,8 +19,3 @@ flutter analyze
 ```bash
 flutter build windows
 ```
-
-### Build for Android
-```bash
-flutter build apk --debug
-```

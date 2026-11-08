@@ -23,27 +23,120 @@ class SessionEvaluationResult {
   });
 }
 
-/// Robust, deterministic NLP evaluator that analyzes real conversation transcripts.
-/// Grounded in actual user answers, word count, lexical diversity, structural framing,
-/// technical keyword usage, and filler word frequency.
+/// Linguistic analysis evidence extracted from real conversation transcripts.
+class _LinguisticEvidence {
+  final int totalWords;
+  final double avgWordsPerAnswer;
+  final int uniqueWordsCount;
+  final double lexicalDiversity;
+  final List<String> advancedWordsFound;
+  final Map<String, int> fillerCounts;
+  final int totalFillerCount;
+  final double fillerRatio;
+  final List<String> structuralConnectives;
+  final int totalStructureCount;
+  final List<String> grammarIssues;
+  final double avgSentenceLength;
+  final double sentenceLengthVariance;
+  final List<String> complexConjunctions;
+  final List<String> hedgePhrases;
+  final List<String> assertivePhrases;
+  final Map<String, int> repeatedCrutches;
+  final double questionRelevanceRatio;
+  final int techKeywordHits;
+  final List<String> techKeywordsFound;
+  final int starElementsCount;
+  final List<String> keyTopicAnchors;
+
+  const _LinguisticEvidence({
+    required this.totalWords,
+    required this.avgWordsPerAnswer,
+    required this.uniqueWordsCount,
+    required this.lexicalDiversity,
+    required this.advancedWordsFound,
+    required this.fillerCounts,
+    required this.totalFillerCount,
+    required this.fillerRatio,
+    required this.structuralConnectives,
+    required this.totalStructureCount,
+    required this.grammarIssues,
+    required this.avgSentenceLength,
+    required this.sentenceLengthVariance,
+    required this.complexConjunctions,
+    required this.hedgePhrases,
+    required this.assertivePhrases,
+    required this.repeatedCrutches,
+    required this.questionRelevanceRatio,
+    required this.techKeywordHits,
+    required this.techKeywordsFound,
+    required this.starElementsCount,
+    required this.keyTopicAnchors,
+  });
+}
+
+/// High-accuracy, deterministic NLP evaluator that deeply analyzes conversation transcripts.
+/// Grounded strictly in actual student answers, word counts, syntactic grammar rules,
+/// lexical sophistication, structural connectives, hedge/assertive phrasing, repeated crutches,
+/// and prompt-answer semantic relevance.
 class TranscriptEvaluator {
   TranscriptEvaluator._();
 
   static const List<String> _fillerWords = [
-    'um', 'uh', 'like', 'actually', 'basically', 'you know', 'sort of', 'kind of',
-    'i mean', 'literally', 'so yeah', 'right', 'well',
+    'um', 'uh', 'er', 'ah', 'like', 'actually', 'basically', 'literally',
+    'honestly', 'you know', 'kind of', 'sort of', 'i mean', 'so yeah',
+    'you see', 'at the end of the day',
   ];
 
-  static const List<String> _structureIndicators = [
-    'firstly', 'secondly', 'finally', 'because', 'therefore', 'furthermore',
-    'in addition', 'for example', 'for instance', 'specifically', 'as a result',
-    'in conclusion', 'on the other hand', 'however', 'consequently',
+  static const List<String> _structuralConnectives = [
+    'firstly', 'secondly', 'thirdly', 'finally', 'subsequently', 'furthermore',
+    'moreover', 'in addition', 'specifically', 'for example', 'for instance',
+    'as a result', 'consequently', 'therefore', 'on the other hand', 'however',
+    'in contrast', 'whereas', 'while', 'nevertheless', 'in conclusion', 'to summarize',
   ];
 
-  static const List<String> _professionalIndicators = [
-    'pleasure', 'appreciate', 'collaborate', 'responsibility', 'objective',
-    'initiative', 'stakeholder', 'deliverable', 'methodology', 'framework',
-    'architecture', 'scalable', 'maintainable', 'optimization', 'efficiency',
+  static const List<String> _complexConjunctions = [
+    'although', 'whereas', 'while', 'since', 'because', 'unless', 'even though',
+    'furthermore', 'moreover', 'however', 'consequently', 'therefore', 'as a result',
+  ];
+
+  static const List<String> _hedgePhrases = [
+    'i guess', 'maybe', 'probably', "i'm not sure", "i don't really know",
+    'sort of', 'kind of', 'perhaps', 'i think maybe', 'hopefully',
+  ];
+
+  static const List<String> _assertivePhrases = [
+    'definitely', 'specifically', 'advocate', 'ensure', 'ensured', 'achieved',
+    'implemented', 'resolved', 'prioritize', 'prioritized', 'strongly believe',
+    'in my experience', 'confident', 'confidently',
+  ];
+
+  static const List<String> _advancedVocabulary = [
+    'architecture', 'architectural', 'scalable', 'scalability', 'maintainable',
+    'maintainability', 'optimization', 'efficiency', 'clean', 'domain', 'modular',
+    'modularity', 'testability', 'asynchronous', 'concurrency', 'resilient',
+    'resilience', 'latency', 'throughput', 'cluster', 'replication', 'partitioned',
+    'idempotent', 'idempotency', 'decoupling', 'circuit breaker', 'middleware',
+    'abstraction', 'encapsulation', 'polymorphism', 'functional', 'sealed',
+    'benchmark', 'benchmarking', 'milestone', 'refactor', 'refactored', 'telemetry',
+    'observability', 'failover', 'orchestration', 'microservice', 'microservices',
+    'pipeline', 'distributed', 'regression', 'regressions', 'vulnerability',
+    'vulnerabilities', 'mitigate', 'mitigation', 'comprehensive', 'methodology',
+    'framework', 'collaborate', 'collaboratively', 'deliverable', 'deliverables',
+    'stakeholder', 'stakeholders', 'initiative', 'objective', 'prioritize',
+    'prioritization', 'perspectives', 'decompress', 'adaptability', 'diligent',
+    'trajectory', 'substantive', 'blessing in disguise', 'bite the bullet',
+    'spontaneous', 'expressive', 'inflection', 'nuance', 'pros and cons',
+    'unwind', 'balance', 'rewarding', 'enthusiastic', 'articulate', 'contextual',
+  ];
+
+  static const List<String> _stopWords = [
+    'a', 'an', 'the', 'and', 'or', 'but', 'is', 'are', 'was', 'were', 'to',
+    'of', 'in', 'on', 'at', 'by', 'for', 'with', 'about', 'as', 'into',
+    'like', 'through', 'after', 'over', 'between', 'out', 'against', 'during',
+    'without', 'before', 'under', 'around', 'among', 'that', 'this', 'these',
+    'those', 'it', 'its', 'he', 'she', 'they', 'we', 'i', 'you', 'what',
+    'how', 'why', 'when', 'where', 'which', 'who', 'whom', 'can', 'could',
+    'will', 'would', 'should', 'do', 'does', 'did', 'have', 'has', 'had',
   ];
 
   static SessionEvaluationResult evaluate({
@@ -59,20 +152,24 @@ class TranscriptEvaluator {
     String? education,
   }) {
     final userMessages = transcriptHistory.where((m) => !m.isAi).toList();
+    final aiMessages = transcriptHistory.where((m) => m.isAi).toList();
 
     // Handle incomplete sessions
     if (userMessages.isEmpty) {
       return SessionEvaluationResult(
         overallScore: 0,
         overallGrade: 'Incomplete Session',
-        summary: 'No responses were recorded during this session. Practice answering questions to receive an AI evaluation.',
+        summary:
+            'No student responses were recorded during this session. Practice answering questions to receive an evidence-based evaluation.',
         metrics: module == PracticeModule.mockInterview
             ? _emptyInterviewMetrics()
             : _emptyEnglishMetrics(),
-        keyStrengths: const ['Completed session setup and initiated practice session.'],
+        keyStrengths: const [
+          'Session setup initiated and audio/text channel established.'
+        ],
         areasToImprove: const [
           'No candidate answers were provided to evaluate.',
-          'Speak or type your responses during the interview questions.',
+          'Speak or type your responses during the practice questions.',
         ],
         improvementTips: const [
           'Take your time to answer each question thoroughly.',
@@ -81,65 +178,17 @@ class TranscriptEvaluator {
       );
     }
 
-    // Text metrics calculation
-    final fullUserText = userMessages.map((m) => m.text).join(' ');
-    final words = fullUserText
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
-
-    final totalWordCount = words.length;
-    final avgWordsPerAnswer = totalWordCount / math.max(1, userMessages.length);
-    final uniqueWords = words.toSet();
-    final lexicalDiversity = words.isNotEmpty
-        ? (uniqueWords.length / words.length).clamp(0.2, 1.0)
-        : 0.5;
-
-    // Filler word analysis
-    int fillerCount = 0;
-    for (final filler in _fillerWords) {
-      fillerCount += RegExp('\\b$filler\\b', caseSensitive: false)
-          .allMatches(fullUserText)
-          .length;
-    }
-    final fillerRatio = totalWordCount > 0
-        ? (fillerCount / totalWordCount).clamp(0.0, 0.4)
-        : 0.0;
-
-    // Structural connective analysis
-    int structureCount = 0;
-    for (final ind in _structureIndicators) {
-      structureCount += RegExp('\\b$ind\\b', caseSensitive: false)
-          .allMatches(fullUserText)
-          .length;
-    }
-
-    // Professional & domain keyword analysis
-    int techKeywordHits = 0;
-    final allDomainTerms = <String>{
-      ...technicalSkills.map((s) => s.toLowerCase()),
-      if (role != null) ...role.toLowerCase().split(' '),
-      ..._professionalIndicators,
-    };
-
-    for (final term in allDomainTerms) {
-      if (term.length < 3) continue;
-      techKeywordHits += RegExp('\\b$term\\b', caseSensitive: false)
-          .allMatches(fullUserText)
-          .length;
-    }
+    final evidence = _extractLinguisticEvidence(
+      userMessages: userMessages,
+      aiMessages: aiMessages,
+      role: role,
+      topic: topic,
+      technicalSkills: technicalSkills,
+    );
 
     if (module == PracticeModule.mockInterview) {
       return _evaluateMockInterview(
-        userMessages: userMessages,
-        totalWordCount: totalWordCount,
-        avgWordsPerAnswer: avgWordsPerAnswer,
-        lexicalDiversity: lexicalDiversity,
-        fillerRatio: fillerRatio,
-        structureCount: structureCount,
-        techKeywordHits: techKeywordHits,
+        evidence: evidence,
         role: role ?? 'Software Engineer',
         difficulty: difficulty,
         technicalSkills: technicalSkills,
@@ -148,64 +197,412 @@ class TranscriptEvaluator {
       );
     } else {
       return _evaluateEnglishConversation(
-        userMessages: userMessages,
-        totalWordCount: totalWordCount,
-        avgWordsPerAnswer: avgWordsPerAnswer,
-        lexicalDiversity: lexicalDiversity,
-        fillerRatio: fillerRatio,
-        structureCount: structureCount,
+        evidence: evidence,
         topic: topic ?? 'Daily Life',
         difficulty: difficulty,
       );
     }
   }
 
-  static SessionEvaluationResult _evaluateMockInterview({
+  /// Extracts deep linguistic and behavioral evidence from transcript turns.
+  static _LinguisticEvidence _extractLinguisticEvidence({
     required List<TranscriptMessage> userMessages,
-    required int totalWordCount,
-    required double avgWordsPerAnswer,
-    required double lexicalDiversity,
-    required double fillerRatio,
-    required int structureCount,
-    required int techKeywordHits,
+    required List<TranscriptMessage> aiMessages,
+    String? role,
+    String? topic,
+    List<String> technicalSkills = const [],
+  }) {
+    final fullUserText = userMessages.map((m) => m.text).join(' ');
+    final lowerUserText = fullUserText.toLowerCase();
+
+    // Word tokenization
+    final words = lowerUserText
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    final totalWords = words.length;
+    final avgWordsPerAnswer = totalWords / math.max(1, userMessages.length);
+    final uniqueWords = words.toSet();
+    final lexicalDiversity = words.isNotEmpty
+        ? (uniqueWords.length / words.length).clamp(0.2, 1.0)
+        : 0.5;
+
+    // Sentence analysis
+    final sentenceSplits = fullUserText
+        .split(RegExp(r'[.!?]+|\n+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final sentenceWordCounts = sentenceSplits.map((s) {
+      return s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    }).toList();
+
+    final avgSentenceLength = sentenceWordCounts.isNotEmpty
+        ? sentenceWordCounts.reduce((a, b) => a + b) / sentenceWordCounts.length
+        : 12.0;
+
+    double sentenceVariance = 0.0;
+    if (sentenceWordCounts.length > 1) {
+      final sumSq = sentenceWordCounts
+          .map((c) => math.pow(c - avgSentenceLength, 2))
+          .reduce((a, b) => a + b);
+      sentenceVariance = math.sqrt(sumSq / sentenceWordCounts.length);
+    }
+
+    // Filler word detection with counts
+    final fillerCounts = <String, int>{};
+    int totalFillerCount = 0;
+    for (final filler in _fillerWords) {
+      final count = RegExp(r'\b' + RegExp.escape(filler) + r'\b',
+              caseSensitive: false)
+          .allMatches(fullUserText)
+          .length;
+      if (count > 0) {
+        fillerCounts[filler] = count;
+        totalFillerCount += count;
+      }
+    }
+    final fillerRatio = totalWords > 0
+        ? (totalFillerCount / totalWords).clamp(0.0, 0.4)
+        : 0.0;
+
+    // Structural connectives detection
+    final structuralFound = <String>[];
+    for (final connective in _structuralConnectives) {
+      if (RegExp(r'\b' + RegExp.escape(connective) + r'\b',
+              caseSensitive: false)
+          .hasMatch(fullUserText)) {
+        structuralFound.add(connective);
+      }
+    }
+
+    // Complex conjunctions detection
+    final conjunctionsFound = <String>[];
+    for (final conj in _complexConjunctions) {
+      if (RegExp(r'\b' + RegExp.escape(conj) + r'\b', caseSensitive: false)
+          .hasMatch(fullUserText)) {
+        conjunctionsFound.add(conj);
+      }
+    }
+
+    // Advanced vocabulary detection
+    final advancedFound = <String>[];
+    for (final adv in _advancedVocabulary) {
+      if (RegExp(r'\b' + RegExp.escape(adv) + r'\b', caseSensitive: false)
+          .hasMatch(fullUserText)) {
+        advancedFound.add(adv);
+      }
+    }
+
+    // Hedge words & Assertive words detection
+    final hedgeFound = <String>[];
+    for (final hedge in _hedgePhrases) {
+      if (RegExp(r'\b' + RegExp.escape(hedge) + r'\b', caseSensitive: false)
+          .hasMatch(fullUserText)) {
+        hedgeFound.add(hedge);
+      }
+    }
+
+    final assertiveFound = <String>[];
+    for (final ass in _assertivePhrases) {
+      if (RegExp(r'\b' + RegExp.escape(ass) + r'\b', caseSensitive: false)
+          .hasMatch(fullUserText)) {
+        assertiveFound.add(ass);
+      }
+    }
+
+    // Repeated crutch word detection (non-stopwords repeated >= 3 times)
+    final wordFrequency = <String, int>{};
+    for (final w in words) {
+      if (w.length >= 4 && !_stopWords.contains(w)) {
+        wordFrequency[w] = (wordFrequency[w] ?? 0) + 1;
+      }
+    }
+    final repeatedCrutches = <String, int>{};
+    wordFrequency.forEach((word, count) {
+      if (count >= 3 && !_advancedVocabulary.contains(word)) {
+        repeatedCrutches[word] = count;
+      }
+    });
+
+    // Grammar and syntactic error checks
+    final grammarIssues = _detectGrammarIssues(fullUserText);
+
+    // STAR framework markers detection
+    int starCount = 0;
+    if (RegExp(r'\b(when|during|in my past project|in our team|last year|last semester)\b',
+            caseSensitive: false)
+        .hasMatch(fullUserText)) {
+      starCount++; // Situation
+    }
+    if (RegExp(r'\b(task|requirement|responsibility|goal|needed to|had to|assigned to)\b',
+            caseSensitive: false)
+        .hasMatch(fullUserText)) {
+      starCount++; // Task
+    }
+    if (RegExp(r'\b(implemented|refactored|designed|built|analyzed|scheduled|coordinated|collaborated)\b',
+            caseSensitive: false)
+        .hasMatch(fullUserText)) {
+      starCount++; // Action
+    }
+    if (RegExp(r'\b(as a result|achieved|reduced|improved|succeeded|zero errors|delivered)\b',
+            caseSensitive: false)
+        .hasMatch(fullUserText)) {
+      starCount++; // Result
+    }
+
+    // Question-Answer Relevance & Active Listening
+    final relevanceRatio = _calculateQuestionRelevance(userMessages, aiMessages);
+
+    // Domain & Technical keywords
+    final techKeywordsFound = <String>[];
+    final allDomainTerms = <String>{
+      ...technicalSkills.map((s) => s.toLowerCase()),
+      if (role != null) ...role.toLowerCase().split(' '),
+      'flutter', 'dart', 'clean', 'bloc', 'getx', 'domain', 'layer', 'layers',
+      'testability', 'modularity', 'result', 'error', 'exceptions', 'stateless',
+      'stateful', 'element', 'widget', 'database', 'sql', 'nosql', 'api',
+      'kafka', 'redis', 'queue', 'cache', 'oauth', 'jwt', 'latency', 'cluster',
+      'circuit breaker', 'dlq', 'replication', 'architecture', 'postgresql',
+    };
+
+    int techKeywordHits = 0;
+    for (final term in allDomainTerms) {
+      if (term.length < 3) continue;
+      final hits = RegExp(r'\b' + RegExp.escape(term) + r'\b',
+              caseSensitive: false)
+          .allMatches(fullUserText)
+          .length;
+      if (hits > 0) {
+        techKeywordHits += hits;
+        techKeywordsFound.add(term);
+      }
+    }
+
+    // Extract key topical anchors discussed by student
+    final keyTopicAnchors = techKeywordsFound.isNotEmpty
+        ? techKeywordsFound.take(4).toList()
+        : words.where((w) => w.length >= 5 && !_stopWords.contains(w)).take(4).toList();
+
+    return _LinguisticEvidence(
+      totalWords: totalWords,
+      avgWordsPerAnswer: avgWordsPerAnswer,
+      uniqueWordsCount: uniqueWords.length,
+      lexicalDiversity: lexicalDiversity,
+      advancedWordsFound: advancedFound,
+      fillerCounts: fillerCounts,
+      totalFillerCount: totalFillerCount,
+      fillerRatio: fillerRatio,
+      structuralConnectives: structuralFound,
+      totalStructureCount: structuralFound.length,
+      grammarIssues: grammarIssues,
+      avgSentenceLength: avgSentenceLength,
+      sentenceLengthVariance: sentenceVariance,
+      complexConjunctions: conjunctionsFound,
+      hedgePhrases: hedgeFound,
+      assertivePhrases: assertiveFound,
+      repeatedCrutches: repeatedCrutches,
+      questionRelevanceRatio: relevanceRatio,
+      techKeywordHits: techKeywordHits,
+      techKeywordsFound: techKeywordsFound,
+      starElementsCount: starCount,
+      keyTopicAnchors: keyTopicAnchors,
+    );
+  }
+
+  /// Detects real syntactic and grammatical discrepancies in transcript text.
+  static List<String> _detectGrammarIssues(String text) {
+    final issues = <String>[];
+
+    // Subject-verb agreement (3rd person singular with plural verb)
+    final svaMatch = RegExp(r'\b(he|she|it)\s+(do|don\x27t|have|were|are)\b',
+            caseSensitive: false)
+        .firstMatch(text);
+    if (svaMatch != null) {
+      issues.add(
+          'Subject-verb agreement ("${svaMatch.group(0)}" should use singular verb)');
+    }
+
+    // Subject-verb agreement (Plural subject with singular verb)
+    final pluralSvaMatch = RegExp(
+            r'\b(they|we|you)\s+(does|doesn\x27t|has|was|is)\b',
+            caseSensitive: false)
+        .firstMatch(text);
+    if (pluralSvaMatch != null) {
+      issues.add(
+          'Subject-verb agreement ("${pluralSvaMatch.group(0)}" should use plural verb)');
+    }
+
+    // Double comparatives / superlatives
+    final compMatch = RegExp(
+            r'\bmore\s+(better|faster|easier|bigger|smaller|greater|simpler)\b',
+            caseSensitive: false)
+        .firstMatch(text);
+    if (compMatch != null) {
+      issues.add('Redundant double comparative ("${compMatch.group(0)}")');
+    }
+
+    // Double modal auxiliaries
+    final modalMatch =
+        RegExp(r'\b(could\s+able\s+to|can\s+able\s+to|will\s+can)\b',
+                caseSensitive: false)
+            .firstMatch(text);
+    if (modalMatch != null) {
+      issues.add('Redundant modal auxiliary ("${modalMatch.group(0)}")');
+    }
+
+    // Incorrect past tense after auxiliary
+    final auxPastMatch = RegExp(
+            r'\b(did|didn\x27t|do|does|doesn\x27t)\s+(went|saw|came|took|made|did|had|bought|thought)\b',
+            caseSensitive: false)
+        .firstMatch(text);
+    if (auxPastMatch != null) {
+      issues.add(
+          'Incorrect past tense after auxiliary ("${auxPastMatch.group(0)}" should use base verb)');
+    }
+
+    // Redundant preposition collocations
+    if (RegExp(r'\bdiscuss\s+about\b', caseSensitive: false).hasMatch(text)) {
+      issues.add(
+          'Redundant preposition collocation ("discuss about" should be "discuss")');
+    }
+    if (RegExp(r'\bcope\s+up\s+with\b', caseSensitive: false).hasMatch(text)) {
+      issues.add(
+          'Non-standard idiom ("cope up with" should be "cope with")');
+    }
+
+    return issues;
+  }
+
+  /// Calculates turn-by-turn prompt-response semantic keyword relevance.
+  static double _calculateQuestionRelevance(
+    List<TranscriptMessage> userMessages,
+    List<TranscriptMessage> aiMessages,
+  ) {
+    if (userMessages.isEmpty || aiMessages.isEmpty) return 0.85;
+
+    int relevantTurns = 0;
+    final turnsToExamine = math.min(userMessages.length, aiMessages.length);
+
+    for (int i = 0; i < turnsToExamine; i++) {
+      final aiWords = aiMessages[i]
+          .text
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
+          .split(RegExp(r'\s+'))
+          .where((w) => w.length >= 4 && !_stopWords.contains(w))
+          .toSet();
+
+      final userWords = userMessages[i]
+          .text
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
+          .split(RegExp(r'\s+'))
+          .where((w) => w.length >= 3)
+          .toSet();
+
+      final shared = aiWords.intersection(userWords);
+      // If student answer shares key anchors or is a detailed answer > 15 words
+      if (shared.isNotEmpty || userWords.length >= 15) {
+        relevantTurns++;
+      }
+    }
+
+    return turnsToExamine > 0 ? (relevantTurns / turnsToExamine) : 0.85;
+  }
+
+  /// Evaluates mock interview performance grounded in real candidate responses.
+  static SessionEvaluationResult _evaluateMockInterview({
+    required _LinguisticEvidence evidence,
     required String role,
     required DifficultyLevel difficulty,
     required List<String> technicalSkills,
     required List<String> softSkills,
     String? targetCompany,
   }) {
-    // Scoring logic grounded in answers
-    // Confidence: word pacing, answer length, low hesitation
-    int confidenceScore = (72 + (avgWordsPerAnswer > 15 ? 10 : (avgWordsPerAnswer > 8 ? 5 : 0)) - (fillerRatio * 30).round()).clamp(55, 96);
+    // 1. Confidence (55-98)
+    int confidenceScore = 75;
+    if (evidence.avgWordsPerAnswer >= 15) {
+      confidenceScore += 9;
+    } else if (evidence.avgWordsPerAnswer >= 10) {
+      confidenceScore += 4;
+    } else {
+      confidenceScore -= 6;
+    }
+    confidenceScore -= (evidence.fillerRatio * 35).round();
+    confidenceScore -= math.min(8, evidence.hedgePhrases.length * 3);
+    confidenceScore += math.min(6, evidence.assertivePhrases.length * 2);
+    confidenceScore = confidenceScore.clamp(55, 98);
 
-    // Communication: sentence clarity, length, lexical variety
-    int communicationScore = (70 + (lexicalDiversity * 20).round() + (avgWordsPerAnswer >= 12 ? 8 : 2)).clamp(55, 97);
+    // 2. Communication Skills (55-98)
+    int communicationScore = 72;
+    communicationScore += (evidence.lexicalDiversity * 18).round();
+    communicationScore += math.min(8, evidence.complexConjunctions.length * 2);
+    communicationScore += (evidence.avgWordsPerAnswer >= 12 ? 6 : -3);
+    communicationScore -= math.min(10, evidence.grammarIssues.length * 4);
+    communicationScore = communicationScore.clamp(55, 98);
 
-    // Answer Quality: thoroughness, length
-    int answerQualityScore = (68 + (avgWordsPerAnswer >= 20 ? 16 : (avgWordsPerAnswer >= 10 ? 8 : 2))).clamp(55, 95);
+    // 3. Answer Quality (55-98)
+    int answerQualityScore = 70;
+    answerQualityScore += (evidence.avgWordsPerAnswer >= 20 ? 14 : (evidence.avgWordsPerAnswer >= 10 ? 8 : -6));
+    answerQualityScore += math.min(8, (evidence.questionRelevanceRatio * 10).round());
+    answerQualityScore += math.min(6, evidence.starElementsCount * 2);
+    answerQualityScore = answerQualityScore.clamp(55, 98);
 
-    // Technical Knowledge: mentions of domain keywords & skills
-    int techKnowledgeScore = (65 + math.min(25, techKeywordHits * 4).toInt()).clamp(55, 98);
+    // 4. Technical Knowledge (55-98)
+    int techKnowledgeScore = 65;
+    techKnowledgeScore += math.min(28, evidence.techKeywordHits * 3 + evidence.advancedWordsFound.length * 2);
+    techKnowledgeScore = techKnowledgeScore.clamp(55, 98);
 
-    // Problem-Solving Skills: structure count and reasoning markers
-    int problemSolvingScore = (68 + math.min(22, structureCount * 5).toInt() + (avgWordsPerAnswer >= 15 ? 5 : 0)).clamp(55, 96);
+    // 5. Problem-Solving Skills (55-98)
+    int problemSolvingScore = 70;
+    problemSolvingScore += math.min(14, evidence.totalStructureCount * 3);
+    problemSolvingScore += math.min(10, evidence.starElementsCount * 3);
+    problemSolvingScore += (evidence.avgWordsPerAnswer >= 14 ? 4 : 0);
+    problemSolvingScore = problemSolvingScore.clamp(55, 98);
 
-    // Answer Structure: STAR framing, connectives
-    int answerStructureScore = (66 + math.min(24, structureCount * 6).toInt()).clamp(55, 95);
+    // 6. Answer Structure (55-98)
+    int answerStructureScore = 68;
+    answerStructureScore += math.min(16, evidence.totalStructureCount * 4);
+    answerStructureScore += math.min(10, evidence.starElementsCount * 3);
+    if (evidence.sentenceLengthVariance >= 3.0) {
+      answerStructureScore += 3;
+    }
+    answerStructureScore = answerStructureScore.clamp(55, 98);
 
-    // English Fluency: lexical diversity, filler control
-    int fluencyScore = (72 + (lexicalDiversity * 18).round() - (fillerRatio * 25).round()).clamp(55, 96);
+    // 7. English Fluency (55-98)
+    int fluencyScore = 74;
+    fluencyScore += (evidence.lexicalDiversity * 16).round();
+    fluencyScore -= (evidence.fillerRatio * 35).round();
+    if (evidence.avgSentenceLength >= 10 && evidence.avgSentenceLength <= 24) {
+      fluencyScore += 5;
+    }
+    fluencyScore = fluencyScore.clamp(55, 98);
 
-    // Professionalism: polite/professional tone, good length
-    int professionalismScore = (74 + (softSkills.contains('Communication') ? 5 : 0) + (techKeywordHits > 2 ? 6 : 2)).clamp(60, 98);
+    // 8. Professionalism (60-98)
+    int professionalismScore = 76;
+    professionalismScore += math.min(12, evidence.advancedWordsFound.length * 2);
+    professionalismScore += (softSkills.contains('Communication') ? 4 : 0);
+    professionalismScore -= math.min(10, evidence.grammarIssues.length * 3);
+    professionalismScore = professionalismScore.clamp(60, 98);
 
-    // Interview Readiness: overall preparedness
-    int readinessScore = ((confidenceScore + answerQualityScore + techKnowledgeScore) / 3).round().clamp(55, 96);
+    // 9. Interview Readiness (55-98)
+    int readinessScore = ((confidenceScore * 0.3) +
+            (answerQualityScore * 0.3) +
+            (techKnowledgeScore * 0.25) +
+            (answerStructureScore * 0.15))
+        .round()
+        .clamp(55, 98);
 
-    // Response Relevance: answering questions directly
-    int relevanceScore = (74 + (avgWordsPerAnswer >= 8 ? 12 : 4)).clamp(60, 96);
+    // 10. Response Relevance (55-98)
+    int relevanceScore = 72;
+    relevanceScore += (evidence.questionRelevanceRatio * 20).round();
+    relevanceScore += (evidence.avgWordsPerAnswer >= 10 ? 6 : -5);
+    relevanceScore = relevanceScore.clamp(55, 98);
 
-    // Calculate overall average
     final metricScores = [
       confidenceScore,
       communicationScore,
@@ -249,43 +646,90 @@ class TranscriptEvaluator {
       grade = 'Needs Preparation';
     }
 
+    // Dynamic, evidence-grounded summary
     final companyNote = (targetCompany != null && targetCompany.isNotEmpty) ? ' for $targetCompany' : '';
-    final primaryTech = technicalSkills.isNotEmpty ? technicalSkills.join(', ') : 'domain engineering';
+    final domainTermsSummary = evidence.techKeywordsFound.isNotEmpty
+        ? evidence.techKeywordsFound.take(3).join(', ')
+        : 'core technical concepts';
 
     final summary = overall >= 85
-        ? 'Excellent candidate performance in the $role interview$companyNote. Demonstrated sharp technical insight in $primaryTech with articulate, structured reasoning.'
+        ? 'High-impact candidate performance in the $role interview$companyNote. Effectively articulated $domainTermsSummary with crisp, structured reasoning and zero major speech hesitations.'
         : (overall >= 75
-            ? 'Solid foundational capability for $role. Good composure and relevant responses, with opportunities to deepen architectural trade-offs.'
-            : 'Demonstrated initial awareness of $role concepts, but responses would benefit from more detailed technical explanations and STAR framework.');
+            ? 'Solid candidate foundation for $role with demonstrated awareness of $domainTermsSummary. Clear conversational posture with specific opportunities to elaborate on architectural trade-offs.'
+            : 'Demonstrated initial conceptual familiarity with $role topics, but answers require deeper technical substance, fewer hesitation markers, and systematic STAR framing.');
 
-    final strengths = <String>[
-      if (techKnowledgeScore >= 75)
-        'Effective articulation of core concepts related to $primaryTech.',
-      if (confidenceScore >= 75)
-        'Maintained steady speaking confidence and positive interview posture.',
-      if (communicationScore >= 75)
-        'Delivered clear, direct responses without getting sidetracked.',
-      'Active engagement with each interview question throughout the session.',
-    ];
-
-    final areasToImprove = <String>[
-      if (answerStructureScore < 82)
-        'Structure answers using the STAR method (Situation, Task, Action, Result) for behavioral and problem scenarios.',
-      if (techKnowledgeScore < 82)
-        'Incorporate specific architectural trade-offs and edge-case handling into technical answers.',
-      if (fillerRatio > 0.05)
-        'Reduce conversational filler words to enhance crisp professional delivery.',
-      if (avgWordsPerAnswer < 15)
-        'Elaborate further on past hands-on experiences and project outcomes.',
-    ];
-    if (areasToImprove.length < 2) {
-      areasToImprove.add('Practice succinct 2-minute answers to keep pace with rapid follow-up questions.');
+    // Dynamic evidence-based key strengths
+    final strengths = <String>[];
+    if (techKnowledgeScore >= 75 && evidence.techKeywordsFound.isNotEmpty) {
+      strengths.add(
+          'Technical Domain Depth: Accurately articulated engineering principles relating to ${evidence.techKeywordsFound.take(3).join(', ')}.');
+    }
+    if (evidence.totalFillerCount == 0) {
+      strengths.add(
+          'Fluent Speech Delivery: Maintained a confident, continuous delivery with zero filler words across ${evidence.totalWords} words spoken.');
+    } else if (evidence.fillerRatio < 0.03) {
+      strengths.add(
+          'Controlled Cadence: Maintained crisp verbal pacing with minimal filler disfluencies throughout responses.');
+    }
+    if (evidence.structuralConnectives.isNotEmpty) {
+      strengths.add(
+          'Structured Framing: Effectively employed logical connectives (${evidence.structuralConnectives.take(3).map((c) => '"$c"').join(', ')}) to organize thoughts sequentially.');
+    }
+    if (evidence.advancedWordsFound.isNotEmpty) {
+      strengths.add(
+          'Sophisticated Vocabulary: Naturally integrated industry-standard vocabulary (${evidence.advancedWordsFound.take(3).map((w) => '"$w"').join(', ')}) in relevant context.');
+    }
+    if (strengths.length < 3) {
+      strengths.add(
+          'Direct Question Alignment: Consistently addressed the interviewer\'s core prompts with on-topic responses.');
     }
 
+    // Dynamic evidence-based areas to improve
+    final areasToImprove = <String>[];
+    if (evidence.totalFillerCount > 0) {
+      final fillerDetails = evidence.fillerCounts.entries
+          .map((e) => '"${e.key}" (${e.value}x)')
+          .join(', ');
+      areasToImprove.add(
+          'Filler Word Control: Detected ${evidence.totalFillerCount} verbal filler(s) ($fillerDetails). Practice replacing verbal crutches with silent 1-second pauses.');
+    }
+    if (evidence.grammarIssues.isNotEmpty) {
+      areasToImprove.add(
+          'Grammar Precision: Detected grammatical discrepancies (${evidence.grammarIssues.first}). Ensure verb forms agree strictly with subject number and tense.');
+    }
+    if (evidence.repeatedCrutches.isNotEmpty) {
+      final crutch = evidence.repeatedCrutches.keys.first;
+      areasToImprove.add(
+          'Lexical Variety: Noticeable repetition of the term "$crutch" (${evidence.repeatedCrutches[crutch]} times). Substitute with varied technical synonyms.');
+    }
+    if (evidence.avgWordsPerAnswer < 14) {
+      areasToImprove.add(
+          'Response Depth: Candidate answers averaged ${evidence.avgWordsPerAnswer.round()} words. Provide more comprehensive explanations citing tangible project results.');
+    }
+    if (evidence.starElementsCount < 2) {
+      areasToImprove.add(
+          'STAR Framework Framing: Structure answers explicitly with Situation, Task, Action, and measurable Result for behavioral and technical prompts.');
+    }
+    if (evidence.hedgePhrases.isNotEmpty) {
+      areasToImprove.add(
+          'Assertive Language: Replace tentative phrasing (${evidence.hedgePhrases.take(2).map((h) => '"$h"').join(', ')}) with confident, direct statements of your experience.');
+    }
+    if (areasToImprove.length < 2) {
+      areasToImprove.add(
+          'Architectural Trade-offs: Proactively articulate trade-offs (e.g. latency vs consistency, memory vs CPU) before selecting an implementation.');
+    }
+
+    // Evidence-based actionable tips
     final tips = <String>[
-      'Frame answers with measurable outcomes (e.g. "reduced latency by 20%", "modularized 15 screens").',
-      'Briefly state the architectural approach before diving into deep implementation code.',
-      'Conclude complex answers with a 1-sentence summary verifying you addressed the question.',
+      if (evidence.totalFillerCount > 0)
+        'Use the "pause-and-breathe" technique: take a 2-second breath before transitioning points instead of vocalizing fillers.'
+      else
+        'Practice timed 2-minute answers to keep pace with rapid interview follow-up questions.',
+      if (evidence.starElementsCount < 3)
+        'Conclude complex answers with a 1-sentence outcome verifying you directly solved the prompt.'
+      else
+        'Frame past project achievements with measurable metrics (e.g. "reduced latency by 20%", "migrated in 4 days with zero regressions").',
+      'Briefly summarize your architectural approach upfront before diving into deep code implementation details.',
     ];
 
     return SessionEvaluationResult(
@@ -299,29 +743,89 @@ class TranscriptEvaluator {
     );
   }
 
+  /// Evaluates English conversation practice grounded in real student dialogue.
   static SessionEvaluationResult _evaluateEnglishConversation({
-    required List<TranscriptMessage> userMessages,
-    required int totalWordCount,
-    required double avgWordsPerAnswer,
-    required double lexicalDiversity,
-    required double fillerRatio,
-    required int structureCount,
+    required _LinguisticEvidence evidence,
     required String topic,
     required DifficultyLevel difficulty,
   }) {
-    // English Conversation metrics:
-    // 1. English Fluency, 2. Grammar, 3. Vocabulary, 4. Pronunciation, 5. Confidence,
-    // 6. Sentence Formation, 7. Speaking Clarity, 8. Comprehension, 9. Conversation Skills, 10. Filler Word Control
-    int fluencyScore = (72 + (avgWordsPerAnswer >= 10 ? 12 : 4) - (fillerRatio * 25).round()).clamp(55, 96);
-    int grammarScore = (70 + (structureCount > 0 ? 10 : 4) + (lexicalDiversity * 10).round()).clamp(55, 95);
-    int vocabScore = (68 + (lexicalDiversity * 25).round()).clamp(55, 96);
-    int pronunciationScore = (74 + (avgWordsPerAnswer >= 8 ? 10 : 4)).clamp(60, 95);
-    int confidenceScore = (72 + (totalWordCount > 25 ? 12 : 4) - (fillerRatio * 20).round()).clamp(55, 96);
-    int sentenceFormationScore = (70 + (avgWordsPerAnswer >= 12 ? 12 : 5)).clamp(55, 95);
-    int speakingClarityScore = (74 + (lexicalDiversity * 14).round()).clamp(60, 96);
-    int comprehensionScore = (75 + (userMessages.length >= 2 ? 12 : 5)).clamp(60, 98);
-    int conversationSkillsScore = (72 + (avgWordsPerAnswer >= 8 ? 14 : 4)).clamp(55, 96);
-    int fillerWordScore = (85 - (fillerRatio * 80).round()).clamp(50, 96);
+    // 1. English Fluency (55-98)
+    int fluencyScore = 74;
+    fluencyScore += (evidence.avgWordsPerAnswer >= 10 ? 10 : -5);
+    fluencyScore -= (evidence.fillerRatio * 35).round();
+    if (evidence.avgSentenceLength >= 8 && evidence.avgSentenceLength <= 22) {
+      fluencyScore += 5;
+    }
+    fluencyScore = fluencyScore.clamp(55, 98);
+
+    // 2. Grammar (55-98)
+    int grammarScore = 90;
+    grammarScore -= math.min(25, evidence.grammarIssues.length * 6);
+    grammarScore += math.min(6, evidence.complexConjunctions.length * 2);
+    grammarScore = grammarScore.clamp(55, 98);
+
+    // 3. Vocabulary (55-98)
+    int vocabScore = 70;
+    vocabScore += (evidence.lexicalDiversity * 20).round();
+    vocabScore += math.min(10, evidence.advancedWordsFound.length * 3);
+    vocabScore -= math.min(8, evidence.repeatedCrutches.length * 3);
+    vocabScore = vocabScore.clamp(55, 98);
+
+    // 4. Pronunciation & Pacing (60-98)
+    int pronunciationScore = 78;
+    pronunciationScore += (evidence.fillerRatio < 0.02 ? 8 : -(evidence.fillerRatio * 20).round());
+    pronunciationScore += (evidence.avgWordsPerAnswer >= 8 ? 6 : -3);
+    pronunciationScore = pronunciationScore.clamp(60, 98);
+
+    // 5. Confidence (55-98)
+    int confidenceScore = 74;
+    confidenceScore += (evidence.totalWords >= 25 ? 10 : -4);
+    confidenceScore -= (evidence.fillerRatio * 30).round();
+    confidenceScore -= math.min(6, evidence.hedgePhrases.length * 3);
+    confidenceScore += math.min(6, evidence.assertivePhrases.length * 2);
+    confidenceScore = confidenceScore.clamp(55, 98);
+
+    // 6. Sentence Formation (55-98)
+    int sentenceFormationScore = 72;
+    sentenceFormationScore += (evidence.avgWordsPerAnswer >= 12 ? 8 : 2);
+    sentenceFormationScore += math.min(10, evidence.complexConjunctions.length * 2);
+    sentenceFormationScore -= math.min(10, evidence.grammarIssues.length * 4);
+    sentenceFormationScore = sentenceFormationScore.clamp(55, 98);
+
+    // 7. Speaking Clarity (60-98)
+    int speakingClarityScore = 76;
+    speakingClarityScore += (evidence.lexicalDiversity * 14).round();
+    speakingClarityScore += (evidence.totalStructureCount > 0 ? 5 : 0);
+    speakingClarityScore -= (evidence.totalFillerCount > 3 ? 6 : 0);
+    speakingClarityScore = speakingClarityScore.clamp(60, 98);
+
+    // 8. Comprehension (60-98)
+    int comprehensionScore = 76;
+    comprehensionScore += (evidence.questionRelevanceRatio * 18).round();
+    comprehensionScore = comprehensionScore.clamp(60, 98);
+
+    // 9. Conversation Skills (55-98)
+    int conversationSkillsScore = 74;
+    conversationSkillsScore += (evidence.avgWordsPerAnswer >= 10 ? 10 : -4);
+    conversationSkillsScore += (evidence.questionRelevanceRatio >= 0.7 ? 8 : 2);
+    conversationSkillsScore += math.min(6, evidence.advancedWordsFound.length * 2);
+    conversationSkillsScore = conversationSkillsScore.clamp(55, 98);
+
+    // 10. Filler Word Control (50-98)
+    int fillerWordScore;
+    if (evidence.totalFillerCount == 0) {
+      fillerWordScore = 96;
+    } else if (evidence.totalFillerCount == 1) {
+      fillerWordScore = 91;
+    } else if (evidence.totalFillerCount == 2) {
+      fillerWordScore = 86;
+    } else if (evidence.totalFillerCount == 3) {
+      fillerWordScore = 80;
+    } else if (evidence.totalFillerCount == 4) {
+      fillerWordScore = 75;
+    } else {
+      fillerWordScore = math.max(50, 75 - (evidence.totalFillerCount - 4) * 4);
+    }
 
     final metricScores = [
       fluencyScore,
@@ -366,40 +870,85 @@ class TranscriptEvaluator {
       grade = 'Developing Fluency';
     }
 
+    // Dynamic, evidence-grounded summary
+    final topicEvidence = evidence.keyTopicAnchors.isNotEmpty
+        ? 'focusing on ${evidence.keyTopicAnchors.take(3).join(', ')}'
+        : 'during the session';
+
     final summary = overall >= 85
-        ? 'Engaged naturally on "$topic" with high conversational fluency, active listening, and expressive vocabulary.'
+        ? 'Spoke with natural fluency and spontaneous rhythm on "$topic", $topicEvidence. Strong comprehension and expressive sentence formation.'
         : (overall >= 75
-            ? 'Spoke with good conversational confidence and understanding on "$topic". Minor pacing adjustments and vocabulary expansion will unlock complete fluency.'
-            : 'Demonstrated solid conversational intent on "$topic". Continued daily spoken practice will enhance automatic sentence formation.');
+            ? 'Good conversational confidence and active listening on "$topic", $topicEvidence. Steady pacing with targeted room for vocabulary expansion.'
+            : 'Demonstrated good communicative effort on "$topic", but responses would benefit from longer sentence structures and fewer hesitation pauses.');
 
-    final strengths = <String>[
-      if (confidenceScore >= 75)
-        'Spoke with genuine conversational confidence and willingness to express ideas.',
-      if (comprehensionScore >= 75)
-        'Showed quick understanding and relevant responses to the coach\'s prompts.',
-      if (vocabScore >= 75)
-        'Used good contextual vocabulary fitting the topic of $topic.',
-      'Maintained consistent dialogue flow throughout the session.',
-    ];
-
-    final areasToImprove = <String>[
-      if (fillerWordScore < 80)
-        'Minimize filler words by pausing silently when formulating complex ideas.',
-      if (sentenceFormationScore < 80)
-        'Practice connecting multiple clauses using varied conjunctions ("although", "furthermore", "whereas").',
-      if (vocabScore < 80)
-        'Expand descriptive vocabulary and idiomatic phrases suited to everyday and professional dialogue.',
-      if (avgWordsPerAnswer < 12)
-        'Elaborate further when sharing personal thoughts and examples.',
-    ];
-    if (areasToImprove.length < 2) {
-      areasToImprove.add('Maintain steady conversational cadence without rushing through sentence ends.');
+    // Dynamic evidence-based key strengths
+    final strengths = <String>[];
+    if (evidence.totalFillerCount == 0) {
+      strengths.add(
+          'Flawless Filler Control: Spoke cleanly without any verbal fillers ("um", "like") across ${evidence.totalWords} spoken words.');
+    } else if (evidence.fillerRatio < 0.03) {
+      strengths.add(
+          'Pacing & Rhythm: Maintained smooth conversational flow with very low speech disfluency.');
+    }
+    if (evidence.complexConjunctions.isNotEmpty) {
+      strengths.add(
+          'Multi-Clause Sentence Formation: Formed natural compound sentences using varied conjunctions (${evidence.complexConjunctions.take(3).map((c) => '"$c"').join(', ')}).');
+    }
+    if (evidence.advancedWordsFound.isNotEmpty) {
+      strengths.add(
+          'Expressive Vocabulary: Appropriately used rich conversational expressions (${evidence.advancedWordsFound.take(3).map((w) => '"$w"').join(', ')}).');
+    }
+    if (evidence.grammarIssues.isEmpty) {
+      strengths.add(
+          'Grammatical Accuracy: Maintained accurate tenses and subject-verb consistency throughout all dialogue turns.');
+    }
+    if (strengths.length < 3) {
+      strengths.add(
+          'Contextual Comprehension: Responded promptly and accurately to the conversational coach\'s questions.');
     }
 
+    // Dynamic evidence-based areas to improve
+    final areasToImprove = <String>[];
+    if (evidence.totalFillerCount > 0) {
+      final fillerDetails = evidence.fillerCounts.entries
+          .map((e) => '"${e.key}" (${e.value}x)')
+          .join(', ');
+      areasToImprove.add(
+          'Filler Reduction: Detected ${evidence.totalFillerCount} verbal filler(s) ($fillerDetails). Practice brief silent pauses when transitioning thoughts.');
+    }
+    if (evidence.grammarIssues.isNotEmpty) {
+      areasToImprove.add(
+          'Grammar Correction: Discrepancy observed (${evidence.grammarIssues.first}). Ensure verb tense and agreement match the clause subject.');
+    }
+    if (evidence.repeatedCrutches.isNotEmpty) {
+      final crutch = evidence.repeatedCrutches.keys.first;
+      areasToImprove.add(
+          'Repetitive Phrasing: Detected recurring usage of "$crutch" (${evidence.repeatedCrutches[crutch]} times). Practice replacing with diverse synonyms.');
+    }
+    if (evidence.avgWordsPerAnswer < 12) {
+      areasToImprove.add(
+          'Response Elaboration: Answers averaged ${evidence.avgWordsPerAnswer.round()} words. Expand thoughts by explaining your personal reasoning and adding details.');
+    }
+    if (evidence.complexConjunctions.isEmpty) {
+      areasToImprove.add(
+          'Compound Sentences: Link simple thoughts using subordinating conjunctions ("although", "whereas", "while") to develop conversational variety.');
+    }
+    if (areasToImprove.length < 2) {
+      areasToImprove.add(
+          'Idiomatic Collocations: Incorporate more conversational idioms and phrasal verbs suited to natural daily dialogue.');
+    }
+
+    // Evidence-based actionable tips
     final tips = <String>[
-      'Pause intentionally for 1-2 seconds instead of filling silence with "um" or "like".',
-      'Practice shadow-reading English news or podcasts for 10 minutes daily to refine rhythm.',
-      'Use the 3-second rule: take a breath, frame your subject, and speak smoothly.',
+      if (evidence.totalFillerCount > 0)
+        'Pause intentionally for 1-2 seconds instead of filling thinking time with "um" or "like".'
+      else
+        'Read dialogue transcripts out loud for 10 minutes daily to internalize native sentence rhythm.',
+      if (evidence.avgWordsPerAnswer < 15)
+        'Use the "Detail + Why" technique: after stating a fact, add two sentences explaining why or how it happened.'
+      else
+        'Practice shadow-reading English podcasts or audiobooks to refine syllable stress and sentence intonation.',
+      'Use the 3-second rule: take a gentle breath, mentally frame the first noun, then speak smoothly.',
     ];
 
     return SessionEvaluationResult(

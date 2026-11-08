@@ -1,3 +1,4 @@
+﻿import '../../../routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/home_controller.dart';
@@ -339,13 +340,43 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
                       : AppColors.lightSurface,
                   elevation: 6,
                   onSelected: (action) {
-                    if (action == 'rename') {
+                    if (action == 'analytics') {
+                      Get.toNamed(
+                        AppRoutes.reviewFeedback,
+                        arguments: {'session': widget.chat},
+                      );
+                    } else if (action == 'rename') {
                       _showRenameDialog(context);
                     } else if (action == 'delete') {
                       widget.onDelete();
                     }
                   },
                   itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      value: 'analytics',
+                      height: 36,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.insights_rounded,
+                            size: 15,
+                            color: isDark
+                                ? AppColors.darkTextPrimary
+                                : AppColors.lightTextPrimary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Session Analytics',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? AppColors.darkTextPrimary
+                                  : AppColors.lightTextPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     PopupMenuItem<String>(
                       value: 'rename',
                       height: 36,
@@ -402,3 +433,4 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
   );
 }
 }
+

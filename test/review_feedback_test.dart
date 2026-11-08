@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
 import 'package:du_talk_app/app/modules/home/bindings/home_binding.dart';
+import 'package:du_talk_app/app/modules/home/controllers/home_controller.dart';
 import 'package:du_talk_app/app/modules/review_feedback/bindings/review_feedback_binding.dart';
 import 'package:du_talk_app/app/modules/review_feedback/controllers/review_feedback_controller.dart';
 import 'package:du_talk_app/app/modules/review_feedback/views/review_feedback_view.dart';
@@ -128,5 +129,87 @@ void main() {
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
     expect(find.text('Remaining Session'), findsWidgets);
+  });
+
+  testWidgets('Dynamically generates analytics from completed session conversation history', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    HomeBinding().dependencies();
+    final homeCtrl = Get.find<HomeController>();
+    final session = homeCtrl.recentChats.firstWhere((c) => c.id == 'chat_1');
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialBinding: HomeBinding(),
+        getPages: AppPages.routes,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const ReviewFeedbackView(),
+        initialRoute: '/review-feedback',
+      ),
+    );
+    ReviewFeedbackBinding().dependencies();
+    final reviewCtrl = Get.find<ReviewFeedbackController>();
+    reviewCtrl.loadSessionFeedback(session);
+    await tester.pumpAndSettle();
+
+    // Verify dynamic scores and grades are populated from real conversation data
+    expect(reviewCtrl.overallScore.value, greaterThan(60));
+    expect(reviewCtrl.overallGrade.value, isNotEmpty);
+    expect(reviewCtrl.performanceSummary.value, isNotEmpty);
+    expect(reviewCtrl.metrics.length, equals(10));
+
+    // Verify dynamic metrics reflect the conversation
+    final techMetric = reviewCtrl.metrics.firstWhere((m) => m.title == 'Technical Knowledge');
+    expect(techMetric.score, greaterThanOrEqualTo(75));
+
+    // Verify key strengths, areas to improve, and tips are dynamically generated
+    expect(reviewCtrl.keyStrengths.isNotEmpty, isTrue);
+    expect(reviewCtrl.areasToImprove.isNotEmpty, isTrue);
+    expect(reviewCtrl.improvementTips.isNotEmpty, isTrue);
+
+    // Verify UI displays the dynamic score and topic
+    expect(find.text('${reviewCtrl.overallScore.value}'), findsOneWidget);
+    expect(find.text('Flutter Developer Interview'), findsWidgets);
+  });
+
+  testWidgets('Dynamically generates analytics for completed English conversation session', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    HomeBinding().dependencies();
+    final homeCtrl = Get.find<HomeController>();
+    final session = homeCtrl.recentChats.firstWhere((c) => c.id == 'chat_2');
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialBinding: HomeBinding(),
+        getPages: AppPages.routes,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const ReviewFeedbackView(),
+        initialRoute: '/review-feedback',
+      ),
+    );
+    ReviewFeedbackBinding().dependencies();
+    final reviewCtrl = Get.find<ReviewFeedbackController>();
+    reviewCtrl.loadSessionFeedback(session);
+    await tester.pumpAndSettle();
+
+    // Verify English conversation metrics are generated from conversation
+    expect(reviewCtrl.currentModule.value, equals(PracticeModule.englishConversation));
+    expect(reviewCtrl.metrics.length, equals(10));
+    expect(reviewCtrl.metrics.any((m) => m.title == 'English Fluency'), isTrue);
+    expect(reviewCtrl.metrics.any((m) => m.title == 'Filler Word Control'), isTrue);
+
+    // Verify insights are generated
+    expect(reviewCtrl.keyStrengths.isNotEmpty, isTrue);
+    expect(reviewCtrl.areasToImprove.isNotEmpty, isTrue);
+    expect(reviewCtrl.improvementTips.isNotEmpty, isTrue);
+
+    expect(find.text('Daily Life Conversation'), findsWidgets);
   });
 }
