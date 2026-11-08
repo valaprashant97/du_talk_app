@@ -172,7 +172,7 @@ void main() {
 
       // Verify that student profile was restored
       final restoredProfile = await appDatabase.userProfileDao.getProfile();
-      expect(restoredProfile?.fullName, equals('Vala Prashant maheshbhai'));
+      expect(restoredProfile?.fullName, equals('Student User'));
     });
 
     test('Restore fails cleanly when given invalid file path', () async {

@@ -87,8 +87,8 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
-    expect(find.text('24010101294'), findsOneWidget);
+    expect(find.text('Student User'), findsWidgets);
+    expect(find.text('Not Set'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
     await tester.tap(find.text('Settings'));
@@ -400,7 +400,7 @@ void main() {
     // Switch to Profile
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
+    expect(find.text('Student User'), findsWidgets);
 
     // Switch back to Progress
     await tester.tap(find.text('Progress'));
@@ -411,7 +411,7 @@ void main() {
     // Switch back to Profile
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
+    expect(find.text('Student User'), findsWidgets);
 
     // Switch back to Sessions and verify text fields work without disposed controller errors
     await tester.tap(find.text('Sessions').first);

@@ -137,7 +137,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                 children: [
                   const SizedBox(height: 8),
                   Text(
-                    controller.fullName,
+                    controller.fullName.isNotEmpty ? controller.fullName : 'Student User',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
@@ -150,7 +150,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    controller.programme,
+                    controller.programme.isNotEmpty ? controller.programme : 'Not Specified',
                     textAlign: TextAlign.center,
                     style: AppTypography.cardSubtitle.copyWith(
                       fontSize: 13.5,
@@ -188,7 +188,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                   children: [
                     _buildStatItem(
                       label: 'Sem',
-                      value: controller.semester,
+                      value: controller.semester.isNotEmpty ? controller.semester : '-',
                       isDark: isDark,
                     ),
                     Container(
@@ -198,7 +198,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                     ),
                     _buildStatItem(
                       label: 'Batch',
-                      value: controller.batch,
+                      value: controller.batch.isNotEmpty ? controller.batch : '-',
                       isDark: isDark,
                     ),
                     Container(
@@ -208,7 +208,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                     ),
                     _buildStatItem(
                       label: 'Roll No.',
-                      value: controller.rollNo,
+                      value: controller.rollNo.isNotEmpty ? controller.rollNo : '-',
                       isDark: isDark,
                     ),
                   ],

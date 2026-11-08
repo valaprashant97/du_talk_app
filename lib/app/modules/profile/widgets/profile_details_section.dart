@@ -99,7 +99,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.person_outline_rounded,
                           label: 'Full Name',
-                          value: profile.fullName,
+                          value: profile.fullName.isNotEmpty ? profile.fullName : 'Student User',
                           showDivider: false,
                         ),
                       ),
@@ -107,7 +107,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.auto_stories_outlined,
                           label: 'Sem',
-                          value: profile.semester,
+                          value: profile.semester.isNotEmpty ? profile.semester : '-',
                           showDivider: false,
                         ),
                       ),
@@ -129,7 +129,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.school_outlined,
                           label: 'Programme',
-                          value: profile.programme,
+                          value: profile.programme.isNotEmpty ? profile.programme : 'Not Specified',
                           showDivider: false,
                         ),
                       ),
@@ -137,7 +137,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.group_work_outlined,
                           label: 'Batch',
-                          value: profile.batch,
+                          value: profile.batch.isNotEmpty ? profile.batch : '-',
                           showDivider: false,
                         ),
                       ),
@@ -159,7 +159,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.badge_outlined,
                           label: 'En No.',
-                          value: profile.enrollmentNo,
+                          value: profile.enrollmentNo.isNotEmpty ? profile.enrollmentNo : 'Not Set',
                           showDivider: false,
                         ),
                       ),
@@ -167,7 +167,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.format_list_numbered_rounded,
                           label: 'Roll No.',
-                          value: profile.rollNo,
+                          value: profile.rollNo.isNotEmpty ? profile.rollNo : '-',
                           showDivider: false,
                         ),
                       ),

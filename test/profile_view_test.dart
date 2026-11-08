@@ -47,21 +47,21 @@ void main() {
     expect(find.text('Active Account'), findsNothing);
 
     // Verify Profile Details
-    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
-    expect(find.text('B. Tech (CSE)'), findsWidgets);
-    expect(find.text('24010101294'), findsOneWidget);
-    expect(find.text('5'), findsWidgets);
-    expect(find.text('A13'), findsWidgets);
-    expect(find.text('315'), findsWidgets);
+    expect(find.text('Student User'), findsWidgets);
+    expect(find.text('Not Specified'), findsWidgets);
+    expect(find.text('Not Set'), findsOneWidget);
+    expect(find.text('-'), findsWidgets);
+    expect(find.text('Student'), findsWidgets);
+    expect(find.text('En No.'), findsOneWidget);
 
     // Verify Email and Phone Number fields in Student Information
     expect(find.text('Email'), findsOneWidget);
-    expect(find.text('24010101294@darshan.ac.in'), findsOneWidget);
+    expect(find.text('Not set'), findsWidgets);
     expect(find.text('Phone Number'), findsOneWidget);
-    expect(find.text('+91 98765 43210'), findsOneWidget);
+    expect(find.text('Phone Number'), findsOneWidget);
 
     // Verify Avatar Initials
-    expect(find.text('VP'), findsOneWidget);
+    expect(find.text('SU'), findsOneWidget);
 
     // Verify Read-Only badge is removed and ensure NO action buttons (Edit, Delete, Update, Save)
     expect(find.text('Read-Only'), findsNothing);
@@ -231,10 +231,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Vala Prashant maheshbhai'), findsWidgets);
-    expect(find.text('24010101294'), findsOneWidget);
-    expect(find.text('24010101294@darshan.ac.in'), findsOneWidget);
-    expect(find.text('+91 98765 43210'), findsOneWidget);
+    expect(find.text('Student User'), findsWidgets);
+    expect(find.text('Not Set'), findsOneWidget);
+    expect(find.text('Not set'), findsWidgets);
+    expect(find.text('Phone Number'), findsOneWidget);
     expect(find.byType(ProfileActivityHeatmap), findsOneWidget);
   });
 

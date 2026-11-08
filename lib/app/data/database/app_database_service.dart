@@ -44,14 +44,14 @@ class AppDatabaseService extends GetxService {
     final prof = await profileDao.getProfile();
     return prof ??
         const ProfileModel(
-          fullName: 'Vala Prashant maheshbhai',
-          programme: 'B. Tech (CSE)',
-          enrollmentNo: '24010101294',
-          semester: '5',
-          batch: 'A13',
-          rollNo: '315',
-          email: '24010101294@darshan.ac.in',
-          phoneNumber: '+91 98765 43210',
+          fullName: 'Student User',
+          programme: 'Not Specified',
+          enrollmentNo: 'Not Set',
+          semester: '-',
+          batch: '-',
+          rollNo: '-',
+          email: '',
+          phoneNumber: '',
         );
   }
 
