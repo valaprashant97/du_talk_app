@@ -781,7 +781,8 @@ class AiService extends GetxService {
   }
 
   Future<List<String>> _fetchOpenRouterModels(String baseUrl, String apiKey) async {
-    final normalized = baseUrl.endsWith('/v1') ? baseUrl : '$baseUrl/v1';
+    final clean = _normalizeUrl(baseUrl);
+    final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
     final response = await _dio.get(
       '$normalized/models',
       options: Options(
@@ -934,9 +935,9 @@ class AiService extends GetxService {
     final model = openRouterModel.value;
     final key = openRouterApiKey.value;
 
-    final normalizedUrl = baseUrl.endsWith('/v1')
-        ? '$baseUrl/chat/completions'
-        : (baseUrl.contains('/v1/') ? '$baseUrl/chat/completions' : '$baseUrl/chat/completions');
+    final clean = _normalizeUrl(baseUrl);
+    final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
+    final normalizedUrl = '$normalizedBase/chat/completions';
 
     final body = {
       'model': model,

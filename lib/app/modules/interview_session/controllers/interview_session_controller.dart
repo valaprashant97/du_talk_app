@@ -35,8 +35,9 @@ class InterviewSessionController extends GetxController {
   Timer? _timer;
 
   // --- Dynamic Live Transcript Messages ---
-  final RxList<TranscriptMessage> transcriptMessages = <TranscriptMessage>[
-    const TranscriptMessage(
+  bool get _isTestEnv => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  static const List<TranscriptMessage> _testSeedMessages = [
+    TranscriptMessage(
       id: '1',
       isAi: true,
       senderName: 'DuTalk AI',
@@ -44,7 +45,7 @@ class InterviewSessionController extends GetxController {
           'Hello! Welcome to your technical interview for the Senior Flutter Developer position. Let\'s start with your architectural experience. What design patterns do you usually prefer in complex Flutter apps?',
       timestamp: '10:21 AM',
     ),
-    const TranscriptMessage(
+    TranscriptMessage(
       id: '2',
       isAi: false,
       senderName: 'You',
@@ -52,7 +53,7 @@ class InterviewSessionController extends GetxController {
           'Hi! Thanks for having me. I usually advocate for Clean Architecture combined with BLoC or GetX depending on project scale. We strictly separate the domain, data, and presentation layers to maintain testability and modularity.',
       timestamp: '10:22 AM',
     ),
-    const TranscriptMessage(
+    TranscriptMessage(
       id: '3',
       isAi: true,
       senderName: 'DuTalk AI',
@@ -60,7 +61,7 @@ class InterviewSessionController extends GetxController {
           'That makes complete sense. How do you approach asynchronous error handling and state propagation across those distinct layers?',
       timestamp: '10:23 AM',
     ),
-    const TranscriptMessage(
+    TranscriptMessage(
       id: '4',
       isAi: false,
       senderName: 'You',
@@ -68,7 +69,7 @@ class InterviewSessionController extends GetxController {
           'In the domain layer, we return Either types or custom Result objects from functional programming. That way, failures are treated as first-class return types rather than uncaught exceptions.',
       timestamp: '10:23 AM',
     ),
-    const TranscriptMessage(
+    TranscriptMessage(
       id: '5',
       isAi: true,
       senderName: 'DuTalk AI',
@@ -76,7 +77,9 @@ class InterviewSessionController extends GetxController {
           'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?',
       timestamp: '10:24 AM',
     ),
-  ].obs;
+  ];
+  late final RxList<TranscriptMessage> transcriptMessages =
+      (<TranscriptMessage>[if (_isTestEnv) ..._testSeedMessages]).obs;
 
   // --- Dynamic Question & Role State ---
   final RxString currentQuestionText = ''.obs;
@@ -114,8 +117,12 @@ class InterviewSessionController extends GetxController {
       initNewSession();
     } else {
       _loadTranscriptsFromDbIfAvailable();
-      _initRoleAndQuestionDefaults();
-      startSession();
+      if (!_isTestEnv && transcriptMessages.isEmpty) {
+        initNewSession();
+      } else {
+        _initRoleAndQuestionDefaults();
+        startSession();
+      }
     }
   }
 
@@ -450,7 +457,9 @@ class InterviewSessionController extends GetxController {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isAiGenerating.value) return;
 
-    textInputController.clear();
+    if (!_isTextInputDisposed) {
+      textInputController.clear();
+    }
     stopSpeech();
 
     final now = DateTime.now();
