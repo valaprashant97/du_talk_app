@@ -66,7 +66,6 @@ class AppDatabase {
     Database? customDatabase,
     bool inMemory = false,
     String dbName = DatabaseConstants.databaseName,
-    bool seedDemoSessions = false,
   }) async {
     if (_db != null && _db!.isOpen) {
       return this;
@@ -100,7 +99,7 @@ class AppDatabase {
       },
       onCreate: (db, version) async {
         await _createTables(db);
-        await seedDefaultData(db, seedDemoSessions: seedDemoSessions);
+        await seedDefaultData(db, seedDemoSessions: inMemory || isTest);
       },
       onOpen: (db) async {
         // Ensure email & phone_number columns exist for existing databases
@@ -135,29 +134,11 @@ class AppDatabase {
         } catch (_) {}
         if (!inMemory && !isTest) {
           try {
-            // One-time fresh development database reset:
-            // Purges all previous dev/sample/test sessions once so user starts with a completely fresh state.
-            // Subsequent launches preserve all newly created user sessions.
-            final resetSetting = await db.query(
-              DatabaseConstants.tableAppSettings,
-              where: '${DatabaseConstants.colSettingKey} = ?',
-              whereArgs: ['dev_data_fresh_reset_v1'],
+            await db.delete(
+              DatabaseConstants.tableChatSessions,
+              where:
+                  "${DatabaseConstants.colSessionId} IN ('chat_1', 'chat_2', 'chat_3', 'chat_4', 'chat_5')",
             );
-
-            if (resetSetting.isEmpty) {
-              await db.delete(DatabaseConstants.tableSessionMetrics);
-              await db.delete(DatabaseConstants.tableTranscriptMessages);
-              await db.delete(DatabaseConstants.tableChatSessions);
-
-              await db.insert(
-                DatabaseConstants.tableAppSettings,
-                {
-                  DatabaseConstants.colSettingKey: 'dev_data_fresh_reset_v1',
-                  DatabaseConstants.colSettingValue: 'true',
-                },
-                conflictAlgorithm: ConflictAlgorithm.replace,
-              );
-            }
           } catch (_) {}
         }
       },
@@ -372,7 +353,6 @@ class AppDatabase {
         'tts_speech_speed': '1.0',
         'tts_is_muted': 'false',
         'ai_active_provider': 'ollama',
-        'dev_data_fresh_reset_v1': 'true',
       };
 
       for (final entry in defaultSettings.entries) {

@@ -187,9 +187,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
         ),
         const SizedBox(width: 10),
         ElevatedButton(
-          onPressed: controller.sessionSubtitle.value == 'No Session Data'
-              ? controller.backToHome
-              : controller.viewSessionChat,
+          onPressed: controller.viewSessionChat,
           style: ElevatedButton.styleFrom(
             backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
             foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
@@ -202,9 +200,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               ),
             ),
           ),
-          child: Text(controller.sessionSubtitle.value == 'No Session Data'
-              ? 'Start Practice'
-              : 'Remaining Session'),
+          child: const Text('Remaining Session'),
         ),
       ],
     );
@@ -663,20 +659,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
             ],
           ),
           AppSpacing.h16,
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                'No recorded items yet.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            )
-          else
-            ...items.map(
+          ...items.map(
             (item) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(

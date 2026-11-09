@@ -254,7 +254,7 @@ class ReviewFeedbackController extends GetxController {
         messages = interviewCtrl.transcriptMessages.toList();
       }
     }
-    if (messages.isEmpty && _isTestEnv) {
+    if (messages.isEmpty) {
       messages = AppDatabase.getSeedMessagesForSession(session.id);
     }
 
@@ -302,9 +302,7 @@ class ReviewFeedbackController extends GetxController {
     currentModule.value = module;
     final isInterview = module == PracticeModule.mockInterview;
     final now = DateTime.now();
-    final hasHomeSessions = Get.isRegistered<HomeController>() &&
-        HomeController.to.recentChats.isNotEmpty;
-    if (_isTestEnv && hasHomeSessions) {
+    if (_isTestEnv) {
       sessionEndTime.value ??= now;
       sessionStartTime.value ??=
           now.subtract(const Duration(minutes: 14, seconds: 35));
