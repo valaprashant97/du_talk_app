@@ -9,6 +9,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../home/controllers/home_controller.dart';
+import '../../../core/utils/profile_validator.dart';
 import '../models/profile_model.dart';
 
 /// Aggregated activity summary for a single calendar day
@@ -69,6 +70,8 @@ class ProfileController extends GetxController {
       <DateTime, DailyActivitySummary>{}.obs;
 
   final RxBool isLoadingSessions = false.obs;
+  Future<void>? _profileLoadFuture;
+  Future<void>? get profileLoadFuture => _profileLoadFuture;
 
   bool get _isTestEnv =>
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
@@ -76,7 +79,7 @@ class ProfileController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _loadProfileFromDb();
+    _profileLoadFuture = _loadProfileFromDb();
     loadSessionsFromDatabase();
 
     // Dynamically update the heatmap whenever sessions in HomeController change
@@ -115,6 +118,9 @@ class ProfileController extends GetxController {
 
   /// Updates profile in memory and persists change to SQLite.
   Future<void> updateProfile(ProfileModel updated) async {
+    if (_profileLoadFuture != null) {
+      await _profileLoadFuture;
+    }
     profile.value = updated;
     if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
     try {
@@ -642,32 +648,54 @@ class ProfileController extends GetxController {
                     const SizedBox(width: AppSpacing.sm),
                     ElevatedButton.icon(
                       onPressed: () {
-                        final trimmedName = nameCtrl.text.trim();
-                        if (trimmedName.isEmpty) {
-                          Get.snackbar(
-                            'Validation',
-                            'Full Name cannot be empty.',
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
+                        final nameErr = ProfileValidator.validateFullName(nameCtrl.text);
+                        if (nameErr != null) {
+                          Get.snackbar('Validation', nameErr, snackPosition: SnackPosition.BOTTOM);
                           return;
                         }
+                        final progErr = ProfileValidator.validateProgramme(progCtrl.text);
+                        if (progErr != null) {
+                          Get.snackbar('Validation', progErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+                        final semErr = ProfileValidator.validateSemester(semCtrl.text);
+                        if (semErr != null) {
+                          Get.snackbar('Validation', semErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+                        final batchErr = ProfileValidator.validateBatch(batchCtrl.text);
+                        if (batchErr != null) {
+                          Get.snackbar('Validation', batchErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+                        final enErr = ProfileValidator.validateEnrollmentNo(enCtrl.text);
+                        if (enErr != null) {
+                          Get.snackbar('Validation', enErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+                        final rollErr = ProfileValidator.validateRollNo(rollCtrl.text);
+                        if (rollErr != null) {
+                          Get.snackbar('Validation', rollErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+                        final emailErr = ProfileValidator.validateEmail(emailCtrl.text);
+                        if (emailErr != null) {
+                          Get.snackbar('Validation', emailErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+                        final phoneErr = ProfileValidator.validatePhoneNumber(phoneCtrl.text);
+                        if (phoneErr != null) {
+                          Get.snackbar('Validation', phoneErr, snackPosition: SnackPosition.BOTTOM);
+                          return;
+                        }
+
                         final updated = ProfileModel(
-                          fullName: trimmedName,
-                          programme: progCtrl.text.trim().isNotEmpty
-                              ? progCtrl.text.trim()
-                              : 'Not Specified',
-                          semester: semCtrl.text.trim().isNotEmpty
-                              ? semCtrl.text.trim()
-                              : '-',
-                          batch: batchCtrl.text.trim().isNotEmpty
-                              ? batchCtrl.text.trim()
-                              : '-',
-                          rollNo: rollCtrl.text.trim().isNotEmpty
-                              ? rollCtrl.text.trim()
-                              : '-',
-                          enrollmentNo: enCtrl.text.trim().isNotEmpty
-                              ? enCtrl.text.trim()
-                              : 'Not Set',
+                          fullName: nameCtrl.text.trim(),
+                          programme: progCtrl.text.trim(),
+                          semester: semCtrl.text.trim(),
+                          batch: batchCtrl.text.trim(),
+                          rollNo: rollCtrl.text.trim(),
+                          enrollmentNo: enCtrl.text.trim(),
                           email: emailCtrl.text.trim(),
                           phoneNumber: phoneCtrl.text.trim(),
                         );
