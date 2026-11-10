@@ -16,6 +16,7 @@ import 'package:du_talk_app/app/data/models/profile_model.dart';
 import 'package:du_talk_app/app/modules/onboarding/bindings/onboarding_binding.dart';
 import 'package:du_talk_app/app/modules/onboarding/controllers/onboarding_controller.dart';
 import 'package:du_talk_app/app/modules/onboarding/views/onboarding_view.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step1_welcome.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step2_personal_info.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step3_ai_provider.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
@@ -703,6 +704,35 @@ void main() {
       expect(find.text('Full Name *'), findsOneWidget);
       expect(find.text('Email Address *'), findsOneWidget);
       expect(find.text('Enrollment Number *'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Step 1: Welcome logo is rendered full size (96x96) without outer border container',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step1Welcome()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final logoFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName == 'assets/app_logo/logo.png',
+      );
+
+      expect(logoFinder, findsOneWidget);
+      final logoSize = tester.getSize(logoFinder);
+      expect(logoSize.width, equals(96.0));
+      expect(logoSize.height, equals(96.0));
     });
   });
 }
