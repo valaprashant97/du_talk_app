@@ -33,7 +33,7 @@ class OnboardingProgressBar extends GetView<OnboardingController> {
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          final showLabels = constraints.maxWidth >= 520;
+          final showLabels = constraints.maxWidth >= 620;
 
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

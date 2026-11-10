@@ -52,87 +52,99 @@ class OnboardingView extends GetView<OnboardingController> {
                       bottom: BorderSide(color: borderColor, width: 1),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      // Left: Logo & Branding
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                  child: LayoutBuilder(
+                    builder: (context, headerConstraints) {
+                      final showBadge = headerConstraints.maxWidth >= 760;
+                      final maxStepperWidth =
+                          (headerConstraints.maxWidth - 440).clamp(160.0, 620.0);
+
+                      return Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Image.asset(
-                            'assets/app_logo/logo.png',
-                            width: 28,
-                            height: 28,
-                            fit: BoxFit.contain,
-                          ),
-                          AppSpacing.w12,
-                          Text(
-                            AppConstants.appName,
-                            style: AppTypography.brandTitle.copyWith(
-                              fontSize: 17,
-                              color: primaryTextColor,
+                          // Left: Logo & Branding
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(
+                                  'assets/app_logo/logo.png',
+                                  width: 28,
+                                  height: 28,
+                                  fit: BoxFit.contain,
+                                ),
+                                AppSpacing.w12,
+                                Text(
+                                  AppConstants.appName,
+                                  style: AppTypography.brandTitle.copyWith(
+                                    fontSize: 17,
+                                    color: primaryTextColor,
+                                  ),
+                                ),
+                                if (showBadge) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? AppColors.darkActiveItemBg
+                                          : AppColors.lightActiveItemBg,
+                                      borderRadius:
+                                          BorderRadius.circular(AppSpacing.radiusXs),
+                                    ),
+                                    child: Text(
+                                      'Setup Wizard',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? AppColors.darkTextSecondary
+                                            : AppColors.lightTextSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? AppColors.darkActiveItemBg
-                                  : AppColors.lightActiveItemBg,
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.radiusXs),
+
+                          // True Geometric Center: Embedded Wizard Progress Stepper
+                          Align(
+                            alignment: Alignment.center,
+                            child: ConstrainedBox(
+                              constraints:
+                                  BoxConstraints(maxWidth: maxStepperWidth),
+                              child: const OnboardingProgressBar(),
                             ),
-                            child: Text(
-                              'Setup Wizard',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                          ),
+
+                          // Right: Theme Mode Quick Toggle
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: IconButton(
+                              icon: Icon(
+                                isDark
+                                    ? Icons.light_mode_rounded
+                                    : Icons.dark_mode_rounded,
+                                size: 19,
                                 color: isDark
-                                    ? AppColors.darkTextSecondary
+                                    ? AppColors.warning
                                     : AppColors.lightTextSecondary,
                               ),
+                              tooltip: isDark
+                                  ? 'Switch to Light Mode'
+                                  : 'Switch to Dark Mode',
+                              onPressed: () {
+                                Get.changeThemeMode(
+                                  isDark ? ThemeMode.light : ThemeMode.dark,
+                                );
+                              },
                             ),
                           ),
                         ],
-                      ),
-
-                      // Center: Embedded Wizard Progress Stepper
-                      Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 640),
-                            child: const OnboardingProgressBar(),
-                          ),
-                        ),
-                      ),
-
-                      // Right: Theme Mode Quick Toggle
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              isDark
-                                  ? Icons.light_mode_rounded
-                                  : Icons.dark_mode_rounded,
-                              size: 19,
-                              color: isDark
-                                  ? AppColors.warning
-                                  : AppColors.lightTextSecondary,
-                            ),
-                            tooltip: isDark
-                                ? 'Switch to Light Mode'
-                                : 'Switch to Dark Mode',
-                            onPressed: () {
-                              Get.changeThemeMode(
-                                isDark ? ThemeMode.light : ThemeMode.dark,
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
 
