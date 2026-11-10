@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../../core/utils/profile_validator.dart';
 import '../../../data/database/app_database.dart';
@@ -221,11 +222,17 @@ class OnboardingController extends GetxController {
   Future<void> _saveDraftData() async {
     if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
     try {
-      if (!AppDatabase.instance.isInitialized) return;
-      await AppDatabase.instance.appSettingsDao
-          .setSetting('onboarding_current_step', currentStep.value.toString())
-          .catchError((_) => 0);
+      if (AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.appSettingsDao
+            .setSetting('onboarding_current_step', currentStep.value.toString())
+            .catchError((_) => 0);
+      }
     } catch (_) {}
+    if (!_isTestEnv) {
+      try {
+        GetStorage().write('onboarding_current_step', currentStep.value);
+      } catch (_) {}
+    }
   }
 
   // --- Step Navigation Actions ---
@@ -606,6 +613,13 @@ class OnboardingController extends GetxController {
         await AppDatabase.instance.appSettingsDao
             .deleteSetting('onboarding_current_step');
       }
+      if (!_isTestEnv) {
+        try {
+          final storage = GetStorage();
+          await storage.write('onboarding_completed', true);
+          await storage.remove('onboarding_current_step');
+        } catch (_) {}
+      }
 
       // Finalize profile in database
       await _persistStep2Profile();
@@ -648,13 +662,22 @@ class OnboardingController extends GetxController {
       }
 
       // Navigate to Home dashboard and replace the route so Back cannot return
-      if (Get.key.currentContext != null) {
-        Get.offNamed(AppRoutes.home);
+      try {
+        Get.offAllNamed(AppRoutes.home);
+      } catch (e) {
+        debugPrint('[OnboardingController] Navigation to home note: $e');
+        try {
+          Get.offNamed(AppRoutes.home);
+        } catch (_) {}
       }
     } catch (e) {
       debugPrint('[OnboardingController] Error completing onboarding: $e');
-      if (Get.key.currentContext != null) {
-        Get.offNamed(AppRoutes.home);
+      try {
+        Get.offAllNamed(AppRoutes.home);
+      } catch (_) {
+        try {
+          Get.offNamed(AppRoutes.home);
+        } catch (_) {}
       }
     } finally {
       isSubmitting.value = false;

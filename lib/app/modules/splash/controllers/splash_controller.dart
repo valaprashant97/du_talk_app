@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/database/app_database.dart';
@@ -17,6 +19,9 @@ class SplashController extends GetxController {
       !kIsWeb &&
       !Platform.environment.containsKey('FLUTTER_TEST') &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   @override
   void onInit() {
@@ -38,9 +43,20 @@ class SplashController extends GetxController {
   }
 
   void _safeNavigate(String route) {
+    if (_isTestEnv && Get.key.currentState == null && Get.context == null) {
+      return;
+    }
     try {
-      if (Get.key.currentContext != null) {
-        Get.offNamed(route);
+      if (Get.key.currentState != null || Get.context != null) {
+        Get.offAllNamed(route);
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          try {
+            Get.offAllNamed(route);
+          } catch (e) {
+            debugPrint('[SplashController] Navigation note: $e');
+          }
+        });
       }
     } catch (e) {
       debugPrint('[SplashController] Navigation note: $e');
@@ -57,7 +73,7 @@ class SplashController extends GetxController {
 
     try {
       if (!AppDatabase.instance.isInitialized) {
-        if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+        if (_isTestEnv) {
           _safeNavigate(AppRoutes.onboarding);
           return AppRoutes.onboarding;
         }
@@ -67,7 +83,15 @@ class SplashController extends GetxController {
       final completed = await AppDatabase.instance.appSettingsDao
           .getSetting('onboarding_completed');
 
-      if (completed == 'true') {
+      bool isStorageCompleted = false;
+      if (!_isTestEnv) {
+        try {
+          final sc = GetStorage().read<dynamic>('onboarding_completed');
+          isStorageCompleted = (sc == true || sc == 'true');
+        } catch (_) {}
+      }
+
+      if (completed == 'true' || isStorageCompleted) {
         _safeNavigate(AppRoutes.home);
         return AppRoutes.home;
       }
@@ -102,6 +126,11 @@ class SplashController extends GetxController {
         if (hasExistingData) {
           await AppDatabase.instance.appSettingsDao
               .setSetting('onboarding_completed', 'true');
+          if (!_isTestEnv) {
+            try {
+              GetStorage().write('onboarding_completed', true);
+            } catch (_) {}
+          }
           _safeNavigate(AppRoutes.home);
           return AppRoutes.home;
         }
@@ -111,9 +140,9 @@ class SplashController extends GetxController {
       _safeNavigate(AppRoutes.onboarding);
       return AppRoutes.onboarding;
     } catch (e) {
-      debugPrint('[SplashController] Navigation routing note: $e');
-      _safeNavigate(AppRoutes.home);
-      return AppRoutes.home;
+      debugPrint('[SplashController] Navigation routing error: $e');
+      _safeNavigate(AppRoutes.onboarding);
+      return AppRoutes.onboarding;
     }
   }
 
