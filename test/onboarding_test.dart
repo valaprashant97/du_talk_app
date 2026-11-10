@@ -16,6 +16,7 @@ import 'package:du_talk_app/app/data/models/profile_model.dart';
 import 'package:du_talk_app/app/modules/onboarding/bindings/onboarding_binding.dart';
 import 'package:du_talk_app/app/modules/onboarding/controllers/onboarding_controller.dart';
 import 'package:du_talk_app/app/modules/onboarding/views/onboarding_view.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step3_ai_provider.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
 import 'package:du_talk_app/app/modules/splash/controllers/splash_controller.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
@@ -625,6 +626,52 @@ void main() {
         await controller.finishOnboarding();
       });
       await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'Step 3: Ollama and OpenRouter cards have identical dimensions and note is absent',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      controller.currentStep.value = 2; // Step 3: AI Provider
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step3AiProvider()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Note banner should be completely removed
+      expect(find.textContaining('Note: AI provider setup is optional'),
+          findsNothing);
+
+      // Both cards are present
+      expect(find.text('Ollama'), findsOneWidget);
+      expect(find.text('OpenRouter'), findsOneWidget);
+
+      final ollamaFinder = find.ancestor(
+        of: find.text('Ollama'),
+        matching: find.byType(AnimatedContainer),
+      );
+      final openRouterFinder = find.ancestor(
+        of: find.text('OpenRouter'),
+        matching: find.byType(AnimatedContainer),
+      );
+
+      final ollamaSize = tester.getSize(ollamaFinder.first);
+      final openRouterSize = tester.getSize(openRouterFinder.first);
+
+      // Exact height and width match between both cards
+      expect(ollamaSize.height, equals(openRouterSize.height));
+      expect(ollamaSize.width, equals(openRouterSize.width));
+      expect(ollamaSize.height, greaterThanOrEqualTo(144.0));
     });
   });
 }
