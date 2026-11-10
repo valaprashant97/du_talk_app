@@ -54,9 +54,8 @@ class OnboardingView extends GetView<OnboardingController> {
                   ),
                   child: LayoutBuilder(
                     builder: (context, headerConstraints) {
-                      final showBadge = headerConstraints.maxWidth >= 760;
                       final maxStepperWidth =
-                          (headerConstraints.maxWidth - 440).clamp(160.0, 620.0);
+                          (headerConstraints.maxWidth - 320).clamp(160.0, 640.0);
 
                       return Stack(
                         alignment: Alignment.center,
@@ -81,30 +80,6 @@ class OnboardingView extends GetView<OnboardingController> {
                                     color: primaryTextColor,
                                   ),
                                 ),
-                                if (showBadge) ...[
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? AppColors.darkActiveItemBg
-                                          : AppColors.lightActiveItemBg,
-                                      borderRadius:
-                                          BorderRadius.circular(AppSpacing.radiusXs),
-                                    ),
-                                    child: Text(
-                                      'Setup Wizard',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? AppColors.darkTextSecondary
-                                            : AppColors.lightTextSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
                               ],
                             ),
                           ),
