@@ -11,6 +11,10 @@ import '../../../data/enums/ai_provider.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../routes/app_routes.dart';
 import '../../../services/ai_service.dart';
+import '../../../core/utils/secure_storage_util.dart';
+import '../../profile/controllers/profile_controller.dart';
+import '../../settings/controllers/settings_controller.dart';
+import '../../session/controllers/session_controller.dart';
 
 class OnboardingController extends GetxController {
   static OnboardingController get to => Get.find<OnboardingController>();
@@ -531,21 +535,26 @@ class OnboardingController extends GetxController {
         .toList();
   }
 
-  void _persistAiSettings() {
-    final ai = _aiService;
-    if (ai == null) return;
-
+  Future<void> _persistAiSettings() async {
     isAiSkipped.value = false;
     final provider = selectedAiProvider.value;
+
+    final AiService ai = _aiService ??
+        (Get.isRegistered<AiService>() ? AiService.to : Get.put(AiService(), permanent: true));
+
     ai.setActiveProvider(provider);
 
     if (provider == AiProvider.ollama) {
-      ai.setOllamaBaseUrl(ollamaBaseUrlController.text.trim());
+      final url = ollamaBaseUrlController.text.trim().isEmpty
+          ? 'http://localhost:11434'
+          : ollamaBaseUrlController.text.trim();
+      ai.setOllamaBaseUrl(url);
       if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
         ai.setOllamaModel(selectedModel.value!);
       }
     } else {
-      ai.setOpenRouterApiKey(openRouterApiKeyController.text.trim());
+      final key = openRouterApiKeyController.text.trim();
+      ai.setOpenRouterApiKey(key);
       if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
         ai.setOpenRouterModel(selectedModel.value!);
       }
@@ -553,10 +562,28 @@ class OnboardingController extends GetxController {
 
     try {
       if (AppDatabase.instance.isInitialized) {
-        AppDatabase.instance.appSettingsDao
-            .setSetting('onboarding_ai_skipped', 'false');
+        final dao = AppDatabase.instance.appSettingsDao;
+        await dao.setSetting('ai_active_provider', provider.name);
+        if (provider == AiProvider.ollama) {
+          final url = ollamaBaseUrlController.text.trim().isEmpty
+              ? 'http://localhost:11434'
+              : ollamaBaseUrlController.text.trim();
+          await dao.setSetting('ai_ollama_base_url', url);
+          if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
+            await dao.setSetting('ai_ollama_model', selectedModel.value!);
+          }
+        } else {
+          final key = openRouterApiKeyController.text.trim();
+          await dao.setSetting('ai_openrouter_api_key_enc', SecureStorageUtil.encrypt(key));
+          if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
+            await dao.setSetting('ai_openrouter_model', selectedModel.value!);
+          }
+        }
+        await dao.setSetting('onboarding_ai_skipped', 'false');
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[OnboardingController] Error saving AI settings to SQLite: $e');
+    }
   }
 
   // --- Step 4: Finish Onboarding ---
@@ -566,26 +593,58 @@ class OnboardingController extends GetxController {
     isSubmitting.value = true;
 
     try {
-      if (_isTestEnv && !AppDatabase.instance.isInitialized) {
-        Get.offAllNamed(AppRoutes.home);
-        return;
-      }
       if (!AppDatabase.instance.isInitialized) {
-        await AppDatabase.instance.init();
+        if (!_isTestEnv) {
+          await AppDatabase.instance.init();
+        }
       }
 
       // Mark onboarding completed and delete draft progress
-      await AppDatabase.instance.appSettingsDao
-          .setSetting('onboarding_completed', 'true');
-      await AppDatabase.instance.appSettingsDao
-          .deleteSetting('onboarding_current_step');
+      if (AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.appSettingsDao
+            .setSetting('onboarding_completed', 'true');
+        await AppDatabase.instance.appSettingsDao
+            .deleteSetting('onboarding_current_step');
+      }
 
       // Finalize profile in database
       await _persistStep2Profile();
 
-      // If AI was configured, save it
+      // If AI was configured, save it; otherwise mark skipped
       if (!isAiSkipped.value) {
-        _persistAiSettings();
+        await _persistAiSettings();
+      } else {
+        if (AppDatabase.instance.isInitialized) {
+          await AppDatabase.instance.appSettingsDao
+              .setSetting('onboarding_ai_skipped', 'true');
+        }
+      }
+
+      final savedProfile = ProfileModel(
+        fullName: fullNameController.text.trim(),
+        email: emailController.text.trim(),
+        phoneNumber: phoneController.text.trim(),
+        programme: programmeController.text.trim(),
+        semester: semesterController.text.trim(),
+        batch: batchController.text.trim(),
+        enrollmentNo: enrollmentNoController.text.trim(),
+        rollNo: rollNoController.text.trim(),
+      );
+
+      // Sync ProfileController immediately if registered
+      if (Get.isRegistered<ProfileController>()) {
+        ProfileController.to.profile.value = savedProfile;
+        await ProfileController.to.loadProfileFromDatabase();
+      }
+
+      // Sync SettingsController immediately if registered
+      if (Get.isRegistered<SettingsController>()) {
+        SettingsController.to.syncWithAiService();
+      }
+
+      // Sync SessionController education
+      if (Get.isRegistered<SessionController>()) {
+        SessionController.to.syncWithProfile(savedProfile);
       }
 
       // Navigate to Home dashboard and replace the route so Back cannot return

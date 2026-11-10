@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import '../core/utils/secure_storage_util.dart';
+import '../data/database/app_database.dart';
 import '../data/enums/ai_provider.dart';
 import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
@@ -219,12 +220,14 @@ class AiService extends GetxService {
   Future<AiService> init() async {
     _initStorage();
     _loadSettings();
+    await loadSettingsFromDatabase();
     return this;
   }
 
   void initSync() {
     _initStorage();
     _loadSettings();
+    loadSettingsFromDatabase();
   }
 
   void _initStorage() {
@@ -288,6 +291,47 @@ class AiService extends GetxService {
     }
   }
 
+  /// Asynchronously loads stored settings from SQLite database to ensure unified persistent source of truth.
+  Future<void> loadSettingsFromDatabase({bool forceInTest = false}) async {
+    if (_isTestEnv && !forceInTest) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final dao = AppDatabase.instance.appSettingsDao;
+      final providerStr = await dao.getSetting(_keyActiveProvider);
+      if (providerStr != null && providerStr.isNotEmpty) {
+        activeProvider.value = providerStr == AiProvider.openRouter.name
+            ? AiProvider.openRouter
+            : AiProvider.ollama;
+      }
+
+      final oUrl = await dao.getSetting(_keyOllamaBaseUrl);
+      if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
+
+      final oModel = await dao.getSetting(_keyOllamaModel);
+      if (oModel != null && oModel.isNotEmpty) ollamaModel.value = oModel;
+
+      final oKeyEnc = await dao.getSetting(_keyOllamaApiKeyEnc);
+      if (oKeyEnc != null && oKeyEnc.isNotEmpty) {
+        ollamaApiKey.value = SecureStorageUtil.decrypt(oKeyEnc);
+      }
+
+      final orUrl = await dao.getSetting(_keyOpenRouterBaseUrl);
+      if (orUrl != null && orUrl.isNotEmpty) openRouterBaseUrl.value = orUrl;
+
+      final orModel = await dao.getSetting(_keyOpenRouterModel);
+      if (orModel != null && orModel.isNotEmpty) openRouterModel.value = orModel;
+
+      final orKeyEnc = await dao.getSetting(_keyOpenRouterApiKeyEnc);
+      if (orKeyEnc != null && orKeyEnc.isNotEmpty) {
+        openRouterApiKey.value = SecureStorageUtil.decrypt(orKeyEnc);
+      }
+    } catch (e) {
+      debugPrint('[AiService] Note loading settings from SQLite: $e');
+    }
+  }
+
   void _saveSettings() {
     try {
       _write(_keyActiveProvider, activeProvider.value.name);
@@ -304,8 +348,34 @@ class AiService extends GetxService {
         _keyOpenRouterApiKeyEnc,
         SecureStorageUtil.encrypt(openRouterApiKey.value),
       );
+
+      _saveSettingsToDb();
     } catch (e) {
       debugPrint('[AiService] Error saving AI settings: $e');
+    }
+  }
+
+  Future<void> _saveSettingsToDb() async {
+    if (_isTestEnv) return;
+    try {
+      if (AppDatabase.instance.isInitialized) {
+        final dao = AppDatabase.instance.appSettingsDao;
+        await dao.setSetting(_keyActiveProvider, activeProvider.value.name);
+        await dao.setSetting(_keyOllamaBaseUrl, ollamaBaseUrl.value);
+        await dao.setSetting(_keyOllamaModel, ollamaModel.value);
+        await dao.setSetting(
+          _keyOllamaApiKeyEnc,
+          SecureStorageUtil.encrypt(ollamaApiKey.value),
+        );
+        await dao.setSetting(_keyOpenRouterBaseUrl, openRouterBaseUrl.value);
+        await dao.setSetting(_keyOpenRouterModel, openRouterModel.value);
+        await dao.setSetting(
+          _keyOpenRouterApiKeyEnc,
+          SecureStorageUtil.encrypt(openRouterApiKey.value),
+        );
+      }
+    } catch (e) {
+      debugPrint('[AiService] Note saving settings to SQLite: $e');
     }
   }
 

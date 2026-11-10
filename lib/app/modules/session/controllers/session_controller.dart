@@ -7,8 +7,11 @@ import '../../../routes/app_routes.dart';
 import '../../../services/ai_service.dart';
 import '../../home/controllers/home_controller.dart';
 import '../widgets/ai_connection_error_dialog.dart';
+import '../../profile/controllers/profile_controller.dart';
+import '../../../data/models/profile_model.dart';
 
 class SessionController extends GetxController {
+  static SessionController get to => Get.find<SessionController>();
   final Rx<PracticeModule> selectedModule = PracticeModule.mockInterview.obs;
 
   // --- MOCK INTERVIEW OPTIONS ---
@@ -113,6 +116,23 @@ class SessionController extends GetxController {
     super.onInit();
     targetCompanyController = TextEditingController();
     customTopicController = TextEditingController();
+    _syncEducationFromProfile();
+  }
+
+  void _syncEducationFromProfile() {
+    if (Get.isRegistered<ProfileController>()) {
+      syncWithProfile(ProfileController.to.profile.value);
+      ever(ProfileController.to.profile, (ProfileModel updated) {
+        syncWithProfile(updated);
+      });
+    }
+  }
+
+  void syncWithProfile(ProfileModel p) {
+    final prog = p.programme.trim();
+    if (prog.isNotEmpty && prog != 'Not Specified' && prog != '-') {
+      selectedEducation.value = prog;
+    }
   }
 
   void selectModule(PracticeModule module) {

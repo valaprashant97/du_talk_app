@@ -21,6 +21,8 @@ import 'package:du_talk_app/app/modules/onboarding/widgets/step2_personal_info.d
 import 'package:du_talk_app/app/modules/onboarding/widgets/step3_ai_provider.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step4_setup_complete.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
+import 'package:du_talk_app/app/modules/session/controllers/session_controller.dart';
+import 'package:du_talk_app/app/modules/settings/controllers/settings_controller.dart';
 import 'package:du_talk_app/app/modules/splash/controllers/splash_controller.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
 import 'package:du_talk_app/app/routes/app_routes.dart';
@@ -512,6 +514,77 @@ void main() {
       expect(AiProvider.ollama.requiresApiKey, isFalse);
     });
 
+    test('End-to-end data integration: profile, AI settings, and session sync persistently across restarts', () async {
+      final profileController = ProfileController();
+      Get.put(profileController);
+      final settingsController = SettingsController();
+      Get.put(settingsController);
+      final sessionController = SessionController();
+      Get.put(sessionController);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+
+      // 1. Enter student academic profile with user name and enrollment
+      controller.fullNameController.text = 'Prashant Vala';
+      controller.emailController.text = 'prashant.vala@darshan.ac.in';
+      controller.phoneController.text = '+91 9876543210';
+      controller.programmeController.text = 'B.Tech Information Technology';
+      controller.semesterController.text = '8';
+      controller.batchController.text = '2022-2026';
+      controller.rollNoController.text = '42';
+      controller.enrollmentNoController.text = '24010101294';
+
+      // 2. Select OpenRouter and provide API key and selected model
+      controller.selectedAiProvider.value = AiProvider.openRouter;
+      controller.openRouterApiKeyController.text = 'sk-or-v1-abcdef1234567890';
+      controller.selectedModel.value = 'anthropic/claude-3.5-sonnet';
+
+      // 3. Complete onboarding
+      await controller.finishOnboarding();
+
+      // Verify SQLite persistence in userProfileDao
+      final savedProfile = await appDatabase.userProfileDao.getProfile();
+      expect(savedProfile, isNotNull);
+      expect(savedProfile!.fullName, equals('Prashant Vala'));
+      expect(savedProfile.enrollmentNo, equals('24010101294'));
+      expect(savedProfile.programme, equals('B.Tech Information Technology'));
+      expect(savedProfile.initials, equals('PV'));
+
+      // Verify ProfileController was updated and not sanitized to "Student User"
+      expect(profileController.fullName, equals('Prashant Vala'));
+      expect(profileController.initials, equals('PV'));
+      expect(profileController.enrollmentNo, equals('24010101294'));
+
+      // Verify AiService received onboarding configuration
+      expect(aiService.activeProvider.value, equals(AiProvider.openRouter));
+      expect(aiService.openRouterModel.value, equals('anthropic/claude-3.5-sonnet'));
+      expect(aiService.openRouterApiKey.value, equals('sk-or-v1-abcdef1234567890'));
+
+      // Verify AppSettingsDao has persisted AI settings & onboarding completed flag
+      final savedProvider = await appDatabase.appSettingsDao.getSetting('ai_active_provider');
+      expect(savedProvider, equals('openRouter'));
+      final savedModel = await appDatabase.appSettingsDao.getSetting('ai_openrouter_model');
+      expect(savedModel, equals('anthropic/claude-3.5-sonnet'));
+      final encryptedKey = await appDatabase.appSettingsDao.getSetting('ai_openrouter_api_key_enc');
+      expect(encryptedKey, isNotNull);
+      expect(SecureStorageUtil.decrypt(encryptedKey!), equals('sk-or-v1-abcdef1234567890'));
+      final onboardingFlag = await appDatabase.appSettingsDao.getSetting('onboarding_completed');
+      expect(onboardingFlag, equals('true'));
+
+      // Verify SettingsController reflects the model and provider
+      expect(settingsController.openRouterModelController.text, equals('anthropic/claude-3.5-sonnet'));
+      expect(settingsController.activeAiProvider.value, equals(AiProvider.openRouter));
+
+      // Verify SessionController synced the student's programme/degree
+      expect(sessionController.selectedEducation.value, equals('B.Tech Information Technology'));
+
+      // Verify ProfileController reload from database does NOT overwrite or sanitize
+      await profileController.loadProfileFromDatabase();
+      expect(profileController.fullName, equals('Prashant Vala'));
+      expect(profileController.initials, equals('PV'));
+    });
+
     testWidgets('Theme toggle and window resize responsive behavior', (tester) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1.0;
@@ -640,6 +713,10 @@ void main() {
 
       final controller = OnboardingController();
       Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
       controller.currentStep.value = 2; // Step 3: AI Provider
 
       await tester.pumpWidget(
@@ -686,6 +763,10 @@ void main() {
 
       final controller = OnboardingController();
       Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
       controller.currentStep.value = 1; // Step 2: Personal Info
 
       await tester.pumpWidget(
@@ -745,6 +826,10 @@ void main() {
 
       final controller = OnboardingController();
       Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
       controller.currentStep.value = 3; // Step 4: Setup Complete
       controller.fullNameController.text = 'Prashant Vala';
 
