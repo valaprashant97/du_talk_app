@@ -138,13 +138,20 @@ class AiVerificationResult {
 class AiService extends GetxService {
   static AiService get to => Get.find<AiService>();
 
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 45),
-      sendTimeout: const Duration(seconds: 15),
-    ),
-  );
+  Dio _dio;
+
+  AiService({Dio? customDio})
+      : _dio = customDio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 10),
+                receiveTimeout: const Duration(seconds: 45),
+                sendTimeout: const Duration(seconds: 15),
+              ),
+            );
+
+  Dio get dio => _dio;
+  void setDio(Dio d) => _dio = d;
 
   GetStorage? _storage;
   final Map<String, dynamic> _inMemoryStorage = {};
@@ -424,7 +431,7 @@ class AiService extends GetxService {
         lastConnectionSuccess.value = true;
         return result;
       } else {
-        // Test OpenRouter endpoint: /models with Authorization header
+        // Test OpenRouter endpoint: /auth/key then /models with Authorization header
         if (targetKey.isEmpty) {
           throw const AiException(
             'OpenRouter API key is required. Please paste your API key.',
@@ -433,6 +440,7 @@ class AiService extends GetxService {
           );
         }
 
+        await validateOpenRouterKey(targetKey, baseUrl: targetUrl);
         final models = await _fetchOpenRouterModels(targetUrl, targetKey);
         stopwatch.stop();
 
@@ -805,6 +813,51 @@ class AiService extends GetxService {
       }
     }
     return <String>[];
+  }
+
+  /// Public accessor to fetch Ollama models from baseUrl via GET /api/tags
+  Future<List<String>> fetchOllamaTags(String baseUrl) async {
+    final clean = _normalizeUrl(baseUrl);
+    return await _fetchOllamaModels(clean);
+  }
+
+  /// Public accessor to validate OpenRouter API key via GET /auth/key
+  Future<Map<String, dynamic>?> validateOpenRouterKey(
+    String apiKey, {
+    String? baseUrl,
+  }) async {
+    final clean = _normalizeUrl(baseUrl ?? openRouterBaseUrl.value);
+    final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
+
+    final response = await _dio.get(
+      '$normalized/auth/key',
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $apiKey',
+          'HTTP-Referer': 'https://dutalk.app',
+          'X-Title': 'DuTalk',
+        },
+        responseType: ResponseType.json,
+      ),
+    );
+
+    if (response.statusCode == 200 && response.data is Map) {
+      final data = response.data['data'];
+      if (data is Map<String, dynamic>) {
+        return data;
+      }
+      return Map<String, dynamic>.from(response.data as Map);
+    }
+    return null;
+  }
+
+  /// Public accessor to fetch OpenRouter models via GET /models
+  Future<List<String>> fetchOpenRouterModelsList(
+    String apiKey, {
+    String? baseUrl,
+  }) async {
+    final clean = _normalizeUrl(baseUrl ?? openRouterBaseUrl.value);
+    return await _fetchOpenRouterModels(clean, apiKey);
   }
 
   // --- Core Chat Generation ---

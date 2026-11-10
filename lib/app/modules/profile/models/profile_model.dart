@@ -31,7 +31,7 @@ class ProfileModel {
           ? parts[0].substring(0, 2).toUpperCase()
           : parts[0][0].toUpperCase();
     }
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   ProfileModel copyWith({

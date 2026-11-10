@@ -15,6 +15,8 @@ import '../modules/settings/bindings/settings_binding.dart';
 import '../modules/settings/views/settings_view.dart';
 import '../modules/review_feedback/bindings/review_feedback_binding.dart';
 import '../modules/review_feedback/views/review_feedback_view.dart';
+import '../modules/onboarding/bindings/onboarding_binding.dart';
+import '../modules/onboarding/views/onboarding_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
 import 'app_routes.dart';
@@ -32,6 +34,16 @@ class AppPages {
       middlewares: [
         RouteLogMiddleware(),
       ],
+    ),
+    GetPage(
+      name: AppRoutes.onboarding,
+      page: () => const OnboardingView(),
+      binding: OnboardingBinding(),
+      middlewares: [
+        RouteLogMiddleware(),
+      ],
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 300),
     ),
     GetPage(
       name: AppRoutes.home,
