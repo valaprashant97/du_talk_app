@@ -99,12 +99,15 @@ class Step3AiProvider extends GetView<OnboardingController> {
                             );
                           }
 
-                          return Row(
-                            children: [
-                              Expanded(child: ollamaCard),
-                              AppSpacing.w16,
-                              Expanded(child: openRouterCard),
-                            ],
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: ollamaCard),
+                                AppSpacing.w16,
+                                Expanded(child: openRouterCard),
+                              ],
+                            ),
                           );
                         },
                       );
@@ -339,46 +342,6 @@ class Step3AiProvider extends GetView<OnboardingController> {
               ),
             );
           }),
-
-          AppSpacing.h16,
-
-          // Helpful note about skipping
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.darkSurface.withValues(alpha: 0.5)
-                  : AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                ),
-                AppSpacing.w8,
-                Expanded(
-                  child: Text(
-                    'Note: AI provider setup is optional right now. You can skip and configure it later in Settings, but speech sessions will require a connected model.',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
           AppSpacing.h24,
 
@@ -713,6 +676,8 @@ class _ProviderOptionCard extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 144),
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: isSelected ? selectedBg : unselectedBg,
@@ -763,14 +728,17 @@ class _ProviderOptionCard extends StatelessWidget {
                               : AppColors.primary),
                     ),
                   ),
-                  if (isSelected)
-                    Icon(
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: isSelected ? 1.0 : 0.0,
+                    child: Icon(
                       Icons.check_circle_rounded,
                       size: 18,
                       color: isDark
                           ? AppColors.darkBorderSelected
                           : AppColors.primary,
                     ),
+                  ),
                 ],
               ),
               AppSpacing.h12,
