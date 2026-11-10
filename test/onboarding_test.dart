@@ -16,6 +16,7 @@ import 'package:du_talk_app/app/data/models/profile_model.dart';
 import 'package:du_talk_app/app/modules/onboarding/bindings/onboarding_binding.dart';
 import 'package:du_talk_app/app/modules/onboarding/controllers/onboarding_controller.dart';
 import 'package:du_talk_app/app/modules/onboarding/views/onboarding_view.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step2_personal_info.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step3_ai_provider.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
 import 'package:du_talk_app/app/modules/splash/controllers/splash_controller.dart';
@@ -672,6 +673,36 @@ void main() {
       expect(ollamaSize.height, equals(openRouterSize.height));
       expect(ollamaSize.width, equals(openRouterSize.width));
       expect(ollamaSize.height, greaterThanOrEqualTo(144.0));
+    });
+
+    testWidgets(
+        'Step 2: Personal info header (avatar & student profile text) is removed for compact layout',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      controller.currentStep.value = 1; // Step 2: Personal Info
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step2PersonalInfo()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Header and avatar should NOT be in Step 2 anymore
+      expect(find.text('Student Academic Profile'), findsNothing);
+      expect(find.text('Please fill in your academic details. You can update these anytime in your Profile.'), findsNothing);
+
+      // Form fields should be immediately visible and accessible
+      expect(find.text('Full Name *'), findsOneWidget);
+      expect(find.text('Email Address *'), findsOneWidget);
+      expect(find.text('Enrollment Number *'), findsOneWidget);
     });
   });
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../../core/typography/app_typography.dart';
 import '../controllers/onboarding_controller.dart';
 
 class Step2PersonalInfo extends GetView<OnboardingController> {
@@ -11,8 +10,6 @@ class Step2PersonalInfo extends GetView<OnboardingController> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryTextColor =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final secondaryTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
@@ -31,74 +28,6 @@ class Step2PersonalInfo extends GetView<OnboardingController> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header & Live Avatar Preview
-                    Center(
-                      child: Column(
-                        children: [
-                          // Live Avatar with Initials
-                          Obx(() {
-                            final initials = controller.avatarInitials.value;
-                            final avatarBg = isDark
-                                ? AppColors.darkActiveItemBg
-                                : AppColors.primaryDark;
-
-                            return Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: avatarBg,
-                                border: Border.all(
-                                  color: isDark
-                                      ? AppColors.darkBorderSelected
-                                      : AppColors.primary,
-                                  width: 2.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black
-                                        .withValues(alpha: isDark ? 0.35 : 0.1),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                initials,
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                  letterSpacing: 1.0,
-                                ),
-                              ),
-                            );
-                          }),
-                          AppSpacing.h12,
-                          Text(
-                            'Student Academic Profile',
-                            style: AppTypography.brandTitle.copyWith(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: primaryTextColor,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Please fill in your academic details. You can update these anytime in your Profile.',
-                            textAlign: TextAlign.center,
-                            style: AppTypography.cardSubtitle.copyWith(
-                              fontSize: 12.5,
-                              color: secondaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    AppSpacing.h24,
-
                     // Form Fields
                     // 1. Full Name
                     Obx(() => _buildLabeledInput(
