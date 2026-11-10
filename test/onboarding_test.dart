@@ -19,6 +19,7 @@ import 'package:du_talk_app/app/modules/onboarding/views/onboarding_view.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step1_welcome.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step2_personal_info.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step3_ai_provider.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step4_setup_complete.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
 import 'package:du_talk_app/app/modules/splash/controllers/splash_controller.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
@@ -436,7 +437,7 @@ void main() {
       // Step 4: Setup Complete
       expect(controller.currentStep.value, equals(3));
       expect(find.text('Welcome aboard, Sophia Alva!'), findsOneWidget);
-      expect(find.text('Sem 4 • 2023-2027'), findsOneWidget);
+      expect(find.text('Student Information'), findsNothing);
 
       await tester.ensureVisible(find.text('Start Practicing'));
       await tester.runAsync(() async {
@@ -733,6 +734,37 @@ void main() {
       final logoSize = tester.getSize(logoFinder);
       expect(logoSize.width, equals(96.0));
       expect(logoSize.height, equals(96.0));
+    });
+
+    testWidgets(
+        'Step 4: Setup complete summary card is removed for clean centered completion screen',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      controller.currentStep.value = 3; // Step 4: Setup Complete
+      controller.fullNameController.text = 'Prashant Vala';
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step4SetupComplete()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Summary card sections must NOT be rendered
+      expect(find.text('Student Information'), findsNothing);
+      expect(find.text('AI Intelligence Configuration'), findsNothing);
+
+      // Personalized greeting and action buttons are present and centered
+      expect(find.text('Welcome aboard, Prashant Vala!'), findsOneWidget);
+      expect(find.text('Start Practicing'), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
     });
   });
 }
