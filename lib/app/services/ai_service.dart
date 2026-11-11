@@ -1,11 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform, InternetAddress, SocketException;
+import 'dart:io'
+    show
+        Platform,
+        InternetAddress,
+        SocketException,
+        Process,
+        ProcessStartMode,
+        File;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' show IconData, Icons;
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:path/path.dart' as p;
 import '../core/utils/secure_storage_util.dart';
 import '../data/database/app_database.dart';
 import '../data/enums/ai_provider.dart';
@@ -46,6 +54,134 @@ class AiConnectionResult {
     return AiConnectionResult(
       isSuccess: false,
       message: message,
+    );
+  }
+}
+
+/// Status of Ollama installation detection on user's machine.
+class OllamaInstallationStatus {
+  final bool isInstalled;
+  final String? version;
+  final String? binaryPath;
+  final bool isServiceRunning;
+  final String? errorMessage;
+
+  const OllamaInstallationStatus({
+    required this.isInstalled,
+    this.version,
+    this.binaryPath,
+    required this.isServiceRunning,
+    this.errorMessage,
+  });
+}
+
+/// Detailed information about an installed Ollama model.
+class OllamaModelDetails {
+  final String name;
+  final int? sizeBytes;
+  final String? parameterSize;
+  final String? family;
+  final String? quantizationLevel;
+  final DateTime? modifiedAt;
+
+  const OllamaModelDetails({
+    required this.name,
+    this.sizeBytes,
+    this.parameterSize,
+    this.family,
+    this.quantizationLevel,
+    this.modifiedAt,
+  });
+
+  String get formattedSize {
+    if (sizeBytes == null || sizeBytes! <= 0) return '';
+    if (sizeBytes! >= 1024 * 1024 * 1024) {
+      return '${(sizeBytes! / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+    } else {
+      return '${(sizeBytes! / (1024 * 1024)).toStringAsFixed(0)} MB';
+    }
+  }
+
+  String get summaryLabel {
+    final parts = <String>[];
+    if (parameterSize != null && parameterSize!.isNotEmpty) {
+      parts.add(parameterSize!);
+    }
+    final size = formattedSize;
+    if (size.isNotEmpty) parts.add(size);
+    if (quantizationLevel != null && quantizationLevel!.isNotEmpty) {
+      parts.add(quantizationLevel!);
+    }
+    return parts.isEmpty ? name : '$name (${parts.join(" • ")})';
+  }
+}
+
+/// Detailed information about an available OpenRouter model.
+class OpenRouterModelDetails {
+  final String id;
+  final String name;
+  final int? contextLength;
+  final double? promptPrice;
+  final double? completionPrice;
+  final String? description;
+
+  const OpenRouterModelDetails({
+    required this.id,
+    required this.name,
+    this.contextLength,
+    this.promptPrice,
+    this.completionPrice,
+    this.description,
+  });
+
+  bool get isFree =>
+      (promptPrice == null && completionPrice == null) ||
+      ((promptPrice ?? 0) == 0 && (completionPrice ?? 0) == 0);
+
+  String get formattedPricing {
+    if (isFree) return 'Free';
+    final pPerM = ((promptPrice ?? 0) * 1000000).toStringAsFixed(2);
+    return '\$$pPerM/1M tokens';
+  }
+
+  String get formattedContext {
+    if (contextLength == null || contextLength! <= 0) return '';
+    if (contextLength! >= 1024) {
+      return '${(contextLength! / 1024).round()}k ctx';
+    }
+    return '$contextLength ctx';
+  }
+}
+
+/// Result of testing real model inference.
+class ModelInferenceTestResult {
+  final bool isSuccess;
+  final String? responseText;
+  final int? latencyMs;
+  final String? errorMessage;
+
+  const ModelInferenceTestResult({
+    required this.isSuccess,
+    this.responseText,
+    this.latencyMs,
+    this.errorMessage,
+  });
+
+  factory ModelInferenceTestResult.success({
+    required String responseText,
+    int? latencyMs,
+  }) {
+    return ModelInferenceTestResult(
+      isSuccess: true,
+      responseText: responseText,
+      latencyMs: latencyMs,
+    );
+  }
+
+  factory ModelInferenceTestResult.failure(String error) {
+    return ModelInferenceTestResult(
+      isSuccess: false,
+      errorMessage: error,
     );
   }
 }
@@ -928,6 +1064,371 @@ class AiService extends GetxService {
   }) async {
     final clean = _normalizeUrl(baseUrl ?? openRouterBaseUrl.value);
     return await _fetchOpenRouterModels(clean, apiKey);
+  }
+
+  // --- Mocks for Testing ---
+  OllamaInstallationStatus? mockOllamaInstallation;
+  ModelInferenceTestResult? mockModelInferenceResult;
+  bool? mockStartOllamaSuccess;
+  List<OllamaModelDetails>? mockOllamaModelsDetailed;
+  List<OpenRouterModelDetails>? mockOpenRouterModelsDetailed;
+
+  /// Detects whether Ollama is installed on the user's PC and if its service is active.
+  Future<OllamaInstallationStatus> checkOllamaInstallation(String baseUrl) async {
+    if (mockOllamaInstallation != null) {
+      return mockOllamaInstallation!;
+    }
+
+    if (_isTestEnv) {
+      return const OllamaInstallationStatus(
+        isInstalled: true,
+        version: '0.5.4',
+        binaryPath: 'C:\\Users\\admin\\AppData\\Local\\Programs\\Ollama\\ollama.exe',
+        isServiceRunning: true,
+      );
+    }
+
+    bool isServiceRunning = false;
+    String? version;
+    String? binaryPath;
+    final cleanUrl = _normalizeUrl(baseUrl);
+
+    // 1. Check if the service is reachable at baseUrl/api/version
+    try {
+      final response = await _dio.get(
+        '$cleanUrl/api/version',
+        options: Options(
+          responseType: ResponseType.json,
+          sendTimeout: const Duration(seconds: 2),
+          receiveTimeout: const Duration(seconds: 3),
+        ),
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        isServiceRunning = true;
+        version = response.data['version']?.toString();
+      }
+    } catch (_) {}
+
+    // 2. Check for binary path on Windows/macOS/Linux
+    if (!kIsWeb) {
+      if (Platform.isWindows) {
+        try {
+          final res = await Process.run('where.exe', ['ollama']);
+          if (res.exitCode == 0 && res.stdout.toString().trim().isNotEmpty) {
+            binaryPath = res.stdout.toString().trim().split(RegExp(r'[\r\n]+')).first;
+          }
+        } catch (_) {}
+
+        if (binaryPath == null) {
+          final localAppData = Platform.environment['LOCALAPPDATA'];
+          if (localAppData != null) {
+            final defaultPath = p.join(localAppData, 'Programs', 'Ollama', 'ollama.exe');
+            if (File(defaultPath).existsSync()) {
+              binaryPath = defaultPath;
+            }
+          }
+        }
+
+        if (version == null && binaryPath != null) {
+          try {
+            final vRes = await Process.run(binaryPath, ['--version']);
+            if (vRes.exitCode == 0) {
+              version = vRes.stdout.toString().trim().replaceFirst('ollama version is ', '');
+            }
+          } catch (_) {}
+        }
+      } else {
+        try {
+          final res = await Process.run('which', ['ollama']);
+          if (res.exitCode == 0 && res.stdout.toString().trim().isNotEmpty) {
+            binaryPath = res.stdout.toString().trim();
+          }
+        } catch (_) {}
+      }
+    }
+
+    final isInstalled = binaryPath != null || isServiceRunning;
+
+    return OllamaInstallationStatus(
+      isInstalled: isInstalled,
+      version: version,
+      binaryPath: binaryPath,
+      isServiceRunning: isServiceRunning,
+    );
+  }
+
+  /// Attempts to launch the Ollama background service if stopped.
+  Future<bool> startOllamaService({String? binaryPath}) async {
+    if (mockStartOllamaSuccess != null) {
+      return mockStartOllamaSuccess!;
+    }
+    if (_isTestEnv) return true;
+
+    if (!kIsWeb && Platform.isWindows) {
+      try {
+        final exe = binaryPath ?? 'ollama';
+        await Process.start(exe, ['serve'], mode: ProcessStartMode.detached);
+        return true;
+      } catch (e) {
+        debugPrint('[AiService] Error starting Ollama: $e');
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /// Downloads (pulls) an Ollama model with streaming progress updates.
+  Future<void> pullOllamaModel(
+    String modelName, {
+    required void Function(double progress, String status) onProgress,
+    String? baseUrl,
+    CancelToken? cancelToken,
+  }) async {
+    final cleanUrl = _normalizeUrl(baseUrl ?? ollamaBaseUrl.value);
+
+    if (_isTestEnv) {
+      onProgress(0.1, 'pulling manifest');
+      await Future.delayed(const Duration(milliseconds: 10));
+      onProgress(0.5, 'downloading');
+      await Future.delayed(const Duration(milliseconds: 10));
+      onProgress(1.0, 'success');
+      return;
+    }
+
+    final response = await _dio.post<ResponseBody>(
+      '$cleanUrl/api/pull',
+      data: jsonEncode({'name': modelName, 'stream': true}),
+      options: Options(responseType: ResponseType.stream),
+      cancelToken: cancelToken,
+    );
+
+    final stream = response.data?.stream;
+    if (stream == null) {
+      throw const AiException('Failed to open pull stream from Ollama.');
+    }
+
+    await for (final chunk in stream.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter())) {
+      final line = chunk.trim();
+      if (line.isEmpty) continue;
+      try {
+        final json = jsonDecode(line);
+        if (json is Map) {
+          final status = json['status']?.toString() ?? 'downloading';
+          final total = json['total'] as num?;
+          final completed = json['completed'] as num?;
+          double prog = 0.0;
+          if (total != null && total > 0 && completed != null) {
+            prog = (completed / total).clamp(0.0, 1.0);
+          } else if (status.contains('success')) {
+            prog = 1.0;
+          }
+          onProgress(prog, status);
+        }
+      } catch (_) {}
+    }
+  }
+
+  /// Fetches detailed Ollama models including byte size and parameter size.
+  Future<List<OllamaModelDetails>> fetchOllamaModelsDetailed(String baseUrl) async {
+    if (mockOllamaModelsDetailed != null) {
+      return mockOllamaModelsDetailed!;
+    }
+    final clean = _normalizeUrl(baseUrl);
+
+    try {
+      final response = await _dio.get(
+        '$clean/api/tags',
+        options: Options(responseType: ResponseType.json),
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        final raw = response.data['models'];
+        if (raw is List) {
+          return raw.map((item) {
+            if (item is Map) {
+              final name = item['name']?.toString() ?? '';
+              final size = item['size'] as int?;
+              final details = item['details'] as Map?;
+              final paramSize = details?['parameter_size']?.toString();
+              final family = details?['family']?.toString();
+              final quant = details?['quantization_level']?.toString();
+              DateTime? modAt;
+              if (item['modified_at'] != null) {
+                modAt = DateTime.tryParse(item['modified_at'].toString());
+              }
+
+              return OllamaModelDetails(
+                name: name,
+                sizeBytes: size,
+                parameterSize: paramSize,
+                family: family,
+                quantizationLevel: quant,
+                modifiedAt: modAt,
+              );
+            }
+            return OllamaModelDetails(name: item.toString());
+          }).where((m) => m.name.isNotEmpty).toList();
+        }
+      }
+    } catch (_) {}
+
+    return [];
+  }
+
+  /// Fetches detailed OpenRouter models including pricing and context length.
+  Future<List<OpenRouterModelDetails>> fetchOpenRouterModelsDetailed(
+    String apiKey, {
+    String? baseUrl,
+  }) async {
+    if (mockOpenRouterModelsDetailed != null) {
+      return mockOpenRouterModelsDetailed!;
+    }
+    final clean = _normalizeUrl(baseUrl ?? openRouterBaseUrl.value);
+    final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
+
+    try {
+      final response = await _dio.get(
+        '$normalized/models',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'HTTP-Referer': 'https://dutalk.app',
+            'X-Title': 'DuTalk',
+          },
+          responseType: ResponseType.json,
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        final raw = response.data['data'];
+        if (raw is List) {
+          return raw.map((item) {
+            if (item is Map) {
+              final id = item['id']?.toString() ?? '';
+              final name = item['name']?.toString() ?? id;
+              final ctx = item['context_length'] as int?;
+              final pricing = item['pricing'] as Map?;
+              final promptPrice = double.tryParse(pricing?['prompt']?.toString() ?? '');
+              final complPrice = double.tryParse(pricing?['completion']?.toString() ?? '');
+              final desc = item['description']?.toString();
+
+              return OpenRouterModelDetails(
+                id: id,
+                name: name,
+                contextLength: ctx,
+                promptPrice: promptPrice,
+                completionPrice: complPrice,
+                description: desc,
+              );
+            }
+            return OpenRouterModelDetails(id: item.toString(), name: item.toString());
+          }).where((m) => m.id.isNotEmpty).toList();
+        }
+      }
+    } catch (_) {}
+
+    return [];
+  }
+
+  /// Executes a real lightweight inference test with the chosen model.
+  Future<ModelInferenceTestResult> testModelInference({
+    required AiProvider provider,
+    required String model,
+    String? baseUrl,
+    String? apiKey,
+  }) async {
+    if (mockModelInferenceResult != null) {
+      return mockModelInferenceResult!;
+    }
+    if (_isTestEnv) {
+      await Future.delayed(const Duration(milliseconds: 10));
+      return ModelInferenceTestResult.success(
+        responseText: 'DuTalk is ready.',
+        latencyMs: 95,
+      );
+    }
+
+    final stopwatch = Stopwatch()..start();
+    const testPrompt = 'Hello! Reply with "DuTalk is ready." in 5 words or less.';
+
+    try {
+      final cleanUrl = _normalizeUrl(
+        baseUrl ?? (provider == AiProvider.ollama ? ollamaBaseUrl.value : openRouterBaseUrl.value),
+      );
+      final key = apiKey ?? (provider == AiProvider.ollama ? ollamaApiKey.value : openRouterApiKey.value);
+
+      String responseText = '';
+
+      if (provider == AiProvider.ollama) {
+        final body = {
+          'model': model,
+          'messages': [
+            {'role': 'user', 'content': testPrompt}
+          ],
+          'stream': false,
+          'options': {'num_predict': 30, 'temperature': 0.1},
+        };
+        final res = await _dio.post(
+          '$cleanUrl/api/chat',
+          data: jsonEncode(body),
+          options: Options(
+            sendTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 35),
+          ),
+        );
+        if (res.statusCode == 200 && res.data is Map) {
+          responseText = res.data['message']?['content']?.toString() ?? '';
+        }
+      } else {
+        final normalized = cleanUrl.endsWith('/v1') ? cleanUrl : '$cleanUrl/v1';
+        final res = await _dio.post(
+          '$normalized/chat/completions',
+          data: jsonEncode({
+            'model': model,
+            'messages': [
+              {'role': 'user', 'content': testPrompt}
+            ],
+            'max_tokens': 30,
+            'temperature': 0.1,
+          }),
+          options: Options(
+            headers: {
+              'Authorization': 'Bearer $key',
+              'HTTP-Referer': 'https://dutalk.app',
+              'X-Title': 'DuTalk',
+            },
+            sendTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 35),
+          ),
+        );
+        if (res.statusCode == 200 && res.data is Map) {
+          final choices = res.data['choices'];
+          if (choices is List && choices.isNotEmpty) {
+            responseText = choices[0]['message']?['content']?.toString() ?? '';
+          }
+        }
+      }
+      stopwatch.stop();
+
+      final cleaned = _cleanResponseText(responseText);
+      if (cleaned.isEmpty) {
+        return ModelInferenceTestResult.failure(
+          'Model "$model" returned an empty response. It might still be loading into VRAM.',
+        );
+      }
+
+      return ModelInferenceTestResult.success(
+        responseText: cleaned,
+        latencyMs: stopwatch.elapsedMilliseconds,
+      );
+    } on DioException catch (e) {
+      stopwatch.stop();
+      final msg = _formatDioError(e, provider, baseUrl ?? '');
+      return ModelInferenceTestResult.failure(msg);
+    } catch (e) {
+      stopwatch.stop();
+      return ModelInferenceTestResult.failure('Inference test failed: $e');
+    }
   }
 
   // --- Core Chat Generation ---

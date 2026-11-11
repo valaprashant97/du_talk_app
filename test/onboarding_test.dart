@@ -362,15 +362,35 @@ void main() {
           contains('check your internet connection'));
     });
 
-    test('Skip AI provider step allows finish with unconfigured state', () async {
+    test('Strict validation blocks navigation when AI provider is unconfigured, and requires successful connection & model inference',
+        () async {
       final controller = OnboardingController();
       Get.put(controller);
 
       controller.currentStep.value = 2;
-      await controller.skipAiStep();
+      controller.selectedModel.value = null;
+      controller.aiTestSuccess.value = null;
+      controller.inferenceTestSuccess.value = null;
 
-      expect(controller.isAiSkipped.value, isTrue);
-      expect(controller.selectedModel.value, isNull);
+      // Verification: Setup is not complete
+      expect(controller.isAiSetupComplete, isFalse);
+
+      // Attempt to advance without AI setup
+      await controller.goToNextStep();
+
+      // Navigation is strictly blocked: step remains at 2
+      expect(controller.currentStep.value, equals(2));
+      expect(controller.aiErrorMessage.value, isNotNull);
+
+      // Configure Ollama and test
+      controller.selectedAiProvider.value = AiProvider.ollama;
+      controller.selectedModel.value = 'llama3.2';
+      controller.inferenceTestSuccess.value = true;
+
+      expect(controller.isAiSetupComplete, isTrue);
+      await controller.goToNextStep();
+
+      // Successfully advances to Step 4 (Setup Complete)
       expect(controller.currentStep.value, equals(3));
     });
   });
@@ -431,9 +451,17 @@ void main() {
 
       // Step 3: AI Configuration
       expect(controller.currentStep.value, equals(2));
-      // Choose to skip AI for now
-      await tester.ensureVisible(find.text('Skip for Now'));
-      await tester.tap(find.text('Skip for Now'));
+      expect(find.text('Skip for Now'), findsNothing);
+
+      // Configure Ollama and test connection
+      controller.selectedAiProvider.value = AiProvider.ollama;
+      controller.selectedModel.value = 'llama3.2';
+      controller.inferenceTestSuccess.value = true;
+      await tester.pumpAndSettle();
+
+      expect(controller.isAiSetupComplete, isTrue);
+      await tester.ensureVisible(find.text('Continue to Review'));
+      await tester.tap(find.text('Continue to Review'));
       await tester.pumpAndSettle();
 
       // Step 4: Setup Complete
@@ -719,9 +747,15 @@ void main() {
       expect(controller.currentStep.value, equals(2));
       expect(tester.takeException(), isNull);
 
-      // Navigate to Step 4
-      await tester.ensureVisible(find.text('Skip for Now'));
-      await tester.tap(find.text('Skip for Now'));
+      // Navigate to Step 4 with verified AI configuration
+      expect(find.text('Skip for Now'), findsNothing);
+      controller.selectedAiProvider.value = AiProvider.ollama;
+      controller.selectedModel.value = 'llama3.2';
+      controller.inferenceTestSuccess.value = true;
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Continue to Review'));
+      await tester.tap(find.text('Continue to Review'));
       await tester.pumpAndSettle();
       expect(controller.currentStep.value, equals(3));
       expect(tester.takeException(), isNull);
