@@ -82,17 +82,6 @@ class ProfileModel {
     final rawPhone =
         (map['phone_number'] ?? map['phoneNumber'] ?? map['phone'] ?? '').toString();
 
-    // Sanitize any legacy personal data from previous seeds
-    final isLegacyPersonalData = rawName.toLowerCase().contains('prashant') ||
-        rawName.toLowerCase().contains('vala') ||
-        rawEn == '24010101294' ||
-        rawEmail.contains('darshan.ac.in') ||
-        rawPhone.contains('98765');
-
-    if (isLegacyPersonalData) {
-      return const ProfileModel();
-    }
-
     return ProfileModel(
       fullName: rawName.isNotEmpty ? rawName : 'Student User',
       programme: rawProg.isNotEmpty ? rawProg : 'Not Specified',

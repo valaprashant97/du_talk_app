@@ -117,21 +117,6 @@ class AppDatabase {
           }
         } catch (_) {}
 
-        // Automatically purge legacy personal data and dummy sessions
-        try {
-          final existingProfiles = await db.query(DatabaseConstants.tableUserProfile, where: 'id = 1');
-          if (existingProfiles.isNotEmpty) {
-            final name = (existingProfiles.first[DatabaseConstants.colProfileFullName] ?? '').toString().toLowerCase();
-            final enNo = (existingProfiles.first[DatabaseConstants.colProfileEnrollmentNo] ?? '').toString();
-            if (name.contains('prashant') || name.contains('vala') || enNo == '24010101294') {
-              await db.update(
-                DatabaseConstants.tableUserProfile,
-                const ProfileModel().toMap(id: 1),
-                where: 'id = 1',
-              );
-            }
-          }
-        } catch (_) {}
         if (!inMemory && !isTest) {
           try {
             await db.delete(

@@ -30,7 +30,10 @@ class OnboardingView extends GetView<OnboardingController> {
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.enter): () {
-          // If on Step 2 and user presses enter while not submitting, advance
+          // If on Step 3 (currentStep == 2) and AI setup is not complete, block advancing
+          if (controller.currentStep.value == 2 && !controller.isAiSetupComplete) {
+            return;
+          }
           controller.goToNextStep();
         },
       },

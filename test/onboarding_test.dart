@@ -16,8 +16,13 @@ import 'package:du_talk_app/app/data/models/profile_model.dart';
 import 'package:du_talk_app/app/modules/onboarding/bindings/onboarding_binding.dart';
 import 'package:du_talk_app/app/modules/onboarding/controllers/onboarding_controller.dart';
 import 'package:du_talk_app/app/modules/onboarding/views/onboarding_view.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step1_welcome.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step2_personal_info.dart';
 import 'package:du_talk_app/app/modules/onboarding/widgets/step3_ai_provider.dart';
+import 'package:du_talk_app/app/modules/onboarding/widgets/step4_setup_complete.dart';
 import 'package:du_talk_app/app/modules/profile/controllers/profile_controller.dart';
+import 'package:du_talk_app/app/modules/session/controllers/session_controller.dart';
+import 'package:du_talk_app/app/modules/settings/controllers/settings_controller.dart';
 import 'package:du_talk_app/app/modules/splash/controllers/splash_controller.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
 import 'package:du_talk_app/app/routes/app_routes.dart';
@@ -357,15 +362,35 @@ void main() {
           contains('check your internet connection'));
     });
 
-    test('Skip AI provider step allows finish with unconfigured state', () async {
+    test('Strict validation blocks navigation when AI provider is unconfigured, and requires successful connection & model inference',
+        () async {
       final controller = OnboardingController();
       Get.put(controller);
 
       controller.currentStep.value = 2;
-      await controller.skipAiStep();
+      controller.selectedModel.value = null;
+      controller.aiTestSuccess.value = null;
+      controller.inferenceTestSuccess.value = null;
 
-      expect(controller.isAiSkipped.value, isTrue);
-      expect(controller.selectedModel.value, isNull);
+      // Verification: Setup is not complete
+      expect(controller.isAiSetupComplete, isFalse);
+
+      // Attempt to advance without AI setup
+      await controller.goToNextStep();
+
+      // Navigation is strictly blocked: step remains at 2
+      expect(controller.currentStep.value, equals(2));
+      expect(controller.aiErrorMessage.value, isNotNull);
+
+      // Configure Ollama and test
+      controller.selectedAiProvider.value = AiProvider.ollama;
+      controller.selectedModel.value = 'llama3.2';
+      controller.inferenceTestSuccess.value = true;
+
+      expect(controller.isAiSetupComplete, isTrue);
+      await controller.goToNextStep();
+
+      // Successfully advances to Step 4 (Setup Complete)
       expect(controller.currentStep.value, equals(3));
     });
   });
@@ -426,15 +451,23 @@ void main() {
 
       // Step 3: AI Configuration
       expect(controller.currentStep.value, equals(2));
-      // Choose to skip AI for now
-      await tester.ensureVisible(find.text('Skip for Now'));
-      await tester.tap(find.text('Skip for Now'));
+      expect(find.text('Skip for Now'), findsNothing);
+
+      // Configure Ollama and test connection
+      controller.selectedAiProvider.value = AiProvider.ollama;
+      controller.selectedModel.value = 'llama3.2';
+      controller.inferenceTestSuccess.value = true;
+      await tester.pumpAndSettle();
+
+      expect(controller.isAiSetupComplete, isTrue);
+      await tester.ensureVisible(find.text('Continue to Review'));
+      await tester.tap(find.text('Continue to Review'));
       await tester.pumpAndSettle();
 
       // Step 4: Setup Complete
       expect(controller.currentStep.value, equals(3));
       expect(find.text('Welcome aboard, Sophia Alva!'), findsOneWidget);
-      expect(find.text('Sem 4 • 2023-2027'), findsOneWidget);
+      expect(find.text('Student Information'), findsNothing);
 
       await tester.ensureVisible(find.text('Start Practicing'));
       await tester.runAsync(() async {
@@ -507,6 +540,119 @@ void main() {
       // Ollama requires no API key
       aiService.setActiveProvider(AiProvider.ollama);
       expect(AiProvider.ollama.requiresApiKey, isFalse);
+    });
+
+    test('End-to-end data integration: profile, AI settings, and session sync persistently across restarts', () async {
+      final profileController = ProfileController();
+      Get.put(profileController);
+      final settingsController = SettingsController();
+      Get.put(settingsController);
+      final sessionController = SessionController();
+      Get.put(sessionController);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+
+      // 1. Enter student academic profile with user name and enrollment
+      controller.fullNameController.text = 'Prashant Vala';
+      controller.emailController.text = 'prashant.vala@darshan.ac.in';
+      controller.phoneController.text = '+91 9876543210';
+      controller.programmeController.text = 'B.Tech Information Technology';
+      controller.semesterController.text = '8';
+      controller.batchController.text = '2022-2026';
+      controller.rollNoController.text = '42';
+      controller.enrollmentNoController.text = '24010101294';
+
+      // 2. Select OpenRouter and provide API key and selected model
+      controller.selectedAiProvider.value = AiProvider.openRouter;
+      controller.openRouterApiKeyController.text = 'sk-or-v1-abcdef1234567890';
+      controller.selectedModel.value = 'anthropic/claude-3.5-sonnet';
+
+      // 3. Complete onboarding
+      await controller.finishOnboarding();
+
+      // Verify SQLite persistence in userProfileDao
+      final savedProfile = await appDatabase.userProfileDao.getProfile();
+      expect(savedProfile, isNotNull);
+      expect(savedProfile!.fullName, equals('Prashant Vala'));
+      expect(savedProfile.enrollmentNo, equals('24010101294'));
+      expect(savedProfile.programme, equals('B.Tech Information Technology'));
+      expect(savedProfile.initials, equals('PV'));
+
+      // Verify ProfileController was updated and not sanitized to "Student User"
+      expect(profileController.fullName, equals('Prashant Vala'));
+      expect(profileController.initials, equals('PV'));
+      expect(profileController.enrollmentNo, equals('24010101294'));
+
+      // Verify AiService received onboarding configuration
+      expect(aiService.activeProvider.value, equals(AiProvider.openRouter));
+      expect(aiService.openRouterModel.value, equals('anthropic/claude-3.5-sonnet'));
+      expect(aiService.openRouterApiKey.value, equals('sk-or-v1-abcdef1234567890'));
+
+      // Verify AppSettingsDao has persisted AI settings & onboarding completed flag
+      final savedProvider = await appDatabase.appSettingsDao.getSetting('ai_active_provider');
+      expect(savedProvider, equals('openRouter'));
+      final savedModel = await appDatabase.appSettingsDao.getSetting('ai_openrouter_model');
+      expect(savedModel, equals('anthropic/claude-3.5-sonnet'));
+      final encryptedKey = await appDatabase.appSettingsDao.getSetting('ai_openrouter_api_key_enc');
+      expect(encryptedKey, isNotNull);
+      expect(SecureStorageUtil.decrypt(encryptedKey!), equals('sk-or-v1-abcdef1234567890'));
+      final onboardingFlag = await appDatabase.appSettingsDao.getSetting('onboarding_completed');
+      expect(onboardingFlag, equals('true'));
+
+      // Verify SettingsController reflects the model and provider
+      expect(settingsController.openRouterModelController.text, equals('anthropic/claude-3.5-sonnet'));
+      expect(settingsController.activeAiProvider.value, equals(AiProvider.openRouter));
+
+      // Verify SessionController synced the student's programme/degree
+      expect(sessionController.selectedEducation.value, equals('B.Tech Information Technology'));
+
+      // Verify ProfileController reload from database does NOT overwrite or sanitize
+      await profileController.loadProfileFromDatabase();
+      expect(profileController.fullName, equals('Prashant Vala'));
+      expect(profileController.initials, equals('PV'));
+
+      // --- 4. Simulate App Restart ---
+      Get.reset();
+      Get.put<AppDatabaseService>(dbService, permanent: true);
+
+      // Re-initialize fresh AiService directly from database
+      final restartedAiService = AiService();
+      Get.put<AiService>(restartedAiService, permanent: true);
+      await restartedAiService.loadSettingsFromDatabase(forceInTest: true);
+
+      // Verify restarted AiService uses the saved onboarding configuration rather than defaults
+      expect(restartedAiService.activeProvider.value, equals(AiProvider.openRouter));
+      expect(restartedAiService.openRouterModel.value, equals('anthropic/claude-3.5-sonnet'));
+      expect(restartedAiService.openRouterApiKey.value, equals('sk-or-v1-abcdef1234567890'));
+      expect(restartedAiService.currentModel, equals('anthropic/claude-3.5-sonnet'));
+      expect(restartedAiService.currentApiKey, equals('sk-or-v1-abcdef1234567890'));
+
+      // Re-initialize ProfileController
+      final restartedProfileController = ProfileController();
+      Get.put(restartedProfileController);
+      await restartedProfileController.loadProfileFromDatabase();
+      expect(restartedProfileController.fullName, equals('Prashant Vala'));
+      expect(restartedProfileController.enrollmentNo, equals('24010101294'));
+      expect(restartedProfileController.programme, equals('B.Tech Information Technology'));
+      expect(restartedProfileController.initials, equals('PV'));
+
+      // Re-initialize SettingsController
+      final restartedSettingsController = SettingsController();
+      Get.put(restartedSettingsController);
+      expect(restartedSettingsController.activeAiProvider.value, equals(AiProvider.openRouter));
+      expect(restartedSettingsController.openRouterModelController.text, equals('anthropic/claude-3.5-sonnet'));
+      expect(restartedSettingsController.openRouterApiKeyController.text, equals('sk-or-v1-abcdef1234567890'));
+
+      // Re-initialize SessionController
+      final restartedSessionController = SessionController();
+      Get.put(restartedSessionController);
+      expect(restartedSessionController.selectedEducation.value, equals('B.Tech Information Technology'));
+
+      // Verify SplashController bypasses onboarding on restart and goes directly to Home (no duplicate setup)
+      final splashController = SplashController();
+      final destination = await splashController.checkOnboardingAndNavigate();
+      expect(destination, equals(AppRoutes.home));
     });
 
     testWidgets('Theme toggle and window resize responsive behavior', (tester) async {
@@ -601,9 +747,15 @@ void main() {
       expect(controller.currentStep.value, equals(2));
       expect(tester.takeException(), isNull);
 
-      // Navigate to Step 4
-      await tester.ensureVisible(find.text('Skip for Now'));
-      await tester.tap(find.text('Skip for Now'));
+      // Navigate to Step 4 with verified AI configuration
+      expect(find.text('Skip for Now'), findsNothing);
+      controller.selectedAiProvider.value = AiProvider.ollama;
+      controller.selectedModel.value = 'llama3.2';
+      controller.inferenceTestSuccess.value = true;
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Continue to Review'));
+      await tester.tap(find.text('Continue to Review'));
       await tester.pumpAndSettle();
       expect(controller.currentStep.value, equals(3));
       expect(tester.takeException(), isNull);
@@ -637,6 +789,10 @@ void main() {
 
       final controller = OnboardingController();
       Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
       controller.currentStep.value = 2; // Step 3: AI Provider
 
       await tester.pumpWidget(
@@ -672,6 +828,104 @@ void main() {
       expect(ollamaSize.height, equals(openRouterSize.height));
       expect(ollamaSize.width, equals(openRouterSize.width));
       expect(ollamaSize.height, greaterThanOrEqualTo(144.0));
+    });
+
+    testWidgets(
+        'Step 2: Personal info header (avatar & student profile text) is removed for compact layout',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
+      controller.currentStep.value = 1; // Step 2: Personal Info
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step2PersonalInfo()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Header and avatar should NOT be in Step 2 anymore
+      expect(find.text('Student Academic Profile'), findsNothing);
+      expect(find.text('Please fill in your academic details. You can update these anytime in your Profile.'), findsNothing);
+
+      // Form fields should be immediately visible and accessible
+      expect(find.text('Full Name *'), findsOneWidget);
+      expect(find.text('Email Address *'), findsOneWidget);
+      expect(find.text('Enrollment Number *'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Step 1: Welcome logo is rendered full size (96x96) without outer border container',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step1Welcome()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final logoFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName == 'assets/app_logo/logo.png',
+      );
+
+      expect(logoFinder, findsOneWidget);
+      final logoSize = tester.getSize(logoFinder);
+      expect(logoSize.width, equals(96.0));
+      expect(logoSize.height, equals(96.0));
+    });
+
+    testWidgets(
+        'Step 4: Setup complete summary card is removed for clean centered completion screen',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
+      controller.currentStep.value = 3; // Step 4: Setup Complete
+      controller.fullNameController.text = 'Prashant Vala';
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step4SetupComplete()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Summary card sections must NOT be rendered
+      expect(find.text('Student Information'), findsNothing);
+      expect(find.text('AI Intelligence Configuration'), findsNothing);
+
+      // Personalized greeting and action buttons are present and centered
+      expect(find.text('Welcome aboard, Prashant Vala!'), findsOneWidget);
+      expect(find.text('Start Practicing'), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
     });
   });
 }

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/database/app_database.dart';
@@ -12,6 +14,7 @@ class SplashController extends GetxController {
   final RxBool isLogoVisible = false.obs;
   Timer? _timer;
   Timer? _logoTimer;
+  bool _isNavigating = false;
 
   bool get isDesktop =>
       !kIsWeb &&
@@ -38,16 +41,27 @@ class SplashController extends GetxController {
   }
 
   void _safeNavigate(String route) {
-    try {
-      if (Get.key.currentContext != null) {
-        Get.offNamed(route);
+    void doNavigate() {
+      try {
+        if (Get.currentRoute != route) {
+          Get.offNamed(route);
+        }
+      } catch (e) {
+        debugPrint('[SplashController] Navigation note: $e');
       }
-    } catch (e) {
-      debugPrint('[SplashController] Navigation note: $e');
+    }
+
+    if (Get.key.currentContext != null) {
+      doNavigate();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => doNavigate());
     }
   }
 
   Future<String> checkOnboardingAndNavigate() async {
+    if (_isNavigating) return Get.currentRoute;
+    _isNavigating = true;
+
     _timer?.cancel();
     _timer = null;
     _logoTimer?.cancel();
@@ -67,7 +81,19 @@ class SplashController extends GetxController {
       final completed = await AppDatabase.instance.appSettingsDao
           .getSetting('onboarding_completed');
 
-      if (completed == 'true') {
+      bool isCompleted = completed == 'true';
+      if (!isCompleted && !kIsWeb && !Platform.environment.containsKey('FLUTTER_TEST')) {
+        try {
+          final gsVal = GetStorage().read('onboarding_completed');
+          if (gsVal == true || gsVal == 'true') {
+            isCompleted = true;
+            await AppDatabase.instance.appSettingsDao
+                .setSetting('onboarding_completed', 'true');
+          }
+        } catch (_) {}
+      }
+
+      if (isCompleted) {
         _safeNavigate(AppRoutes.home);
         return AppRoutes.home;
       }
@@ -112,8 +138,8 @@ class SplashController extends GetxController {
       return AppRoutes.onboarding;
     } catch (e) {
       debugPrint('[SplashController] Navigation routing note: $e');
-      _safeNavigate(AppRoutes.home);
-      return AppRoutes.home;
+      _safeNavigate(AppRoutes.onboarding);
+      return AppRoutes.onboarding;
     }
   }
 

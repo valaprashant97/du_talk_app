@@ -92,6 +92,11 @@ class ProfileController extends GetxController {
 
   /// Asynchronously loads stored profile from SQLite database.
   Future<void> _loadProfileFromDb() async {
+    await loadProfileFromDatabase();
+  }
+
+  /// Public accessor to reload profile from SQLite database at any time.
+  Future<void> loadProfileFromDatabase() async {
     if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
     try {
       if (!AppDatabase.instance.isInitialized) {
@@ -99,17 +104,7 @@ class ProfileController extends GetxController {
       }
       final loaded = await AppDatabase.instance.userProfileDao.getProfile();
       if (loaded != null) {
-        final name = loaded.fullName.toLowerCase();
-        final isLegacy = name.contains('prashant') ||
-            name.contains('vala') ||
-            loaded.enrollmentNo == '24010101294';
-        if (isLegacy) {
-          const sanitized = ProfileModel();
-          profile.value = sanitized;
-          await AppDatabase.instance.userProfileDao.insertOrUpdateProfile(sanitized);
-        } else {
-          profile.value = loaded;
-        }
+        profile.value = loaded;
       }
     } catch (e) {
       debugPrint('[ProfileController] Note loading profile from SQLite: $e');

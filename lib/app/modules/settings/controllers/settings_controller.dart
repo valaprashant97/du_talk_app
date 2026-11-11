@@ -9,6 +9,7 @@ import '../../../services/ai_service.dart';
 import '../../../services/tts_service.dart';
 
 class SettingsController extends GetxController {
+  static SettingsController get to => Get.find<SettingsController>();
   final String screenTitle = 'Settings';
 
   // --- Theme & Appearance ---
@@ -42,6 +43,7 @@ class SettingsController extends GetxController {
   late final TextEditingController ollamaBaseUrlController;
   late final TextEditingController ollamaModelController;
   late final TextEditingController openRouterApiKeyController;
+  late final TextEditingController openRouterModelController;
 
   @override
   void onInit() {
@@ -82,6 +84,21 @@ class SettingsController extends GetxController {
 
     openRouterApiKeyController =
         TextEditingController(text: ai.openRouterApiKey.value);
+    openRouterModelController =
+        TextEditingController(text: ai.openRouterModel.value);
+  }
+
+  
+
+  /// Synchronizes all field controllers with active values in AiService.
+  void syncWithAiService() {
+    final ai = aiService;
+    if (ai == null) return;
+    activeAiProvider.value = ai.activeProvider.value;
+    ollamaBaseUrlController.text = ai.ollamaBaseUrl.value;
+    ollamaModelController.text = ai.ollamaModel.value;
+    openRouterApiKeyController.text = ai.openRouterApiKey.value;
+    openRouterModelController.text = ai.openRouterModel.value;
   }
 
   // --- AI Provider Methods ---
@@ -96,6 +113,11 @@ class SettingsController extends GetxController {
     aiService?.setOllamaModel(model);
   }
 
+  void setOpenRouterModel(String model) {
+    openRouterModelController.text = model;
+    aiService?.setOpenRouterModel(model);
+  }
+
   void saveAiSettings() {
     final ai = aiService;
     if (ai == null) return;
@@ -105,6 +127,7 @@ class SettingsController extends GetxController {
       ai.setOllamaModel(ollamaModelController.text);
     } else {
       ai.setOpenRouterApiKey(openRouterApiKeyController.text);
+      ai.setOpenRouterModel(openRouterModelController.text);
     }
 
     ai.setActiveProvider(activeAiProvider.value);
@@ -147,6 +170,7 @@ class SettingsController extends GetxController {
       ollamaBaseUrlController.text = aiService!.ollamaBaseUrl.value;
       ollamaModelController.text = aiService!.ollamaModel.value;
       openRouterApiKeyController.text = aiService!.openRouterApiKey.value;
+      openRouterModelController.text = aiService!.openRouterModel.value;
     }
   }
 
@@ -321,6 +345,12 @@ class SettingsController extends GetxController {
           themeMode.value = ThemeMode.system;
         }
       }
+
+      // Ensure AI configuration is fully loaded from SQLite into AiService and Settings
+      if (aiService != null) {
+        await aiService!.loadSettingsFromDatabase(forceInTest: true);
+        syncWithAiService();
+      }
     } catch (e) {
       debugPrint('[SettingsController] Note loading settings from SQLite: $e');
     }
@@ -333,6 +363,7 @@ class SettingsController extends GetxController {
     ollamaBaseUrlController.dispose();
     ollamaModelController.dispose();
     openRouterApiKeyController.dispose();
+    openRouterModelController.dispose();
     super.onClose();
   }
 }

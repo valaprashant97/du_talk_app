@@ -25,13 +25,14 @@ void main() {
         () async {
       final now = DateTime.now();
       final todayUtc = DateTime.utc(now.year, now.month, now.day);
+      final todaySessionTime = DateTime(now.year, now.month, now.day, 12, 0);
 
       // Insert real practice sessions into SQLite
       final session1 = ChatSessionItem(
         id: 'real_session_1',
         title: 'Senior Software Engineer Mock',
         module: PracticeModule.mockInterview,
-        updatedAt: now.subtract(const Duration(minutes: 30)),
+        updatedAt: todaySessionTime.subtract(const Duration(minutes: 30)),
         score: 90,
         messageCount: 15,
       );
@@ -40,7 +41,7 @@ void main() {
         id: 'real_session_2',
         title: 'Daily Life Small Talk',
         module: PracticeModule.englishConversation,
-        updatedAt: now.subtract(const Duration(hours: 2)),
+        updatedAt: todaySessionTime.subtract(const Duration(hours: 1)),
         score: 85,
         messageCount: 12,
       );
@@ -49,7 +50,7 @@ void main() {
         id: 'real_session_3',
         title: 'System Design Mock',
         module: PracticeModule.mockInterview,
-        updatedAt: now.subtract(const Duration(hours: 4)),
+        updatedAt: todaySessionTime.subtract(const Duration(hours: 2)),
         score: 92,
         messageCount: 18,
       );

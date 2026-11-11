@@ -32,30 +32,12 @@ class Step1Welcome extends GetView<OnboardingController> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Logo & App Name Header
-                    Container(
-                      width: 72,
-                      height: 72,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                        border: Border.all(
-                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Image.asset(
-                        'assets/app_logo/logo.png',
-                        fit: BoxFit.contain,
-                      ),
+                    // Logo without borders
+                    Image.asset(
+                      'assets/app_logo/logo.png',
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.contain,
                     ),
                     AppSpacing.h16,
                     Text(
