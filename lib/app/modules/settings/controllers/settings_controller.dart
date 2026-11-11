@@ -345,6 +345,12 @@ class SettingsController extends GetxController {
           themeMode.value = ThemeMode.system;
         }
       }
+
+      // Ensure AI configuration is fully loaded from SQLite into AiService and Settings
+      if (aiService != null) {
+        await aiService!.loadSettingsFromDatabase(forceInTest: true);
+        syncWithAiService();
+      }
     } catch (e) {
       debugPrint('[SettingsController] Note loading settings from SQLite: $e');
     }

@@ -206,6 +206,40 @@ class OnboardingController extends GetxController {
         isAiSkipped.value = true;
       }
 
+      // Restore saved AI configuration into controllers
+      final savedProvider = await AppDatabase.instance.appSettingsDao
+          .getSetting('ai_active_provider');
+      if (savedProvider != null && savedProvider.isNotEmpty) {
+        selectedAiProvider.value = savedProvider == AiProvider.openRouter.name
+            ? AiProvider.openRouter
+            : AiProvider.ollama;
+      }
+
+      final savedOllamaUrl = await AppDatabase.instance.appSettingsDao
+          .getSetting('ai_ollama_base_url');
+      if (savedOllamaUrl != null && savedOllamaUrl.isNotEmpty) {
+        ollamaBaseUrlController.text = savedOllamaUrl;
+      }
+
+      final savedOllamaModel = await AppDatabase.instance.appSettingsDao
+          .getSetting('ai_ollama_model');
+      if (savedOllamaModel != null && savedOllamaModel.isNotEmpty) {
+        selectedModel.value = savedOllamaModel;
+      }
+
+      final savedOrKeyEnc = await AppDatabase.instance.appSettingsDao
+          .getSetting('ai_openrouter_api_key_enc');
+      if (savedOrKeyEnc != null && savedOrKeyEnc.isNotEmpty) {
+        openRouterApiKeyController.text =
+            SecureStorageUtil.decrypt(savedOrKeyEnc);
+      }
+
+      final savedOrModel = await AppDatabase.instance.appSettingsDao
+          .getSetting('ai_openrouter_model');
+      if (savedOrModel != null && savedOrModel.isNotEmpty) {
+        selectedModel.value = savedOrModel;
+      }
+
       if (savedStep != null && savedStep > 0 && savedStep < totalSteps) {
         currentStep.value = savedStep;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -545,19 +579,26 @@ class OnboardingController extends GetxController {
 
     ai.setActiveProvider(provider);
 
+    final resolvedModel = (selectedModel.value != null && selectedModel.value!.isNotEmpty)
+        ? selectedModel.value!
+        : (provider == AiProvider.ollama ? ai.ollamaModel.value : ai.openRouterModel.value);
+    selectedModel.value = resolvedModel;
+
     if (provider == AiProvider.ollama) {
       final url = ollamaBaseUrlController.text.trim().isEmpty
           ? 'http://localhost:11434'
           : ollamaBaseUrlController.text.trim();
       ai.setOllamaBaseUrl(url);
-      if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
-        ai.setOllamaModel(selectedModel.value!);
+      ai.setOllamaModel(resolvedModel);
+      if (discoveredModels.isNotEmpty) {
+        ai.availableOllamaModels.assignAll(discoveredModels);
       }
     } else {
       final key = openRouterApiKeyController.text.trim();
       ai.setOpenRouterApiKey(key);
-      if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
-        ai.setOpenRouterModel(selectedModel.value!);
+      ai.setOpenRouterModel(resolvedModel);
+      if (discoveredModels.isNotEmpty) {
+        ai.availableOpenRouterModels.assignAll(discoveredModels);
       }
     }
 
@@ -570,15 +611,11 @@ class OnboardingController extends GetxController {
               ? 'http://localhost:11434'
               : ollamaBaseUrlController.text.trim();
           await dao.setSetting('ai_ollama_base_url', url);
-          if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
-            await dao.setSetting('ai_ollama_model', selectedModel.value!);
-          }
+          await dao.setSetting('ai_ollama_model', resolvedModel);
         } else {
           final key = openRouterApiKeyController.text.trim();
           await dao.setSetting('ai_openrouter_api_key_enc', SecureStorageUtil.encrypt(key));
-          if (selectedModel.value != null && selectedModel.value!.isNotEmpty) {
-            await dao.setSetting('ai_openrouter_model', selectedModel.value!);
-          }
+          await dao.setSetting('ai_openrouter_model', resolvedModel);
         }
         await dao.setSetting('onboarding_ai_skipped', 'false');
       }
@@ -610,7 +647,6 @@ class OnboardingController extends GetxController {
       if (!_isTestEnv) {
         try {
           GetStorage().write('onboarding_completed', true);
-          GetStorage().remove('onboarding_current_step');
         } catch (_) {}
       }
 
@@ -654,14 +690,14 @@ class OnboardingController extends GetxController {
         SessionController.to.syncWithProfile(savedProfile);
       }
 
-      // Navigate to Home dashboard and replace all routes so Back cannot return
+      // Navigate to Home dashboard and replace the route so Back cannot return
       if (Get.key.currentContext != null) {
-        Get.offAllNamed(AppRoutes.home);
+        Get.offNamed(AppRoutes.home);
       }
     } catch (e) {
       debugPrint('[OnboardingController] Error completing onboarding: $e');
       if (Get.key.currentContext != null) {
-        Get.offAllNamed(AppRoutes.home);
+        Get.offNamed(AppRoutes.home);
       }
     } finally {
       isSubmitting.value = false;

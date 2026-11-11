@@ -583,6 +583,48 @@ void main() {
       await profileController.loadProfileFromDatabase();
       expect(profileController.fullName, equals('Prashant Vala'));
       expect(profileController.initials, equals('PV'));
+
+      // --- 4. Simulate App Restart ---
+      Get.reset();
+      Get.put<AppDatabaseService>(dbService, permanent: true);
+
+      // Re-initialize fresh AiService directly from database
+      final restartedAiService = AiService();
+      Get.put<AiService>(restartedAiService, permanent: true);
+      await restartedAiService.loadSettingsFromDatabase(forceInTest: true);
+
+      // Verify restarted AiService uses the saved onboarding configuration rather than defaults
+      expect(restartedAiService.activeProvider.value, equals(AiProvider.openRouter));
+      expect(restartedAiService.openRouterModel.value, equals('anthropic/claude-3.5-sonnet'));
+      expect(restartedAiService.openRouterApiKey.value, equals('sk-or-v1-abcdef1234567890'));
+      expect(restartedAiService.currentModel, equals('anthropic/claude-3.5-sonnet'));
+      expect(restartedAiService.currentApiKey, equals('sk-or-v1-abcdef1234567890'));
+
+      // Re-initialize ProfileController
+      final restartedProfileController = ProfileController();
+      Get.put(restartedProfileController);
+      await restartedProfileController.loadProfileFromDatabase();
+      expect(restartedProfileController.fullName, equals('Prashant Vala'));
+      expect(restartedProfileController.enrollmentNo, equals('24010101294'));
+      expect(restartedProfileController.programme, equals('B.Tech Information Technology'));
+      expect(restartedProfileController.initials, equals('PV'));
+
+      // Re-initialize SettingsController
+      final restartedSettingsController = SettingsController();
+      Get.put(restartedSettingsController);
+      expect(restartedSettingsController.activeAiProvider.value, equals(AiProvider.openRouter));
+      expect(restartedSettingsController.openRouterModelController.text, equals('anthropic/claude-3.5-sonnet'));
+      expect(restartedSettingsController.openRouterApiKeyController.text, equals('sk-or-v1-abcdef1234567890'));
+
+      // Re-initialize SessionController
+      final restartedSessionController = SessionController();
+      Get.put(restartedSessionController);
+      expect(restartedSessionController.selectedEducation.value, equals('B.Tech Information Technology'));
+
+      // Verify SplashController bypasses onboarding on restart and goes directly to Home (no duplicate setup)
+      final splashController = SplashController();
+      final destination = await splashController.checkOnboardingAndNavigate();
+      expect(destination, equals(AppRoutes.home));
     });
 
     testWidgets('Theme toggle and window resize responsive behavior', (tester) async {
