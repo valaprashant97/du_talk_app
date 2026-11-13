@@ -967,6 +967,30 @@ void main() {
       expect(find.text('llama3.2:1b'), findsNothing);
       expect(find.text('qwen2.5:3b'), findsNothing);
       expect(find.text('mistral:7b'), findsNothing);
+
+      // Section 3 subtitle swapped to "Recommended Conversational Models for DuTalk:"
+      // and redundant subtitle removed
+      expect(find.text('Choose a recommended model below or enter any model from the official Ollama library.'), findsNothing);
+      expect(find.text('Recommended Conversational Models for DuTalk:'), findsOneWidget);
+
+      // Add circle icon (+) removed from chips
+      expect(find.byIcon(Icons.add_circle_outline_rounded), findsNothing);
+
+      // Footer requirement message removed from bottom bar
+      expect(find.text('Please run and pass the Model Inference Test to verify your setup.'), findsNothing);
+    });
+
+    test('OllamaModelDetails summaryLabel outputs only name and formatted size without param size or quantization', () {
+      const model = OllamaModelDetails(
+        name: 'gemma3:1b',
+        sizeBytes: 806354944, // 769 MB
+        parameterSize: '999.89M',
+        quantizationLevel: 'Q4_K_M',
+      );
+
+      expect(model.summaryLabel, equals('gemma3:1b (769 MB)'));
+      expect(model.summaryLabel.contains('999.89M'), isFalse);
+      expect(model.summaryLabel.contains('Q4_K_M'), isFalse);
     });
   });
 }

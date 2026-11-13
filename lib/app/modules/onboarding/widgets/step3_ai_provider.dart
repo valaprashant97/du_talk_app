@@ -196,78 +196,44 @@ class Step3AiProvider extends GetView<OnboardingController> {
                               ),
                             ),
 
-                            // Center Status / Missing Requirement Indicator
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16.0),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      isComplete
-                                          ? Icons.verified_rounded
-                                          : Icons.info_outline_rounded,
-                                      size: 16,
-                                      color: isComplete
-                                          ? Colors.green
-                                          : Colors.amber,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        isComplete
-                                            ? '${controller.selectedAiProvider.value.displayName} configured & verified!'
-                                            : controller
-                                                .missingAiRequirementMessage,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: isComplete
-                                              ? Colors.green
-                                              : (isDark
-                                                  ? Colors.amber.shade200
-                                                  : Colors.amber.shade900),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            const Spacer(),
 
                             // Strictly Guarded Continue Button
-                            ElevatedButton.icon(
-                              onPressed: isComplete
-                                  ? () => controller.goToNextStep()
-                                  : null,
-                              icon: const Icon(Icons.arrow_forward_rounded,
-                                  size: 16),
-                              label: const Text('Continue to Review'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isDark
-                                    ? AppColors.darkActiveItemBg
-                                    : AppColors.primary,
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.06),
-                                disabledForegroundColor: isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted,
-                                elevation: isComplete ? 2 : 0,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 24, vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                      AppSpacing.radiusSm),
-                                  side: BorderSide(
-                                    color: isComplete
-                                        ? (isDark
-                                            ? AppColors.darkBorderSelected
-                                            : AppColors.primary)
-                                        : Colors.transparent,
+                            Tooltip(
+                              message: isComplete
+                                  ? 'All AI setup requirements verified. Proceed to final review.'
+                                  : controller.missingAiRequirementMessage,
+                              child: ElevatedButton.icon(
+                                onPressed: isComplete
+                                    ? () => controller.goToNextStep()
+                                    : null,
+                                icon: const Icon(Icons.arrow_forward_rounded,
+                                    size: 16),
+                                label: const Text('Continue to Review'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isDark
+                                      ? AppColors.darkActiveItemBg
+                                      : AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.06)
+                                      : Colors.black.withValues(alpha: 0.06),
+                                  disabledForegroundColor: isDark
+                                      ? AppColors.darkTextMuted
+                                      : AppColors.lightTextMuted,
+                                  elevation: isComplete ? 2 : 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                        AppSpacing.radiusSm),
+                                    side: BorderSide(
+                                      color: isComplete
+                                          ? (isDark
+                                              ? AppColors.darkBorderSelected
+                                              : AppColors.primary)
+                                          : Colors.transparent,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -393,8 +359,7 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           _buildWizardStepHeader(
             stepNumber: '3',
             title: 'Download & Manage AI Models',
-            subtitle:
-                'Choose a recommended model below or enter any model from the official Ollama library.',
+            subtitle: 'Recommended Conversational Models for DuTalk:',
             isDark: isDark,
           ),
           AppSpacing.h12,
@@ -671,16 +636,6 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Recommended Conversational Models for DuTalk:',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: secondaryTextColor,
-          ),
-        ),
-        const SizedBox(height: 8),
-
         // Quick-pick chips
         Wrap(
           spacing: 8,
@@ -2036,9 +1991,6 @@ class _QuickDownloadChip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.add_circle_outline_rounded,
-                  size: 14, color: tierColor),
-              const SizedBox(width: 6),
               Text(
                 name,
                 style:

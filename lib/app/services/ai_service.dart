@@ -103,16 +103,8 @@ class OllamaModelDetails {
   }
 
   String get summaryLabel {
-    final parts = <String>[];
-    if (parameterSize != null && parameterSize!.isNotEmpty) {
-      parts.add(parameterSize!);
-    }
     final size = formattedSize;
-    if (size.isNotEmpty) parts.add(size);
-    if (quantizationLevel != null && quantizationLevel!.isNotEmpty) {
-      parts.add(quantizationLevel!);
-    }
-    return parts.isEmpty ? name : '$name (${parts.join(" • ")})';
+    return size.isNotEmpty ? '$name ($size)' : name;
   }
 }
 
