@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../../core/typography/app_typography.dart';
 import '../../../data/enums/ai_provider.dart';
 import '../controllers/onboarding_controller.dart';
 
@@ -35,36 +34,16 @@ class Step3AiProvider extends GetView<OnboardingController> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Section Header
-                    Center(
-                      child: Column(
-                        children: [
-                          Text(
-                            'Choose Your AI Intelligence Provider',
-                            style: AppTypography.brandTitle.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: primaryTextColor,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 620),
-                            child: Text(
-                              'DuTalk requires a connected intelligence engine to power real-time spoken conversations and mock interviews. Configure local offline inference with Ollama or access cloud models via OpenRouter.',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.cardSubtitle.copyWith(
-                                fontSize: 13,
-                                color: secondaryTextColor,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    // Step 1: Provider Selection Header
+                    _buildWizardStepHeader(
+                      stepNumber: '1',
+                      title: 'Choose Your AI Intelligence Provider',
+                      subtitle:
+                          'DuTalk requires a connected intelligence engine to power real-time spoken conversations and mock interviews. Configure local offline inference with Ollama or access cloud models via OpenRouter.',
+                      isDark: isDark,
                     ),
 
-                    AppSpacing.h24,
+                    AppSpacing.h16,
 
                     // 1. High-Performance Provider Cards (Ollama vs OpenRouter)
                     Obx(() {
@@ -284,9 +263,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Step 1: Detect Ollama Installation & Service Status
+          // Step 2: Detect Ollama Installation & Service Status
           _buildWizardStepHeader(
-            stepNumber: '1',
+            stepNumber: '2',
             title: 'Check Ollama Installation & Service',
             subtitle:
                 'DuTalk automatically inspects your Windows environment for Ollama.',
@@ -299,9 +278,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 2: Base URL Configuration
+          // Step 3: Base URL Configuration
           _buildWizardStepHeader(
-            stepNumber: '2',
+            stepNumber: '3',
             title: 'Configure Ollama Service Endpoint',
             subtitle:
                 'Ollama listens locally at port 11434. Edit only if using a custom port or remote host.',
@@ -355,9 +334,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 3: Model Download & Installed Models
+          // Step 4: Model Download & Installed Models
           _buildWizardStepHeader(
-            stepNumber: '3',
+            stepNumber: '4',
             title: 'Download & Manage AI Models',
             subtitle: 'Recommended Conversational Models for DuTalk:',
             isDark: isDark,
@@ -369,9 +348,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 4: Model Selection
+          // Step 5: Model Selection
           _buildWizardStepHeader(
-            stepNumber: '4',
+            stepNumber: '5',
             title: 'Select Active Model',
             subtitle:
                 'Choose which installed local model DuTalk will use for speech sessions.',
@@ -384,9 +363,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 5: Real Inference Test
+          // Step 6: Real Inference Test
           _buildWizardStepHeader(
-            stepNumber: '5',
+            stepNumber: '6',
             title: 'Test Live Model Inference',
             subtitle:
                 'Executes a real test query to verify model execution latency and response quality.',
@@ -1098,9 +1077,9 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Step 1: OpenRouter Account & API Key Guide
+          // Step 2: OpenRouter Account & API Key Guide
           _buildWizardStepHeader(
-            stepNumber: '1',
+            stepNumber: '2',
             title: 'Create an OpenRouter Account & Get API Key',
             subtitle:
                 'OpenRouter allows accessing models like Llama 3.3, Claude 3.5, GPT-4o, and DeepSeek via one unified API key.',
@@ -1113,9 +1092,9 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 2: Configure API Key & Model Name
+          // Step 3: Configure API Key & Model Name
           _buildWizardStepHeader(
-            stepNumber: '2',
+            stepNumber: '3',
             title: 'Configure API Key & Model Name',
             subtitle:
                 'Both OpenRouter API key and model identifier are required.',
@@ -1128,9 +1107,9 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 3: Browse Model Catalog (Optional)
+          // Step 4: Browse Model Catalog (Optional)
           _buildWizardStepHeader(
-            stepNumber: '3',
+            stepNumber: '4',
             title: 'Browse Model Catalog (Optional)',
             subtitle:
                 'Filter and select from live models fetched via your OpenRouter account.',
@@ -1143,9 +1122,9 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 4: Test Selected Model Inference
+          // Step 5: Test Selected Model Inference
           _buildWizardStepHeader(
-            stepNumber: '4',
+            stepNumber: '5',
             title: 'Test Live Cloud Inference',
             subtitle:
                 'Sends a test completion request to verify that your OpenRouter account has credits and model access.',

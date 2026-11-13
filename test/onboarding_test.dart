@@ -1018,7 +1018,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Step 2 header in OpenRouter wizard
+      // Step 1: Provider Selection Header is present
+      expect(find.text('Choose Your AI Intelligence Provider'), findsOneWidget);
+
+      // Step 2: OpenRouter account guide
+      expect(find.text('Create an OpenRouter Account & Get API Key'), findsOneWidget);
+
+      // Step 3 header in OpenRouter wizard
       expect(find.text('Configure API Key & Model Name'), findsOneWidget);
 
       // Model name text field with default model
