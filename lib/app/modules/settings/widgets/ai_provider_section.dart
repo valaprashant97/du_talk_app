@@ -100,13 +100,13 @@ class AiProviderSection extends GetView<SettingsController> {
                   _buildFieldLabel(
                     context,
                     label: 'Model Name',
-                    helper: 'Configured OpenRouter model (e.g. meta-llama/llama-3.3-70b-instruct)',
+                    helper: 'Configured OpenRouter model (e.g. google/gemma-4-26b-a4b-it:free)',
                   ),
                   const SizedBox(height: 6),
                   _buildTextField(
                     context,
                     controller: controller.openRouterModelController,
-                    hintText: 'e.g. meta-llama/llama-3.3-70b-instruct',
+                    hintText: 'e.g. google/gemma-4-26b-a4b-it:free',
                     prefixIcon: Icons.psychology_outlined,
                   ),
                 ],

@@ -276,6 +276,7 @@ class TtsService extends GetxService {
   Map<String, String>? _bestMaleVoice;
   Map<String, String>? _bestFemaleVoice;
   Timer? _mockFallbackTimer;
+  int _speechGeneration = 0;
 
   static const _keyVolume = 'tts_voice_volume';
   static const _keySpeed = 'tts_speech_speed';
@@ -700,6 +701,7 @@ class TtsService extends GetxService {
     if (cleanText.isEmpty) return;
 
     await stop();
+    final int currentGen = ++_speechGeneration;
 
     final targetGender = gender ?? selectedVoiceGender.value;
     final effectiveVolume = isMuted.value ? 0.0 : (volume ?? voiceVolume.value);
@@ -710,7 +712,8 @@ class TtsService extends GetxService {
     isPaused.value = false;
 
     if (_isTestEnv) {
-      _startMockFallback(cleanText, effectiveSpeed);
+      if (currentGen != _speechGeneration) return;
+      _startMockFallback(cleanText, effectiveSpeed, currentGen);
       return;
     }
 
@@ -721,19 +724,28 @@ class TtsService extends GetxService {
       return;
     }
 
+    if (currentGen != _speechGeneration) return;
+
     // Native Linux Desktop TTS handling
     if (!kIsWeb && Platform.isLinux) {
       try {
+        if (currentGen != _speechGeneration) return;
         await _linuxSpeechEngine.speak(
           speechText,
           gender: targetGender,
           volume: effectiveVolume,
           speed: effectiveSpeed,
           onStart: () {
-            isPlaying.value = true;
-            isPaused.value = false;
+            if (currentGen == _speechGeneration) {
+              isPlaying.value = true;
+              isPaused.value = false;
+            }
           },
-          onComplete: _resetPlaybackState,
+          onComplete: () {
+            if (currentGen == _speechGeneration) {
+              _resetPlaybackState();
+            }
+          },
         );
         return;
       } catch (e) {
@@ -743,7 +755,10 @@ class TtsService extends GetxService {
 
     try {
       final rate = _resolveSpeechRate(effectiveSpeed);
+      if (currentGen != _speechGeneration) return;
       await _flutterTts.setSpeechRate(rate);
+
+      if (currentGen != _speechGeneration) return;
       await _flutterTts.setVolume(effectiveVolume.clamp(0.0, 1.0));
 
       final voice = targetGender == CoachVoiceGender.male
@@ -752,6 +767,7 @@ class TtsService extends GetxService {
       final targetLocale = voice?['locale'] ?? 'en-US';
 
       try {
+        if (currentGen != _speechGeneration) return;
         await _flutterTts.setLanguage(targetLocale);
       } catch (e) {
         debugPrint('[TtsService] setLanguage note: $e');
@@ -768,6 +784,7 @@ class TtsService extends GetxService {
           if (identifier != null && identifier.isNotEmpty) {
             voiceMap['identifier'] = identifier;
           }
+          if (currentGen != _speechGeneration) return;
           await _flutterTts.setVoice(voiceMap);
         } catch (e) {
           debugPrint('[TtsService] setVoice note: $e');
@@ -775,23 +792,34 @@ class TtsService extends GetxService {
       }
 
       final naturalPitch = _resolveNaturalPitch(voice, targetGender);
+      if (currentGen != _speechGeneration) return;
       await _flutterTts.setPitch(naturalPitch);
 
+      if (currentGen != _speechGeneration) return;
       await _flutterTts.speak(speechText);
+      if (currentGen != _speechGeneration) {
+        await _flutterTts.stop();
+      }
     } catch (e) {
       debugPrint('[TtsService] speak error (or fallback runtime): $e');
-      _startMockFallback(speechText, effectiveSpeed);
+      if (currentGen == _speechGeneration) {
+        _startMockFallback(speechText, effectiveSpeed, currentGen);
+      }
     }
   }
 
-  void _startMockFallback(String text, double speed) {
+  void _startMockFallback(String text, double speed, [int? generation]) {
     if (kDebugMode || _isTestEnv) {
       _mockFallbackTimer?.cancel();
       final wordCount = text.split(RegExp(r'\s+')).length;
       final durationMs = ((wordCount * 250) / speed).clamp(600, 3500).toInt();
       _mockFallbackTimer = Timer(
         Duration(milliseconds: durationMs),
-        _resetPlaybackState,
+        () {
+          if (generation == null || generation == _speechGeneration) {
+            _resetPlaybackState();
+          }
+        },
       );
     } else {
       _resetPlaybackState();
@@ -799,6 +827,7 @@ class TtsService extends GetxService {
   }
 
   Future<void> stop() async {
+    _speechGeneration++;
     _mockFallbackTimer?.cancel();
     _mockFallbackTimer = null;
     if (!kIsWeb && Platform.isLinux) {

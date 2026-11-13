@@ -372,5 +372,60 @@ void main() {
       await tts.stop();
       await tester.pump();
     });
+
+    testWidgets('Tapping sidebar buttons or End button immediately stops ongoing TTS playback',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          initialBinding: InterviewSessionBinding(),
+          getPages: AppPages.routes,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          home: const InterviewSessionView(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final tts = Get.find<TtsService>();
+
+      // 1. Start speaking and verify TTS is playing
+      await tts.speak('Sample AI interview question text for testing');
+      expect(tts.isPlaying.value, isTrue);
+
+      // 2. Tap End button in transcript panel header -> TTS stops immediately
+      final endButton = find.widgetWithText(InkWell, 'End');
+      expect(endButton, findsOneWidget);
+      await tester.tap(endButton);
+      await tester.pump();
+
+      expect(tts.isPlaying.value, isFalse);
+      expect(find.text('End Session?'), findsOneWidget);
+
+      // Close confirmation dialog by continuing practice
+      await tester.tap(find.text('Continue Practice'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // 3. Start speaking again
+      await tts.speak('Another AI interview question text for testing');
+      expect(tts.isPlaying.value, isTrue);
+
+      // 4. Tap sidebar tab (Settings) -> TTS stops immediately
+      final settingsTab = find.text('Settings');
+      expect(settingsTab, findsOneWidget);
+      await tester.tap(settingsTab);
+      await tester.pump();
+
+      expect(tts.isPlaying.value, isFalse);
+      expect(find.text('End Session?'), findsOneWidget);
+
+      // Cancel session
+      await tester.tap(find.text('Cancel Session'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tts.isPlaying.value, isFalse);
+    });
   });
 }

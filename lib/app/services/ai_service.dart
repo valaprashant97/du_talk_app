@@ -304,7 +304,7 @@ class AiService extends GetxService {
 
   // OpenRouter configuration
   final RxString openRouterBaseUrl = 'https://openrouter.ai/api/v1'.obs;
-  final RxString openRouterModel = 'meta-llama/llama-3.3-70b-instruct'.obs;
+  final RxString openRouterModel = 'google/gemma-4-26b-a4b-it:free'.obs;
   final RxString openRouterApiKey = ''.obs;
 
   // Status & discovery observables
@@ -824,7 +824,16 @@ class AiService extends GetxService {
 
       final url = _normalizeUrl(openRouterBaseUrl.value);
       try {
-        final models = await _fetchOpenRouterModels(url, key);
+        final List<String> models;
+        if (availableOpenRouterModels.isNotEmpty) {
+          models = availableOpenRouterModels.toList();
+        } else {
+          models = await _fetchOpenRouterModels(url, key);
+          if (models.isNotEmpty) {
+            availableOpenRouterModels.assignAll(models);
+          }
+        }
+
         if (models.isEmpty) {
           return const AiVerificationResult.failure(
             providerName: 'OpenRouter',
@@ -864,6 +873,14 @@ class AiService extends GetxService {
             failureReason: AiVerificationFailureReason.invalidApiKey,
             errorMessage: 'Invalid OpenRouter API key.',
             suggestion: 'Please verify or update your API key in Settings.',
+          );
+        }
+
+        // If rate limited (429) during model catalog lookup, permit proceeding since key is valid
+        if (status == 429) {
+          return AiVerificationResult.success(
+            providerName: 'OpenRouter',
+            modelName: model,
           );
         }
 
@@ -989,28 +1006,42 @@ class AiService extends GetxService {
   Future<List<String>> _fetchOpenRouterModels(String baseUrl, String apiKey) async {
     final clean = _normalizeUrl(baseUrl);
     final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
-    final response = await _dio.get(
-      '$normalized/models',
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer $apiKey',
-          'HTTP-Referer': 'https://dutalk.app',
-          'X-Title': 'DuTalk',
-        },
-        responseType: ResponseType.json,
-      ),
-    );
+    try {
+      final response = await _dio.get(
+        '$normalized/models',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'HTTP-Referer': 'https://dutalk.app',
+            'X-Title': 'DuTalk',
+          },
+          responseType: ResponseType.json,
+        ),
+      );
 
-    if (response.statusCode == 200 && response.data is Map) {
-      final data = response.data['data'];
-      if (data is List) {
-        return data
-            .map((item) => (item is Map && item['id'] != null) ? item['id'].toString() : '')
-            .where((name) => name.isNotEmpty)
-            .toList();
+      if (response.statusCode == 200 && response.data is Map) {
+        final data = response.data['data'];
+        if (data is List) {
+          final list = data
+              .map((item) => (item is Map && item['id'] != null) ? item['id'].toString() : '')
+              .where((name) => name.isNotEmpty)
+              .toList();
+          if (list.isNotEmpty) {
+            availableOpenRouterModels.assignAll(list);
+            return list;
+          }
+        }
       }
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 429 && availableOpenRouterModels.isNotEmpty) {
+        debugPrint('[AiService] /models returned 429, using cached models list.');
+        return availableOpenRouterModels.toList();
+      }
+      rethrow;
     }
-    return <String>[];
+    return availableOpenRouterModels.isNotEmpty
+        ? availableOpenRouterModels.toList()
+        : AiProvider.openRouter.recommendedModels;
   }
 
   /// Public accessor to fetch Ollama models from baseUrl via GET /api/tags
@@ -1373,30 +1404,61 @@ class AiService extends GetxService {
         }
       } else {
         final normalized = cleanUrl.endsWith('/v1') ? cleanUrl : '$cleanUrl/v1';
-        final res = await _dio.post(
-          '$normalized/chat/completions',
-          data: jsonEncode({
-            'model': model,
-            'messages': [
-              {'role': 'user', 'content': testPrompt}
-            ],
-            'max_tokens': 30,
-            'temperature': 0.1,
-          }),
-          options: Options(
-            headers: {
-              'Authorization': 'Bearer $key',
-              'HTTP-Referer': 'https://dutalk.app',
-              'X-Title': 'DuTalk',
-            },
-            sendTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 35),
-          ),
-        );
-        if (res.statusCode == 200 && res.data is Map) {
-          final choices = res.data['choices'];
-          if (choices is List && choices.isNotEmpty) {
-            responseText = choices[0]['message']?['content']?.toString() ?? '';
+        final candidateModels = <String>[model];
+        for (final m in AiProvider.openRouter.recommendedModels) {
+          if (!candidateModels.contains(m)) candidateModels.add(m);
+        }
+        if (model.contains(':free')) {
+          const extra = [
+            'google/gemma-4-26b-a4b-it:free',
+            'google/gemma-4-31b-it:free',
+            'meta-llama/llama-3.3-70b-instruct:free',
+          ];
+          for (final e in extra) {
+            if (!candidateModels.contains(e)) candidateModels.add(e);
+          }
+        }
+
+        const maxRetries = 2;
+        for (var attempt = 0; attempt <= maxRetries; attempt++) {
+          try {
+            final res = await _dio.post(
+              '$normalized/chat/completions',
+              data: jsonEncode({
+                'model': model,
+                if (candidateModels.length > 1) 'models': candidateModels,
+                'route': 'fallback',
+                'messages': [
+                  {'role': 'user', 'content': testPrompt}
+                ],
+                'max_tokens': 30,
+                'temperature': 0.1,
+              }),
+              options: Options(
+                headers: {
+                  'Authorization': 'Bearer $key',
+                  'HTTP-Referer': 'https://dutalk.app',
+                  'X-Title': 'DuTalk',
+                  'Content-Type': 'application/json',
+                },
+                sendTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(seconds: 35),
+              ),
+            );
+            if (res.statusCode == 200 && res.data is Map) {
+              final choices = res.data['choices'];
+              if (choices is List && choices.isNotEmpty) {
+                responseText = choices[0]['message']?['content']?.toString() ?? '';
+                break;
+              }
+            }
+          } on DioException catch (e) {
+            final code = e.response?.statusCode;
+            if ((code == 429 || code == 502 || code == 503) && attempt < maxRetries) {
+              await Future.delayed(Duration(milliseconds: 1500 * (attempt + 1)));
+              continue;
+            }
+            rethrow;
           }
         }
       }
@@ -1548,44 +1610,101 @@ class AiService extends GetxService {
     int? maxTokens,
   }) async {
     final baseUrl = openRouterBaseUrl.value;
-    final model = openRouterModel.value;
-    final key = openRouterApiKey.value;
+    final primaryModel = openRouterModel.value.trim();
+    final key = openRouterApiKey.value.trim();
 
     final clean = _normalizeUrl(baseUrl);
     final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
     final normalizedUrl = '$normalizedBase/chat/completions';
 
+    // Build priority list of candidate fallback models starting with primary
+    final candidateModels = <String>[];
+    if (primaryModel.isNotEmpty) candidateModels.add(primaryModel);
+
+    for (final m in AiProvider.openRouter.recommendedModels) {
+      if (!candidateModels.contains(m)) candidateModels.add(m);
+    }
+
+    if (primaryModel.contains(':free')) {
+      const extraFree = [
+        'google/gemma-4-26b-a4b-it:free',
+        'google/gemma-4-31b-it:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'meta-llama/llama-3.1-8b-instruct:free',
+      ];
+      for (final extra in extraFree) {
+        if (!candidateModels.contains(extra)) candidateModels.add(extra);
+      }
+    }
+
+    final chosenModel = primaryModel.isNotEmpty
+        ? primaryModel
+        : (candidateModels.isNotEmpty ? candidateModels.first : 'google/gemma-4-26b-a4b-it:free');
+
     final body = {
-      'model': model,
+      'model': chosenModel,
+      if (candidateModels.length > 1) 'models': candidateModels,
+      'route': 'fallback',
       'messages': messages,
       'temperature': temperature ?? 0.7,
       'max_tokens': maxTokens ?? 800,
     };
 
-    final response = await _dio.post(
-      normalizedUrl,
-      data: jsonEncode(body),
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer $key',
-          'HTTP-Referer': 'https://dutalk.app',
-          'X-Title': 'DuTalk Interview Coach',
-          'Content-Type': 'application/json',
-        },
-      ),
-    );
+    const maxRetries = 2;
+    DioException? lastDioError;
 
-    if (response.statusCode == 200 && response.data is Map) {
-      final choices = response.data['choices'];
-      if (choices is List && choices.isNotEmpty) {
-        final msg = choices[0]['message'];
-        if (msg is Map && msg['content'] != null) {
-          return _cleanResponseText(msg['content'].toString());
+    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        final response = await _dio.post(
+          normalizedUrl,
+          data: jsonEncode(body),
+          options: Options(
+            headers: {
+              'Authorization': 'Bearer $key',
+              'HTTP-Referer': 'https://dutalk.app',
+              'X-Title': 'DuTalk Interview Coach',
+              'Content-Type': 'application/json',
+            },
+          ),
+        );
+
+        if (response.statusCode == 200 && response.data is Map) {
+          final choices = response.data['choices'];
+          if (choices is List && choices.isNotEmpty) {
+            final msg = choices[0]['message'];
+            if (msg is Map && msg['content'] != null) {
+              return _cleanResponseText(msg['content'].toString());
+            }
+          }
         }
+        throw const AiException('Invalid response structure received from OpenRouter.');
+      } on DioException catch (e) {
+        lastDioError = e;
+        final statusCode = e.response?.statusCode;
+        final isRetryable = statusCode == 429 ||
+            statusCode == 502 ||
+            statusCode == 503 ||
+            statusCode == 504;
+
+        if (isRetryable && attempt < maxRetries) {
+          int delayMs = 1500 * (attempt + 1);
+          final retryAfter = e.response?.headers.value('retry-after');
+          if (retryAfter != null) {
+            final seconds = int.tryParse(retryAfter);
+            if (seconds != null && seconds > 0 && seconds <= 8) {
+              delayMs = seconds * 1000;
+            }
+          }
+          debugPrint('[AiService] OpenRouter returned status $statusCode (attempt $attempt). Retrying in ${delayMs}ms...');
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+        rethrow;
       }
     }
 
-    throw const AiException('Invalid response structure received from OpenRouter.');
+    if (lastDioError != null) throw lastDioError;
+    throw const AiException('OpenRouter request failed after retries.');
   }
 
   /// Removes deepseek/r1 reasoning tags (`<think>...</think>`) and trailing whitespace
@@ -1620,7 +1739,8 @@ class AiService extends GetxService {
         } else if (status == 404) {
           return 'Endpoint or model not found (404) at $baseUrl. Check model name or Base URL.';
         } else if (status == 429) {
-          return 'Rate limit reached (429) for ${provider.displayName}. Please wait a moment or switch models.';
+          final detail = serverMsg.isNotEmpty ? ': $serverMsg' : '';
+          return 'Rate limit reached (429) for ${provider.displayName}$detail. Please wait a moment or switch models.';
         }
         return 'Server returned error $status${serverMsg.isNotEmpty ? ': $serverMsg' : ''}.';
       case DioExceptionType.cancel:

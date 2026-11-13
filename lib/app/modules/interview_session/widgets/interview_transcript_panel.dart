@@ -434,7 +434,12 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: InkWell(
-                onTap: () => _showEndSessionDialog(context),
+                onTap: () {
+                  if (Get.isRegistered<TtsService>()) {
+                    TtsService.to.stop();
+                  }
+                  _showEndSessionDialog(context);
+                },
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -479,10 +484,16 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   }
 
   void _showEndSessionDialog(BuildContext context) {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     showEndSessionConfirmationDialog(
       context: context,
       onContinuePractice: () {},
       onCancelSession: () {
+        if (Get.isRegistered<TtsService>()) {
+          TtsService.to.stop();
+        }
         if (widget.onCancelSession != null) {
           widget.onCancelSession!();
         } else if (Get.key.currentState?.canPop() ?? false) {
@@ -490,6 +501,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
         }
       },
       onEndSession: () {
+        if (Get.isRegistered<TtsService>()) {
+          TtsService.to.stop();
+        }
         widget.onEndSession?.call();
       },
     );

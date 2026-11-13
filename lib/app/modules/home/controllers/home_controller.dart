@@ -189,6 +189,9 @@ class HomeController extends GetxController {
   }
 
   void selectChat(String id) {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     activeChatId.value = id;
     if (selectedTab.value != SidebarTab.sessions) {
       selectedTab.value = SidebarTab.sessions;

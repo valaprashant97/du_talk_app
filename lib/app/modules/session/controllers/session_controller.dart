@@ -232,6 +232,9 @@ class SessionController extends GetxController {
       if (selectedTechnicalSkills.isNotEmpty) {
         items.add(selectedTechnicalSkills.join(', '));
       }
+      if (selectedSoftSkills.isNotEmpty) {
+        items.add(selectedSoftSkills.join(', '));
+      }
       final company = targetCompanyController.text.trim();
       if (company.isNotEmpty) items.add(company);
       items.add(mockDifficulty.value.label);
