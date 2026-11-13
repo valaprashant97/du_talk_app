@@ -1113,27 +1113,27 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 2: Configure API Key
+          // Step 2: Configure API Key & Model Name
           _buildWizardStepHeader(
             stepNumber: '2',
-            title: 'Configure Your API Key',
+            title: 'Configure API Key & Model Name',
             subtitle:
-                'API keys start with sk-or-v1- and are stored securely with Windows DPAPI encryption.',
+                'Both OpenRouter API key and model identifier are required.',
             isDark: isDark,
           ),
           AppSpacing.h12,
-          _buildApiKeyInput(context),
+          _buildApiKeyAndModelInputs(context),
 
           AppSpacing.h24,
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 3 & 4: Fetch & Select Available Models
+          // Step 3: Browse Model Catalog (Optional)
           _buildWizardStepHeader(
             stepNumber: '3',
-            title: 'Fetch & Select AI Model',
+            title: 'Browse Model Catalog (Optional)',
             subtitle:
-                'Fetch the latest model catalog from OpenRouter and select your preferred model.',
+                'Filter and select from live models fetched via your OpenRouter account.',
             isDark: isDark,
           ),
           AppSpacing.h12,
@@ -1143,7 +1143,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 5: Test Selected Model Inference
+          // Step 4: Test Selected Model Inference
           _buildWizardStepHeader(
             stepNumber: '4',
             title: 'Test Live Cloud Inference',
@@ -1154,14 +1154,14 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           AppSpacing.h12,
           _buildOpenRouterInferenceTestSection(context),
 
-          // Step 6: Setup Summary Banner
+          // Step 5: Setup Summary Banner
           if (controller.isAiSetupComplete) ...[
             AppSpacing.h20,
             _buildSetupSummaryBanner(
               providerName: 'OpenRouter (Cloud AI)',
               details: [
                 'API Key: ${_maskKey(controller.openRouterApiKeyController.text.trim())}',
-                'Selected Model: ${controller.selectedModel.value ?? ""}',
+                'Selected Model: ${controller.openRouterModelController.text.trim()}',
                 'Inference: Verified (${controller.inferenceLatencyMs.value ?? 0}ms)',
                 'Status: Cloud Connected',
               ],
@@ -1258,7 +1258,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
     );
   }
 
-  Widget _buildApiKeyInput(BuildContext context) {
+  Widget _buildApiKeyAndModelInputs(BuildContext context) {
     return Obx(() {
       final isObscure = !controller.isOpenRouterKeyVisible.value;
       final key = controller.openRouterApiKeyController.text.trim();
@@ -1269,7 +1269,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
         builder: (context, inputConstraints) {
           final isNarrow = inputConstraints.maxWidth < 600;
 
-          final textField = TextField(
+          final apiKeyField = TextField(
             controller: controller.openRouterApiKeyController,
             obscureText: isObscure,
             style: TextStyle(fontSize: 13, color: primaryTextColor),
@@ -1361,11 +1361,58 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
             ),
           );
 
+          final modelField = TextField(
+            controller: controller.openRouterModelController,
+            style: TextStyle(fontSize: 13, color: primaryTextColor),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'e.g. meta-llama/llama-3.3-70b-instruct',
+              hintStyle: TextStyle(
+                fontSize: 12.5,
+                color: isDark
+                    ? AppColors.darkTextMuted
+                    : AppColors.lightTextMuted,
+              ),
+              prefixIcon: const Icon(Icons.psychology_outlined, size: 16),
+              suffixIcon: controller.openRouterModelController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded, size: 18),
+                      onPressed: () {
+                        controller.openRouterModelController.clear();
+                        controller.selectedModel.value = null;
+                      },
+                      tooltip: 'Clear Model',
+                    )
+                  : null,
+              filled: true,
+              fillColor:
+                  isDark ? AppColors.darkSurface : AppColors.lightSurface,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                borderSide: BorderSide(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+            ),
+          );
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // API Key Field Label
+              Text(
+                'OpenRouter API Key *',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: primaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 6),
               if (isNarrow) ...[
-                textField,
+                apiKeyField,
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1377,7 +1424,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
               ] else ...[
                 Row(
                   children: [
-                    Expanded(child: textField),
+                    Expanded(child: apiKeyField),
                     const SizedBox(width: 8),
                     pasteButton,
                     const SizedBox(width: 8),
@@ -1392,6 +1439,99 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
                   style: TextStyle(fontSize: 11, color: Colors.amber),
                 ),
               ],
+
+              AppSpacing.h16,
+
+              // Model Name Field Label
+              Text(
+                'Model Name *',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: primaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Required. Enter model identifier (e.g. meta-llama/llama-3.3-70b-instruct) or select from below.',
+                style: TextStyle(fontSize: 11, color: secondaryTextColor),
+              ),
+              const SizedBox(height: 6),
+              modelField,
+
+              const SizedBox(height: 10),
+
+              // Quick-Pick Recommended Cloud Models
+              Text(
+                'Recommended Cloud Models:',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: secondaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _OpenRouterQuickPickChip(
+                    modelId: 'meta-llama/llama-3.3-70b-instruct',
+                    label: 'Llama 3.3 70B',
+                    tag: 'Recommended',
+                    tagColor: Colors.blue,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'meta-llama/llama-3.3-70b-instruct',
+                    onTap: () => controller.setOpenRouterModel(
+                        'meta-llama/llama-3.3-70b-instruct'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'deepseek/deepseek-chat',
+                    label: 'DeepSeek V3',
+                    tag: 'SOTA Smart',
+                    tagColor: Colors.purple,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'deepseek/deepseek-chat',
+                    onTap: () => controller.setOpenRouterModel(
+                        'deepseek/deepseek-chat'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'google/gemini-2.0-flash-001',
+                    label: 'Gemini 2.0 Flash',
+                    tag: 'Ultra Fast',
+                    tagColor: Colors.teal,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'google/gemini-2.0-flash-001',
+                    onTap: () => controller.setOpenRouterModel(
+                        'google/gemini-2.0-flash-001'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'openai/gpt-4o-mini',
+                    label: 'GPT-4o Mini',
+                    tag: 'Balanced',
+                    tagColor: Colors.indigo,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'openai/gpt-4o-mini',
+                    onTap: () => controller.setOpenRouterModel(
+                        'openai/gpt-4o-mini'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'meta-llama/llama-3.1-8b-instruct:free',
+                    label: 'Llama 3.1 8B Free',
+                    tag: 'Free Tier',
+                    tagColor: Colors.green,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'meta-llama/llama-3.1-8b-instruct:free',
+                    onTap: () => controller.setOpenRouterModel(
+                        'meta-llama/llama-3.1-8b-instruct:free'),
+                  ),
+                ],
+              ),
             ],
           );
         },
@@ -1415,12 +1555,12 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off_rounded,
-                  size: 18, color: Colors.amber),
+              const Icon(Icons.info_outline_rounded,
+                  size: 18, color: Colors.blue),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'No models loaded yet. Paste your API key above and click "Validate & Fetch" to discover available models.',
+                  'Configured model: ${controller.openRouterModelController.text.isNotEmpty ? controller.openRouterModelController.text : "meta-llama/llama-3.3-70b-instruct"}. Optionally click "Validate & Fetch" above to browse all 300+ models from OpenRouter.',
                   style: TextStyle(fontSize: 12.5, color: secondaryTextColor),
                 ),
               ),
@@ -1581,8 +1721,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           }).toList(),
           onChanged: (val) {
             if (val != null) {
-              controller.selectedModel.value = val;
-              controller.inferenceTestSuccess.value = null;
+              controller.setOpenRouterModel(val);
             }
           },
         ),
@@ -2164,6 +2303,83 @@ class _ProviderOptionCard extends StatelessWidget {
                 ),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpenRouterQuickPickChip extends StatelessWidget {
+  final String modelId;
+  final String label;
+  final String tag;
+  final Color tagColor;
+  final bool isDark;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _OpenRouterQuickPickChip({
+    required this.modelId,
+    required this.label,
+    required this.tag,
+    required this.tagColor,
+    required this.isDark,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Select $label ($modelId)',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? (isDark
+                    ? tagColor.withValues(alpha: 0.2)
+                    : tagColor.withValues(alpha: 0.12))
+                : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            border: Border.all(
+              color: isSelected
+                  ? tagColor
+                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              width: isSelected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tagColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  tag,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: tagColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected ? tagColor : null,
+                ),
               ),
             ],
           ),

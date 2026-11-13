@@ -67,6 +67,8 @@ class OnboardingController extends GetxController {
       TextEditingController(text: 'http://localhost:11434');
   final TextEditingController openRouterApiKeyController =
       TextEditingController();
+  final TextEditingController openRouterModelController =
+      TextEditingController(text: AiProvider.openRouter.defaultModel);
   final TextEditingController openRouterSearchController =
       TextEditingController();
 
@@ -202,6 +204,13 @@ class OnboardingController extends GetxController {
     openRouterSearchController.addListener(() {
       modelSearchQuery.value = openRouterSearchController.text.trim();
     });
+
+    openRouterModelController.addListener(() {
+      final model = openRouterModelController.text.trim();
+      if (selectedAiProvider.value == AiProvider.openRouter) {
+        selectedModel.value = model.isNotEmpty ? model : null;
+      }
+    });
   }
 
   /// Restores mid-onboarding progress and draft inputs from SQLite.
@@ -269,6 +278,13 @@ class OnboardingController extends GetxController {
           .getSetting('ai_openrouter_model');
       if (savedOrModel != null && savedOrModel.isNotEmpty) {
         selectedModel.value = savedOrModel;
+        openRouterModelController.text = savedOrModel;
+      } else {
+        openRouterModelController.text = AiProvider.openRouter.defaultModel;
+        if (selectedAiProvider.value == AiProvider.openRouter &&
+            (selectedModel.value == null || selectedModel.value!.isEmpty)) {
+          selectedModel.value = AiProvider.openRouter.defaultModel;
+        }
       }
 
       if (savedStep != null && savedStep > 0 && savedStep < totalSteps) {
@@ -359,8 +375,9 @@ class OnboardingController extends GetxController {
       final hasKey = openRouterApiKeyController.text.trim().isNotEmpty;
       final keyValid =
           isOpenRouterKeyValid.value == true || aiTestSuccess.value == true;
-      final hasModel =
-          selectedModel.value != null && selectedModel.value!.isNotEmpty;
+      final hasModel = (selectedModel.value != null &&
+              selectedModel.value!.isNotEmpty) ||
+          openRouterModelController.text.trim().isNotEmpty;
       final testPassed = inferenceTestSuccess.value == true;
       return hasKey && keyValid && hasModel && testPassed;
     }
@@ -383,11 +400,15 @@ class OnboardingController extends GetxController {
       if (openRouterApiKeyController.text.trim().isEmpty) {
         return 'OpenRouter API key is required. Please paste your API key.';
       }
+      if (openRouterModelController.text.trim().isEmpty &&
+          (selectedModel.value == null || selectedModel.value!.isEmpty)) {
+        return 'OpenRouter model name is required (e.g. meta-llama/llama-3.3-70b-instruct).';
+      }
       if (isOpenRouterKeyValid.value != true && aiTestSuccess.value != true) {
-        return 'Please validate your OpenRouter API key and fetch available models.';
+        return 'Please validate your OpenRouter API key and test connection.';
       }
       if (selectedModel.value == null || selectedModel.value!.isEmpty) {
-        return 'No model selected. Please choose a model from the list.';
+        return 'OpenRouter model name is required. Please enter or select a model.';
       }
       if (inferenceTestSuccess.value != true) {
         return 'Please run and pass the Model Inference Test to verify your setup.';
@@ -504,7 +525,19 @@ class OnboardingController extends GetxController {
 
     if (provider == AiProvider.ollama) {
       checkOllamaInstallation();
+    } else {
+      final model = openRouterModelController.text.trim();
+      selectedModel.value = model.isNotEmpty ? model : AiProvider.openRouter.defaultModel;
     }
+  }
+
+  void setOpenRouterModel(String model) {
+    openRouterModelController.text = model;
+    selectedModel.value = model;
+    inferenceTestSuccess.value = null;
+    inferenceResponse.value = null;
+    inferenceLatencyMs.value = null;
+    inferenceError.value = null;
   }
 
   void toggleOpenRouterKeyVisibility() {
@@ -831,11 +864,18 @@ class OnboardingController extends GetxController {
           aiErrorMessage.value =
               'Connected to OpenRouter, but no models are accessible for this account.';
         } else {
-          const defaultOrModel = 'meta-llama/llama-3.3-70b-instruct';
-          if (discoveredModels.contains(defaultOrModel)) {
-            selectedModel.value = defaultOrModel;
+          final currentModel = openRouterModelController.text.trim();
+          if (currentModel.isNotEmpty &&
+              discoveredModels.contains(currentModel)) {
+            selectedModel.value = currentModel;
+          } else if (discoveredModels
+              .contains(AiProvider.openRouter.defaultModel)) {
+            selectedModel.value = AiProvider.openRouter.defaultModel;
+            openRouterModelController.text =
+                AiProvider.openRouter.defaultModel;
           } else {
             selectedModel.value = discoveredModels.first;
+            openRouterModelController.text = discoveredModels.first;
           }
           aiTestSuccess.value = true;
           aiStatusMessage.value =
@@ -1118,6 +1158,7 @@ class OnboardingController extends GetxController {
 
     ollamaBaseUrlController.dispose();
     openRouterApiKeyController.dispose();
+    openRouterModelController.dispose();
     openRouterSearchController.dispose();
     customModelController.dispose();
     if (_pullCancelToken != null && !_pullCancelToken!.isCancelled) {

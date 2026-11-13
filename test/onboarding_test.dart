@@ -992,5 +992,63 @@ void main() {
       expect(model.summaryLabel.contains('999.89M'), isFalse);
       expect(model.summaryLabel.contains('Q4_K_M'), isFalse);
     });
+
+    testWidgets(
+        'Step 3: OpenRouter requires both API key and model name, supports quick-pick chips',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
+      controller.currentStep.value = 2; // Step 3: AI Provider
+      controller.setProvider(AiProvider.openRouter);
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step3AiProvider()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Step 2 header in OpenRouter wizard
+      expect(find.text('Configure API Key & Model Name'), findsOneWidget);
+
+      // Model name text field with default model
+      expect(find.text('meta-llama/llama-3.3-70b-instruct'), findsWidgets);
+      expect(controller.openRouterModelController.text,
+          equals('meta-llama/llama-3.3-70b-instruct'));
+
+      // Recommended quick-pick chips are present
+      expect(find.text('Llama 3.3 70B'), findsOneWidget);
+      expect(find.text('DeepSeek V3'), findsOneWidget);
+      expect(find.text('Gemini 2.0 Flash'), findsOneWidget);
+      expect(find.text('GPT-4o Mini'), findsOneWidget);
+      expect(find.text('Llama 3.1 8B Free'), findsOneWidget);
+
+      // Ensure visible and tap on Gemini 2.0 Flash chip
+      await tester.ensureVisible(find.text('Gemini 2.0 Flash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gemini 2.0 Flash'));
+      await tester.pumpAndSettle();
+
+      expect(controller.openRouterModelController.text,
+          equals('google/gemini-2.0-flash-001'));
+      expect(controller.selectedModel.value,
+          equals('google/gemini-2.0-flash-001'));
+
+      // Empty model triggers missing requirement message
+      controller.openRouterApiKeyController.text = 'sk-or-v1-abcdef1234567890';
+      controller.openRouterModelController.clear();
+      expect(controller.missingAiRequirementMessage,
+          contains('OpenRouter model name is required'));
+    });
   });
 }
