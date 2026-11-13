@@ -58,9 +58,10 @@ void main() {
 
       expect(AiProvider.openRouter.displayName, equals('OpenRouter'));
       expect(AiProvider.openRouter.defaultBaseUrl, equals('https://openrouter.ai/api/v1'));
-      expect(AiProvider.openRouter.defaultModel, equals('meta-llama/llama-3.3-70b-instruct'));
+      expect(AiProvider.openRouter.defaultModel, equals('google/gemma-4-26b-a4b-it:free'));
       expect(AiProvider.openRouter.requiresApiKey, isTrue);
-      expect(AiProvider.openRouter.recommendedModels, contains('meta-llama/llama-3.3-70b-instruct'));
+      expect(AiProvider.openRouter.recommendedModels, contains('google/gemma-4-26b-a4b-it:free'));
+      expect(AiProvider.openRouter.recommendedModels, contains('google/gemma-4-31b-it:free'));
     });
   });
 

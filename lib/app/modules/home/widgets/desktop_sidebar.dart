@@ -5,6 +5,7 @@ import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../../../services/tts_service.dart';
 import 'collapsed_bottom_expand_button.dart';
 import 'collapsed_header_button.dart';
 import 'sidebar_item_tile.dart';
@@ -151,6 +152,9 @@ class DesktopSidebar extends GetView<HomeController> {
                         isSelected: isTabSelected,
                         isCollapsed: isCollapsed,
                         onTap: () {
+                          if (Get.isRegistered<TtsService>()) {
+                            TtsService.to.stop();
+                          }
                           if (onTabSelected != null) {
                             onTabSelected!(tab);
                           } else {

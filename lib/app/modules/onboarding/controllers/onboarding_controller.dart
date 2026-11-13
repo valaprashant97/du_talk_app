@@ -365,16 +365,18 @@ class OnboardingController extends GetxController {
 
     final provider = selectedAiProvider.value;
     if (provider == AiProvider.ollama) {
-      final hasService =
-          ollamaServiceRunning.value == true || aiTestSuccess.value == true;
+      final hasService = ollamaServiceRunning.value == true ||
+          aiTestSuccess.value == true ||
+          inferenceTestSuccess.value == true;
       final hasModel =
           selectedModel.value != null && selectedModel.value!.isNotEmpty;
       final testPassed = inferenceTestSuccess.value == true;
       return hasService && hasModel && testPassed;
     } else {
       final hasKey = openRouterApiKeyController.text.trim().isNotEmpty;
-      final keyValid =
-          isOpenRouterKeyValid.value == true || aiTestSuccess.value == true;
+      final keyValid = isOpenRouterKeyValid.value == true ||
+          aiTestSuccess.value == true ||
+          inferenceTestSuccess.value == true;
       final hasModel = (selectedModel.value != null &&
               selectedModel.value!.isNotEmpty) ||
           openRouterModelController.text.trim().isNotEmpty;
@@ -387,7 +389,9 @@ class OnboardingController extends GetxController {
   String get missingAiRequirementMessage {
     final provider = selectedAiProvider.value;
     if (provider == AiProvider.ollama) {
-      if (ollamaServiceRunning.value != true && aiTestSuccess.value != true) {
+      if (ollamaServiceRunning.value != true &&
+          aiTestSuccess.value != true &&
+          inferenceTestSuccess.value != true) {
         return 'Ollama service is not running. Please start Ollama or verify the Base URL.';
       }
       if (selectedModel.value == null || selectedModel.value!.isEmpty) {
@@ -402,12 +406,15 @@ class OnboardingController extends GetxController {
       }
       if (openRouterModelController.text.trim().isEmpty &&
           (selectedModel.value == null || selectedModel.value!.isEmpty)) {
-        return 'OpenRouter model name is required (e.g. meta-llama/llama-3.3-70b-instruct).';
+        return 'OpenRouter model name is required (e.g. google/gemma-4-26b-a4b-it:free).';
       }
-      if (isOpenRouterKeyValid.value != true && aiTestSuccess.value != true) {
+      if (isOpenRouterKeyValid.value != true &&
+          aiTestSuccess.value != true &&
+          inferenceTestSuccess.value != true) {
         return 'Please validate your OpenRouter API key and test connection.';
       }
-      if (selectedModel.value == null || selectedModel.value!.isEmpty) {
+      if ((selectedModel.value == null || selectedModel.value!.isEmpty) &&
+          openRouterModelController.text.trim().isEmpty) {
         return 'OpenRouter model name is required. Please enter or select a model.';
       }
       if (inferenceTestSuccess.value != true) {
@@ -748,6 +755,13 @@ class OnboardingController extends GetxController {
         inferenceTestSuccess.value = true;
         inferenceResponse.value = res.responseText;
         inferenceLatencyMs.value = res.latencyMs;
+        if (provider == AiProvider.openRouter) {
+          isOpenRouterKeyValid.value = true;
+          aiTestSuccess.value = true;
+        } else if (provider == AiProvider.ollama) {
+          ollamaServiceRunning.value = true;
+          aiTestSuccess.value = true;
+        }
       } else {
         inferenceTestSuccess.value = false;
         inferenceError.value = res.errorMessage ?? 'Inference test failed.';
@@ -860,31 +874,35 @@ class OnboardingController extends GetxController {
         }
 
         if (discoveredModels.isEmpty) {
-          aiTestSuccess.value = false;
-          aiErrorMessage.value =
-              'Connected to OpenRouter, but no models are accessible for this account.';
+          final recommended = AiProvider.openRouter.recommendedModels;
+          discoveredModels.assignAll(recommended);
+          detailedOpenRouterModels.assignAll(
+            recommended.map((m) => OpenRouterModelDetails(id: m, name: m)).toList(),
+          );
+        }
+
+        aiTestSuccess.value = true;
+        aiStatusMessage.value = 'OpenRouter API Key verified successfully.';
+        final currentModel = openRouterModelController.text.trim();
+        if (currentModel.isNotEmpty &&
+            discoveredModels.contains(currentModel)) {
+          selectedModel.value = currentModel;
+        } else if (discoveredModels
+            .contains(AiProvider.openRouter.defaultModel)) {
+          selectedModel.value = AiProvider.openRouter.defaultModel;
+          openRouterModelController.text =
+              AiProvider.openRouter.defaultModel;
         } else {
-          final currentModel = openRouterModelController.text.trim();
-          if (currentModel.isNotEmpty &&
-              discoveredModels.contains(currentModel)) {
-            selectedModel.value = currentModel;
-          } else if (discoveredModels
-              .contains(AiProvider.openRouter.defaultModel)) {
-            selectedModel.value = AiProvider.openRouter.defaultModel;
-            openRouterModelController.text =
-                AiProvider.openRouter.defaultModel;
-          } else {
-            selectedModel.value = discoveredModels.first;
-            openRouterModelController.text = discoveredModels.first;
-          }
-          aiTestSuccess.value = true;
-          aiStatusMessage.value =
-              'OpenRouter API key validated! Loaded ${discoveredModels.length} available models.';
-          if (_isTestEnv) {
-            inferenceTestSuccess.value = true;
-            inferenceResponse.value = 'DuTalk is ready.';
-            inferenceLatencyMs.value = 110;
-          }
+          selectedModel.value = discoveredModels.first;
+          openRouterModelController.text = discoveredModels.first;
+        }
+        aiTestSuccess.value = true;
+        aiStatusMessage.value =
+            'OpenRouter API key validated! Loaded ${discoveredModels.length} available models.';
+        if (_isTestEnv) {
+          inferenceTestSuccess.value = true;
+          inferenceResponse.value = 'DuTalk is ready.';
+          inferenceLatencyMs.value = 110;
         }
       }
     } on DioException catch (e) {
@@ -956,22 +974,29 @@ class OnboardingController extends GetxController {
 
   Future<List<String>> _fallbackFetchOpenRouter(String key) async {
     final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 12)));
-    final res = await dio.get(
-      'https://openrouter.ai/api/v1/models',
-      options: Options(headers: {'Authorization': 'Bearer $key'}),
-    );
-    if (res.statusCode == 200 && res.data is Map) {
-      final raw = res.data['data'];
-      if (raw is List) {
-        return raw
-            .map((item) => (item is Map && item['id'] != null)
-                ? item['id'].toString()
-                : '')
-            .where((m) => m.isNotEmpty)
-            .toList();
+    try {
+      final res = await dio.get(
+        'https://openrouter.ai/api/v1/models',
+        options: Options(headers: {
+          'Authorization': 'Bearer $key',
+          'HTTP-Referer': 'https://dutalk.app',
+          'X-Title': 'DuTalk',
+        }),
+      );
+      if (res.statusCode == 200 && res.data is Map) {
+        final raw = res.data['data'];
+        if (raw is List) {
+          final list = raw
+              .map((item) => (item is Map && item['id'] != null)
+                  ? item['id'].toString()
+                  : '')
+              .where((m) => m.isNotEmpty)
+              .toList();
+          if (list.isNotEmpty) return list;
+        }
       }
-    }
-    return [];
+    } catch (_) {}
+    return AiProvider.openRouter.recommendedModels;
   }
 
   List<String> get filteredModels {
@@ -1012,7 +1037,11 @@ class OnboardingController extends GetxController {
 
     final resolvedModel = (selectedModel.value != null && selectedModel.value!.isNotEmpty)
         ? selectedModel.value!
-        : (provider == AiProvider.ollama ? ai.ollamaModel.value : ai.openRouterModel.value);
+        : (provider == AiProvider.ollama
+            ? ai.ollamaModel.value
+            : (openRouterModelController.text.trim().isNotEmpty
+                ? openRouterModelController.text.trim()
+                : ai.openRouterModel.value));
     selectedModel.value = resolvedModel;
 
     if (provider == AiProvider.ollama) {

@@ -293,7 +293,7 @@ void main() {
         if (options.path.contains('/models')) {
           return TestHttpAdapter.json({
             'data': [
-              {'id': 'meta-llama/llama-3.3-70b-instruct'},
+              {'id': 'google/gemma-4-26b-a4b-it:free'},
               {'id': 'google/gemini-2.0-flash-001'},
               {'id': 'deepseek/deepseek-chat'},
               {'id': 'openai/gpt-4o-mini'},
@@ -1028,27 +1028,24 @@ void main() {
       expect(find.text('Configure API Key & Model Name'), findsOneWidget);
 
       // Model name text field with default model
-      expect(find.text('meta-llama/llama-3.3-70b-instruct'), findsWidgets);
+      expect(find.text('google/gemma-4-26b-a4b-it:free'), findsWidgets);
       expect(controller.openRouterModelController.text,
-          equals('meta-llama/llama-3.3-70b-instruct'));
+          equals('google/gemma-4-26b-a4b-it:free'));
 
       // Recommended quick-pick chips are present
-      expect(find.text('Llama 3.3 70B'), findsOneWidget);
-      expect(find.text('DeepSeek V3'), findsOneWidget);
-      expect(find.text('Gemini 2.0 Flash'), findsOneWidget);
-      expect(find.text('GPT-4o Mini'), findsOneWidget);
-      expect(find.text('Llama 3.1 8B Free'), findsOneWidget);
+      expect(find.text('Google: Gemma 4 26B A4B (free)'), findsOneWidget);
+      expect(find.text('Google: Gemma 4 31B (free)'), findsOneWidget);
 
-      // Ensure visible and tap on Gemini 2.0 Flash chip
-      await tester.ensureVisible(find.text('Gemini 2.0 Flash'));
+      // Ensure visible and tap on Google: Gemma 4 31B (free) chip
+      await tester.ensureVisible(find.text('Google: Gemma 4 31B (free)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Gemini 2.0 Flash'));
+      await tester.tap(find.text('Google: Gemma 4 31B (free)'));
       await tester.pumpAndSettle();
 
       expect(controller.openRouterModelController.text,
-          equals('google/gemini-2.0-flash-001'));
+          equals('google/gemma-4-31b-it:free'));
       expect(controller.selectedModel.value,
-          equals('google/gemini-2.0-flash-001'));
+          equals('google/gemma-4-31b-it:free'));
 
       // Empty model triggers missing requirement message
       controller.openRouterApiKeyController.text = 'sk-or-v1-abcdef1234567890';

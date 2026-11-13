@@ -1345,7 +1345,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
             style: TextStyle(fontSize: 13, color: primaryTextColor),
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'e.g. meta-llama/llama-3.3-70b-instruct',
+              hintText: 'e.g. google/gemma-4-26b-a4b-it:free',
               hintStyle: TextStyle(
                 fontSize: 12.5,
                 color: isDark
@@ -1432,7 +1432,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
               ),
               const SizedBox(height: 2),
               Text(
-                'Required. Enter model identifier (e.g. meta-llama/llama-3.3-70b-instruct) or select from below.',
+                'Required. Enter model identifier (e.g. google/gemma-4-26b-a4b-it:free) or select from below.',
                 style: TextStyle(fontSize: 11, color: secondaryTextColor),
               ),
               const SizedBox(height: 6),
@@ -1455,59 +1455,26 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
                 runSpacing: 8,
                 children: [
                   _OpenRouterQuickPickChip(
-                    modelId: 'meta-llama/llama-3.3-70b-instruct',
-                    label: 'Llama 3.3 70B',
+                    modelId: 'google/gemma-4-26b-a4b-it:free',
+                    label: 'Google: Gemma 4 26B A4B (free)',
                     tag: 'Recommended',
                     tagColor: Colors.blue,
                     isDark: isDark,
                     isSelected: controller.openRouterModelController.text.trim() ==
-                        'meta-llama/llama-3.3-70b-instruct',
+                        'google/gemma-4-26b-a4b-it:free',
                     onTap: () => controller.setOpenRouterModel(
-                        'meta-llama/llama-3.3-70b-instruct'),
+                        'google/gemma-4-26b-a4b-it:free'),
                   ),
                   _OpenRouterQuickPickChip(
-                    modelId: 'deepseek/deepseek-chat',
-                    label: 'DeepSeek V3',
-                    tag: 'SOTA Smart',
-                    tagColor: Colors.purple,
-                    isDark: isDark,
-                    isSelected: controller.openRouterModelController.text.trim() ==
-                        'deepseek/deepseek-chat',
-                    onTap: () => controller.setOpenRouterModel(
-                        'deepseek/deepseek-chat'),
-                  ),
-                  _OpenRouterQuickPickChip(
-                    modelId: 'google/gemini-2.0-flash-001',
-                    label: 'Gemini 2.0 Flash',
-                    tag: 'Ultra Fast',
-                    tagColor: Colors.teal,
-                    isDark: isDark,
-                    isSelected: controller.openRouterModelController.text.trim() ==
-                        'google/gemini-2.0-flash-001',
-                    onTap: () => controller.setOpenRouterModel(
-                        'google/gemini-2.0-flash-001'),
-                  ),
-                  _OpenRouterQuickPickChip(
-                    modelId: 'openai/gpt-4o-mini',
-                    label: 'GPT-4o Mini',
-                    tag: 'Balanced',
-                    tagColor: Colors.indigo,
-                    isDark: isDark,
-                    isSelected: controller.openRouterModelController.text.trim() ==
-                        'openai/gpt-4o-mini',
-                    onTap: () => controller.setOpenRouterModel(
-                        'openai/gpt-4o-mini'),
-                  ),
-                  _OpenRouterQuickPickChip(
-                    modelId: 'meta-llama/llama-3.1-8b-instruct:free',
-                    label: 'Llama 3.1 8B Free',
+                    modelId: 'google/gemma-4-31b-it:free',
+                    label: 'Google: Gemma 4 31B (free)',
                     tag: 'Free Tier',
                     tagColor: Colors.green,
                     isDark: isDark,
                     isSelected: controller.openRouterModelController.text.trim() ==
-                        'meta-llama/llama-3.1-8b-instruct:free',
+                        'google/gemma-4-31b-it:free',
                     onTap: () => controller.setOpenRouterModel(
-                        'meta-llama/llama-3.1-8b-instruct:free'),
+                        'google/gemma-4-31b-it:free'),
                   ),
                 ],
               ),
@@ -1539,7 +1506,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Configured model: ${controller.openRouterModelController.text.isNotEmpty ? controller.openRouterModelController.text : "meta-llama/llama-3.3-70b-instruct"}. Optionally click "Validate & Fetch" above to browse all 300+ models from OpenRouter.',
+                  'Configured model: ${controller.openRouterModelController.text.isNotEmpty ? controller.openRouterModelController.text : "google/gemma-4-26b-a4b-it:free"}. Optionally click "Validate & Fetch" above to browse all 300+ models from OpenRouter.',
                   style: TextStyle(fontSize: 12.5, color: secondaryTextColor),
                 ),
               ),

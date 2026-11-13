@@ -36,7 +36,7 @@ enum AiProvider {
       case AiProvider.ollama:
         return 'llama3.2';
       case AiProvider.openRouter:
-        return 'meta-llama/llama-3.3-70b-instruct';
+        return 'google/gemma-4-26b-a4b-it:free';
     }
   }
 
@@ -65,13 +65,8 @@ enum AiProvider {
         ];
       case AiProvider.openRouter:
         return const [
-          'meta-llama/llama-3.3-70b-instruct',
-          'deepseek/deepseek-chat',
-          'google/gemini-2.0-flash-001',
-          'openai/gpt-4o-mini',
-          'anthropic/claude-3.5-haiku',
-          'meta-llama/llama-3.1-8b-instruct:free',
-          'qwen/qwen-2.5-72b-instruct',
+          'google/gemma-4-26b-a4b-it:free',
+          'google/gemma-4-31b-it:free',
         ];
     }
   }

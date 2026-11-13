@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../services/tts_service.dart';
 import 'end_session_dialog.dart';
 
 class InterviewSessionHeader extends StatelessWidget {
@@ -17,10 +18,16 @@ class InterviewSessionHeader extends StatelessWidget {
   });
 
   void _showEndSessionDialog(BuildContext context) {
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.stop();
+    }
     showEndSessionConfirmationDialog(
       context: context,
       onContinuePractice: () {},
       onCancelSession: () {
+        if (Get.isRegistered<TtsService>()) {
+          TtsService.to.stop();
+        }
         if (onCancelSession != null) {
           onCancelSession!();
         } else if (Get.key.currentState?.canPop() ?? false) {
@@ -28,6 +35,9 @@ class InterviewSessionHeader extends StatelessWidget {
         }
       },
       onEndSession: () {
+        if (Get.isRegistered<TtsService>()) {
+          TtsService.to.stop();
+        }
         if (onEndSession != null) {
           onEndSession!();
         } else {

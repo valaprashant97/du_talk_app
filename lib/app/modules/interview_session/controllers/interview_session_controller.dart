@@ -88,7 +88,7 @@ class InterviewSessionController extends GetxController {
   String? _lastFailedUserMessage;
   final RxInt questionNumber = 1.obs;
   final RxInt totalQuestions = 8.obs;
-  final RxString interviewerRole = 'Technical Interviewer'.obs;
+  final RxString interviewerRole = 'Mock Interview'.obs;
   final TextEditingController textInputController = TextEditingController();
   bool _isTextInputDisposed = false;
 
@@ -135,14 +135,8 @@ class InterviewSessionController extends GetxController {
         sessionCtrl?.selectedModule.value == PracticeModule.englishConversation;
 
     interviewerRole.value = isEnglish
-        ? 'Fluency Coach'
-        : switch (sessionCtrl?.selectedInterviewType.value ??
-              InterviewType.technical) {
-            InterviewType.hr => 'HR Interviewer',
-            InterviewType.nonTechnical => 'Interviewer',
-            InterviewType.internshipPlacement => 'Campus Recruiter',
-            _ => 'Technical Interviewer',
-          };
+        ? 'English Conversation'
+        : 'Mock Interview';
 
     totalQuestions.value = isEnglish ? 10 : 8;
     currentQuestionText.value = latestAiQuestion.isNotEmpty
@@ -162,14 +156,8 @@ class InterviewSessionController extends GetxController {
         sessionCtrl?.selectedModule.value == PracticeModule.englishConversation;
 
     interviewerRole.value = isEnglish
-        ? 'Fluency Coach'
-        : switch (sessionCtrl?.selectedInterviewType.value ??
-              InterviewType.technical) {
-            InterviewType.hr => 'HR Interviewer',
-            InterviewType.nonTechnical => 'Interviewer',
-            InterviewType.internshipPlacement => 'Campus Recruiter',
-            _ => 'Technical Interviewer',
-          };
+        ? 'English Conversation'
+        : 'Mock Interview';
 
     totalQuestions.value = isEnglish ? 10 : 8;
     questionNumber.value = 1;
@@ -675,7 +663,7 @@ class InterviewSessionController extends GetxController {
 
     final lower = userInput.trim().toLowerCase();
     final isGreeting = RegExp(
-      r'^(hi|hello|hey|hey there|good morning|good evening|good afternoon|howdy)[\.!\s]*$',
+      r"""(^(hi|hello|hey|hey there|good morning|good evening|good afternoon|howdy)\b)|(\b(my name is|i am|i'm|myself)\b)""",
     ).hasMatch(lower);
 
     if (lang == WhisperLanguage.hindi) {
@@ -700,9 +688,13 @@ class InterviewSessionController extends GetxController {
       return 'સરસ ઉત્તર! તમે આર્કિટેક્ચરનું વર્ણન સારું કર્યું. શું તમે સમજાવી શકો કે આમાં સ્ટેટ મેનેજમેન્ટ અને નેટવર્ક કેશિંગ કેવી રીતે ગોઠવશો?';
     } else {
       if (isGreeting) {
+        final nameMatch = RegExp(r"""(?:my name is|i am|i'm|myself)\s+([a-zA-Z]+)""", caseSensitive: false).firstMatch(userInput);
+        final candidateName = nameMatch?.group(1);
+        final greetingPrefix = candidateName != null ? 'Hello $candidateName!' : 'Hello!';
+
         return isEnglishSession
-            ? 'Hello! Great to connect with you. How has your day been going so far? Could you introduce yourself and tell me what you enjoy doing?'
-            : 'Hello! Welcome to your interview session. To start off, could you please introduce yourself and walk me through your technical background and key projects?';
+            ? '$greetingPrefix Great to connect with you. How has your day been going so far? Could you share a bit about yourself and what you enjoy doing?'
+            : '$greetingPrefix Welcome to your interview session. To start off, could you please walk me through your technical background, experience with Flutter and Dart, and key architectural patterns you employ?';
       }
       if (isEnglishSession) {
         final convoQuestions = [
@@ -732,6 +724,9 @@ class InterviewSessionController extends GetxController {
   }
 
   void playAiResponse(String text, {String? utteranceId}) {
+    if (isEndingSession.value || sessionEndTime.value != null || isClosed) {
+      return;
+    }
     if (Get.isRegistered<TtsService>()) {
       TtsService.to.speak(text, utteranceId: utteranceId);
     }
@@ -755,6 +750,7 @@ class InterviewSessionController extends GetxController {
   void cancelSession({SidebarTab? navigateToTab}) {
     if (isEndingSession.value) return;
     stopSpeech();
+    isAiGenerating.value = false;
     _timer?.cancel();
     isListening.value = false;
     isTranscribing.value = false;
@@ -796,6 +792,7 @@ class InterviewSessionController extends GetxController {
     isEndingSession.value = true;
 
     stopSpeech();
+    isAiGenerating.value = false;
     _timer?.cancel();
     isListening.value = false;
     isTranscribing.value = false;
@@ -967,6 +964,7 @@ class InterviewSessionController extends GetxController {
         'module': module,
       };
 
+      stopSpeech();
       // Navigate to the Feedback Screen only after successful completion
       Get.toNamed(AppRoutes.reviewFeedback, arguments: navigationArgs);
     } catch (e, stack) {

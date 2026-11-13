@@ -35,7 +35,7 @@ class InterviewMainPanel extends StatefulWidget {
     this.onRetryQuestion,
     this.questionNumber = 3,
     this.totalQuestions = 8,
-    this.interviewerRole = 'Interviewer',
+    this.interviewerRole = 'Mock Interview',
     this.selectedModulesText,
     this.elapsedTimeText,
     this.isListening = false,
@@ -632,7 +632,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
           ),
           child: Text(
-            'Tip: Press Space to toggle mic • Esc to pause session',
+            'Tip: Press Space to toggle mic • Esc to end session',
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w400,
@@ -708,7 +708,7 @@ class _LoopingMarqueeSubtitleState extends State<_LoopingMarqueeSubtitle>
     );
 
     final screenWidth = MediaQuery.of(context).size.width;
-    final maxPillWidth = (screenWidth * 0.72).clamp(240.0, 500.0);
+    final maxPillWidth = (screenWidth * 0.72).clamp(240.0, 680.0);
 
     return Container(
       constraints: BoxConstraints(maxWidth: maxPillWidth),

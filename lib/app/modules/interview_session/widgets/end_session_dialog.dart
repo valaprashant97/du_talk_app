@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../services/tts_service.dart';
 
 Future<void> showEndSessionConfirmationDialog({
   required BuildContext context,
@@ -11,6 +13,9 @@ Future<void> showEndSessionConfirmationDialog({
   String message =
       'Are you sure you want to end this session? Your progress will be saved.',
 }) {
+  if (Get.isRegistered<TtsService>()) {
+    TtsService.to.stop();
+  }
   final isDark = AppColors.isDark(context);
 
   return showDialog<void>(
@@ -85,6 +90,9 @@ Future<void> showEndSessionConfirmationDialog({
         ),
         OutlinedButton(
           onPressed: () {
+            if (Get.isRegistered<TtsService>()) {
+              TtsService.to.stop();
+            }
             Navigator.of(ctx).pop();
             onCancelSession();
           },
@@ -107,6 +115,9 @@ Future<void> showEndSessionConfirmationDialog({
         ),
         ElevatedButton(
           onPressed: () {
+            if (Get.isRegistered<TtsService>()) {
+              TtsService.to.stop();
+            }
             Navigator.of(ctx).pop();
             onEndSession();
           },
