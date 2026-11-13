@@ -927,5 +927,46 @@ void main() {
       expect(find.text('Start Practicing'), findsOneWidget);
       expect(find.text('Back'), findsOneWidget);
     });
+
+    testWidgets(
+        'Step 3: Ollama shows PC tier recommended models (Low-end Qwen3.5 4B, Mid-range Qwen3.5 9B, High-end Qwen3.5 27B)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
+      controller.currentStep.value = 2; // Step 3: AI Provider
+      controller.selectedAiProvider.value = AiProvider.ollama;
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step3AiProvider()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tier badges
+      expect(find.text('Low-end PC'), findsOneWidget);
+      expect(find.text('Mid-range PC'), findsOneWidget);
+      expect(find.text('High-end PC'), findsOneWidget);
+
+      // Model names
+      expect(find.text('Qwen3.5 4B'), findsOneWidget);
+      expect(find.text('Qwen3.5 9B'), findsOneWidget);
+      expect(find.text('Qwen3.5 27B'), findsOneWidget);
+
+      // Previous models should no longer be in the chips
+      expect(find.text('llama3.2:1b'), findsNothing);
+      expect(find.text('qwen2.5:3b'), findsNothing);
+      expect(find.text('mistral:7b'), findsNothing);
+    });
   });
 }

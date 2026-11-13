@@ -687,28 +687,31 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           runSpacing: 8,
           children: [
             _QuickDownloadChip(
-              name: 'llama3.2:1b',
-              tag: '1.3 GB • Ultra Fast',
+              tier: 'Low-end PC',
+              name: 'Qwen3.5 4B',
+              modelTag: 'qwen3.5:4b',
+              tag: '3.3 GB • Fast',
+              tierColor: Colors.teal,
               isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('llama3.2:1b'),
+              onTap: () => controller.downloadOllamaModel('qwen3.5:4b'),
             ),
             _QuickDownloadChip(
-              name: 'llama3.2',
-              tag: '2.0 GB • Balanced',
+              tier: 'Mid-range PC',
+              name: 'Qwen3.5 9B',
+              modelTag: 'qwen3.5:9b',
+              tag: '6.6 GB • Balanced',
+              tierColor: Colors.blue,
               isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('llama3.2'),
+              onTap: () => controller.downloadOllamaModel('qwen3.5:9b'),
             ),
             _QuickDownloadChip(
-              name: 'qwen2.5:3b',
-              tag: '1.9 GB • Smart',
+              tier: 'High-end PC',
+              name: 'Qwen3.5 27B',
+              modelTag: 'qwen3.5:27b',
+              tag: '17 GB • Powerful',
+              tierColor: Colors.purple,
               isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('qwen2.5:3b'),
-            ),
-            _QuickDownloadChip(
-              name: 'mistral:7b',
-              tag: '4.1 GB • Advanced',
-              isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('mistral:7b'),
+              onTap: () => controller.downloadOllamaModel('qwen3.5:27b'),
             ),
           ],
         ),
@@ -724,7 +727,7 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
                 style: TextStyle(fontSize: 12.5, color: primaryTextColor),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Enter model tag (e.g. gemma2:2b, deepseek-r1:1.5b)...',
+                  hintText: 'Enter model tag (e.g. qwen3.5:4b, llama3.2, deepseek-r1)...',
                   hintStyle: TextStyle(
                     fontSize: 12,
                     color: isDark
@@ -1980,53 +1983,79 @@ Widget _buildTextInput(
 }
 
 class _QuickDownloadChip extends StatelessWidget {
+  final String tier;
   final String name;
+  final String modelTag;
   final String tag;
+  final Color tierColor;
   final bool isDark;
   final VoidCallback onTap;
 
   const _QuickDownloadChip({
+    required this.tier,
     required this.name,
+    required this.modelTag,
     required this.tag,
+    required this.tierColor,
     required this.isDark,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+    return Tooltip(
+      message: 'Download $name ($modelTag) via Ollama',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.add_circle_outline_rounded,
-                size: 14, color: Colors.teal),
-            const SizedBox(width: 6),
-            Text(
-              name,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              tag,
-              style: TextStyle(
-                fontSize: 11,
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tierColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  tier,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: tierColor,
+                  ),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Icon(Icons.add_circle_outline_rounded,
+                  size: 14, color: tierColor),
+              const SizedBox(width: 6),
+              Text(
+                name,
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                tag,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

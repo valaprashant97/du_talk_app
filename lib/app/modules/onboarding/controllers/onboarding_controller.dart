@@ -538,7 +538,10 @@ class OnboardingController extends GetxController {
           }
           if (discoveredModels.isNotEmpty && selectedModel.value == null) {
             selectedModel.value = discoveredModels.firstWhere(
-              (m) => m == 'llama3.2' || m.startsWith('llama3.2'),
+              (m) =>
+                  m.startsWith('qwen3.5') ||
+                  m == 'llama3.2' ||
+                  m.startsWith('llama3.2'),
               orElse: () => discoveredModels.first,
             );
           }
@@ -764,7 +767,11 @@ class OnboardingController extends GetxController {
           aiErrorMessage.value =
               'Connected to Ollama, but no local models were found. Install one with `ollama pull llama3.2` and click Retry.';
         } else {
-          if (discoveredModels.contains('llama3.2') ||
+          if (discoveredModels.any((m) => m.startsWith('qwen3.5'))) {
+            selectedModel.value = discoveredModels.firstWhere(
+                (m) => m.startsWith('qwen3.5'),
+                orElse: () => discoveredModels.first);
+          } else if (discoveredModels.contains('llama3.2') ||
               discoveredModels.any((m) => m.startsWith('llama3.2'))) {
             selectedModel.value = discoveredModels.firstWhere(
                 (m) => m == 'llama3.2' || m.startsWith('llama3.2'),
