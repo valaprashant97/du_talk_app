@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../../core/typography/app_typography.dart';
 import '../../../data/enums/ai_provider.dart';
 import '../controllers/onboarding_controller.dart';
 
@@ -35,36 +34,16 @@ class Step3AiProvider extends GetView<OnboardingController> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Section Header
-                    Center(
-                      child: Column(
-                        children: [
-                          Text(
-                            'Choose Your AI Intelligence Provider',
-                            style: AppTypography.brandTitle.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: primaryTextColor,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 620),
-                            child: Text(
-                              'DuTalk requires a connected intelligence engine to power real-time spoken conversations and mock interviews. Configure local offline inference with Ollama or access cloud models via OpenRouter.',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.cardSubtitle.copyWith(
-                                fontSize: 13,
-                                color: secondaryTextColor,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    // Step 1: Provider Selection Header
+                    _buildWizardStepHeader(
+                      stepNumber: '1',
+                      title: 'Choose Your AI Intelligence Provider',
+                      subtitle:
+                          'DuTalk requires a connected intelligence engine to power real-time spoken conversations and mock interviews. Configure local offline inference with Ollama or access cloud models via OpenRouter.',
+                      isDark: isDark,
                     ),
 
-                    AppSpacing.h24,
+                    AppSpacing.h16,
 
                     // 1. High-Performance Provider Cards (Ollama vs OpenRouter)
                     Obx(() {
@@ -196,78 +175,44 @@ class Step3AiProvider extends GetView<OnboardingController> {
                               ),
                             ),
 
-                            // Center Status / Missing Requirement Indicator
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16.0),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      isComplete
-                                          ? Icons.verified_rounded
-                                          : Icons.info_outline_rounded,
-                                      size: 16,
-                                      color: isComplete
-                                          ? Colors.green
-                                          : Colors.amber,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        isComplete
-                                            ? '${controller.selectedAiProvider.value.displayName} configured & verified!'
-                                            : controller
-                                                .missingAiRequirementMessage,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: isComplete
-                                              ? Colors.green
-                                              : (isDark
-                                                  ? Colors.amber.shade200
-                                                  : Colors.amber.shade900),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            const Spacer(),
 
                             // Strictly Guarded Continue Button
-                            ElevatedButton.icon(
-                              onPressed: isComplete
-                                  ? () => controller.goToNextStep()
-                                  : null,
-                              icon: const Icon(Icons.arrow_forward_rounded,
-                                  size: 16),
-                              label: const Text('Continue to Review'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isDark
-                                    ? AppColors.darkActiveItemBg
-                                    : AppColors.primary,
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.06),
-                                disabledForegroundColor: isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted,
-                                elevation: isComplete ? 2 : 0,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 24, vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                      AppSpacing.radiusSm),
-                                  side: BorderSide(
-                                    color: isComplete
-                                        ? (isDark
-                                            ? AppColors.darkBorderSelected
-                                            : AppColors.primary)
-                                        : Colors.transparent,
+                            Tooltip(
+                              message: isComplete
+                                  ? 'All AI setup requirements verified. Proceed to final review.'
+                                  : controller.missingAiRequirementMessage,
+                              child: ElevatedButton.icon(
+                                onPressed: isComplete
+                                    ? () => controller.goToNextStep()
+                                    : null,
+                                icon: const Icon(Icons.arrow_forward_rounded,
+                                    size: 16),
+                                label: const Text('Continue to Review'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isDark
+                                      ? AppColors.darkActiveItemBg
+                                      : AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.06)
+                                      : Colors.black.withValues(alpha: 0.06),
+                                  disabledForegroundColor: isDark
+                                      ? AppColors.darkTextMuted
+                                      : AppColors.lightTextMuted,
+                                  elevation: isComplete ? 2 : 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                        AppSpacing.radiusSm),
+                                    side: BorderSide(
+                                      color: isComplete
+                                          ? (isDark
+                                              ? AppColors.darkBorderSelected
+                                              : AppColors.primary)
+                                          : Colors.transparent,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -318,9 +263,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Step 1: Detect Ollama Installation & Service Status
+          // Step 2: Detect Ollama Installation & Service Status
           _buildWizardStepHeader(
-            stepNumber: '1',
+            stepNumber: '2',
             title: 'Check Ollama Installation & Service',
             subtitle:
                 'DuTalk automatically inspects your Windows environment for Ollama.',
@@ -333,9 +278,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 2: Base URL Configuration
+          // Step 3: Base URL Configuration
           _buildWizardStepHeader(
-            stepNumber: '2',
+            stepNumber: '3',
             title: 'Configure Ollama Service Endpoint',
             subtitle:
                 'Ollama listens locally at port 11434. Edit only if using a custom port or remote host.',
@@ -389,12 +334,11 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 3: Model Download & Installed Models
+          // Step 4: Model Download & Installed Models
           _buildWizardStepHeader(
-            stepNumber: '3',
+            stepNumber: '4',
             title: 'Download & Manage AI Models',
-            subtitle:
-                'Choose a recommended model below or enter any model from the official Ollama library.',
+            subtitle: 'Recommended Conversational Models for DuTalk:',
             isDark: isDark,
           ),
           AppSpacing.h12,
@@ -404,9 +348,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 4: Model Selection
+          // Step 5: Model Selection
           _buildWizardStepHeader(
-            stepNumber: '4',
+            stepNumber: '5',
             title: 'Select Active Model',
             subtitle:
                 'Choose which installed local model DuTalk will use for speech sessions.',
@@ -419,9 +363,9 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 5: Real Inference Test
+          // Step 6: Real Inference Test
           _buildWizardStepHeader(
-            stepNumber: '5',
+            stepNumber: '6',
             title: 'Test Live Model Inference',
             subtitle:
                 'Executes a real test query to verify model execution latency and response quality.',
@@ -671,44 +615,37 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Recommended Conversational Models for DuTalk:',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: secondaryTextColor,
-          ),
-        ),
-        const SizedBox(height: 8),
-
         // Quick-pick chips
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             _QuickDownloadChip(
-              name: 'llama3.2:1b',
-              tag: '1.3 GB • Ultra Fast',
+              tier: 'Low-end PC',
+              name: 'Qwen3.5 4B',
+              modelTag: 'qwen3.5:4b',
+              tag: '3.3 GB • Fast',
+              tierColor: Colors.teal,
               isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('llama3.2:1b'),
+              onTap: () => controller.downloadOllamaModel('qwen3.5:4b'),
             ),
             _QuickDownloadChip(
-              name: 'llama3.2',
-              tag: '2.0 GB • Balanced',
+              tier: 'Mid-range PC',
+              name: 'Qwen3.5 9B',
+              modelTag: 'qwen3.5:9b',
+              tag: '6.6 GB • Balanced',
+              tierColor: Colors.blue,
               isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('llama3.2'),
+              onTap: () => controller.downloadOllamaModel('qwen3.5:9b'),
             ),
             _QuickDownloadChip(
-              name: 'qwen2.5:3b',
-              tag: '1.9 GB • Smart',
+              tier: 'High-end PC',
+              name: 'Qwen3.5 27B',
+              modelTag: 'qwen3.5:27b',
+              tag: '17 GB • Powerful',
+              tierColor: Colors.purple,
               isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('qwen2.5:3b'),
-            ),
-            _QuickDownloadChip(
-              name: 'mistral:7b',
-              tag: '4.1 GB • Advanced',
-              isDark: isDark,
-              onTap: () => controller.downloadOllamaModel('mistral:7b'),
+              onTap: () => controller.downloadOllamaModel('qwen3.5:27b'),
             ),
           ],
         ),
@@ -724,7 +661,7 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
                 style: TextStyle(fontSize: 12.5, color: primaryTextColor),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Enter model tag (e.g. gemma2:2b, deepseek-r1:1.5b)...',
+                  hintText: 'Enter model tag (e.g. qwen3.5:4b, llama3.2, deepseek-r1)...',
                   hintStyle: TextStyle(
                     fontSize: 12,
                     color: isDark
@@ -1140,9 +1077,9 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Step 1: OpenRouter Account & API Key Guide
+          // Step 2: OpenRouter Account & API Key Guide
           _buildWizardStepHeader(
-            stepNumber: '1',
+            stepNumber: '2',
             title: 'Create an OpenRouter Account & Get API Key',
             subtitle:
                 'OpenRouter allows accessing models like Llama 3.3, Claude 3.5, GPT-4o, and DeepSeek via one unified API key.',
@@ -1155,27 +1092,27 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 2: Configure API Key
+          // Step 3: Configure API Key & Model Name
           _buildWizardStepHeader(
-            stepNumber: '2',
-            title: 'Configure Your API Key',
+            stepNumber: '3',
+            title: 'Configure API Key & Model Name',
             subtitle:
-                'API keys start with sk-or-v1- and are stored securely with Windows DPAPI encryption.',
+                'Both OpenRouter API key and model identifier are required.',
             isDark: isDark,
           ),
           AppSpacing.h12,
-          _buildApiKeyInput(context),
+          _buildApiKeyAndModelInputs(context),
 
           AppSpacing.h24,
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 3 & 4: Fetch & Select Available Models
+          // Step 4: Browse Model Catalog (Optional)
           _buildWizardStepHeader(
-            stepNumber: '3',
-            title: 'Fetch & Select AI Model',
+            stepNumber: '4',
+            title: 'Browse Model Catalog (Optional)',
             subtitle:
-                'Fetch the latest model catalog from OpenRouter and select your preferred model.',
+                'Filter and select from live models fetched via your OpenRouter account.',
             isDark: isDark,
           ),
           AppSpacing.h12,
@@ -1187,7 +1124,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
 
           // Step 5: Test Selected Model Inference
           _buildWizardStepHeader(
-            stepNumber: '4',
+            stepNumber: '5',
             title: 'Test Live Cloud Inference',
             subtitle:
                 'Sends a test completion request to verify that your OpenRouter account has credits and model access.',
@@ -1196,14 +1133,14 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           AppSpacing.h12,
           _buildOpenRouterInferenceTestSection(context),
 
-          // Step 6: Setup Summary Banner
+          // Step 5: Setup Summary Banner
           if (controller.isAiSetupComplete) ...[
             AppSpacing.h20,
             _buildSetupSummaryBanner(
               providerName: 'OpenRouter (Cloud AI)',
               details: [
                 'API Key: ${_maskKey(controller.openRouterApiKeyController.text.trim())}',
-                'Selected Model: ${controller.selectedModel.value ?? ""}',
+                'Selected Model: ${controller.openRouterModelController.text.trim()}',
                 'Inference: Verified (${controller.inferenceLatencyMs.value ?? 0}ms)',
                 'Status: Cloud Connected',
               ],
@@ -1300,7 +1237,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
     );
   }
 
-  Widget _buildApiKeyInput(BuildContext context) {
+  Widget _buildApiKeyAndModelInputs(BuildContext context) {
     return Obx(() {
       final isObscure = !controller.isOpenRouterKeyVisible.value;
       final key = controller.openRouterApiKeyController.text.trim();
@@ -1311,7 +1248,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
         builder: (context, inputConstraints) {
           final isNarrow = inputConstraints.maxWidth < 600;
 
-          final textField = TextField(
+          final apiKeyField = TextField(
             controller: controller.openRouterApiKeyController,
             obscureText: isObscure,
             style: TextStyle(fontSize: 13, color: primaryTextColor),
@@ -1403,11 +1340,58 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
             ),
           );
 
+          final modelField = TextField(
+            controller: controller.openRouterModelController,
+            style: TextStyle(fontSize: 13, color: primaryTextColor),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'e.g. meta-llama/llama-3.3-70b-instruct',
+              hintStyle: TextStyle(
+                fontSize: 12.5,
+                color: isDark
+                    ? AppColors.darkTextMuted
+                    : AppColors.lightTextMuted,
+              ),
+              prefixIcon: const Icon(Icons.psychology_outlined, size: 16),
+              suffixIcon: controller.openRouterModelController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded, size: 18),
+                      onPressed: () {
+                        controller.openRouterModelController.clear();
+                        controller.selectedModel.value = null;
+                      },
+                      tooltip: 'Clear Model',
+                    )
+                  : null,
+              filled: true,
+              fillColor:
+                  isDark ? AppColors.darkSurface : AppColors.lightSurface,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                borderSide: BorderSide(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+            ),
+          );
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // API Key Field Label
+              Text(
+                'OpenRouter API Key *',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: primaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 6),
               if (isNarrow) ...[
-                textField,
+                apiKeyField,
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1419,7 +1403,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
               ] else ...[
                 Row(
                   children: [
-                    Expanded(child: textField),
+                    Expanded(child: apiKeyField),
                     const SizedBox(width: 8),
                     pasteButton,
                     const SizedBox(width: 8),
@@ -1434,6 +1418,99 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
                   style: TextStyle(fontSize: 11, color: Colors.amber),
                 ),
               ],
+
+              AppSpacing.h16,
+
+              // Model Name Field Label
+              Text(
+                'Model Name *',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: primaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Required. Enter model identifier (e.g. meta-llama/llama-3.3-70b-instruct) or select from below.',
+                style: TextStyle(fontSize: 11, color: secondaryTextColor),
+              ),
+              const SizedBox(height: 6),
+              modelField,
+
+              const SizedBox(height: 10),
+
+              // Quick-Pick Recommended Cloud Models
+              Text(
+                'Recommended Cloud Models:',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: secondaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _OpenRouterQuickPickChip(
+                    modelId: 'meta-llama/llama-3.3-70b-instruct',
+                    label: 'Llama 3.3 70B',
+                    tag: 'Recommended',
+                    tagColor: Colors.blue,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'meta-llama/llama-3.3-70b-instruct',
+                    onTap: () => controller.setOpenRouterModel(
+                        'meta-llama/llama-3.3-70b-instruct'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'deepseek/deepseek-chat',
+                    label: 'DeepSeek V3',
+                    tag: 'SOTA Smart',
+                    tagColor: Colors.purple,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'deepseek/deepseek-chat',
+                    onTap: () => controller.setOpenRouterModel(
+                        'deepseek/deepseek-chat'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'google/gemini-2.0-flash-001',
+                    label: 'Gemini 2.0 Flash',
+                    tag: 'Ultra Fast',
+                    tagColor: Colors.teal,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'google/gemini-2.0-flash-001',
+                    onTap: () => controller.setOpenRouterModel(
+                        'google/gemini-2.0-flash-001'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'openai/gpt-4o-mini',
+                    label: 'GPT-4o Mini',
+                    tag: 'Balanced',
+                    tagColor: Colors.indigo,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'openai/gpt-4o-mini',
+                    onTap: () => controller.setOpenRouterModel(
+                        'openai/gpt-4o-mini'),
+                  ),
+                  _OpenRouterQuickPickChip(
+                    modelId: 'meta-llama/llama-3.1-8b-instruct:free',
+                    label: 'Llama 3.1 8B Free',
+                    tag: 'Free Tier',
+                    tagColor: Colors.green,
+                    isDark: isDark,
+                    isSelected: controller.openRouterModelController.text.trim() ==
+                        'meta-llama/llama-3.1-8b-instruct:free',
+                    onTap: () => controller.setOpenRouterModel(
+                        'meta-llama/llama-3.1-8b-instruct:free'),
+                  ),
+                ],
+              ),
             ],
           );
         },
@@ -1457,12 +1534,12 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off_rounded,
-                  size: 18, color: Colors.amber),
+              const Icon(Icons.info_outline_rounded,
+                  size: 18, color: Colors.blue),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'No models loaded yet. Paste your API key above and click "Validate & Fetch" to discover available models.',
+                  'Configured model: ${controller.openRouterModelController.text.isNotEmpty ? controller.openRouterModelController.text : "meta-llama/llama-3.3-70b-instruct"}. Optionally click "Validate & Fetch" above to browse all 300+ models from OpenRouter.',
                   style: TextStyle(fontSize: 12.5, color: secondaryTextColor),
                 ),
               ),
@@ -1623,8 +1700,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           }).toList(),
           onChanged: (val) {
             if (val != null) {
-              controller.selectedModel.value = val;
-              controller.inferenceTestSuccess.value = null;
+              controller.setOpenRouterModel(val);
             }
           },
         ),
@@ -1980,53 +2056,76 @@ Widget _buildTextInput(
 }
 
 class _QuickDownloadChip extends StatelessWidget {
+  final String tier;
   final String name;
+  final String modelTag;
   final String tag;
+  final Color tierColor;
   final bool isDark;
   final VoidCallback onTap;
 
   const _QuickDownloadChip({
+    required this.tier,
     required this.name,
+    required this.modelTag,
     required this.tag,
+    required this.tierColor,
     required this.isDark,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+    return Tooltip(
+      message: 'Download $name ($modelTag) via Ollama',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.add_circle_outline_rounded,
-                size: 14, color: Colors.teal),
-            const SizedBox(width: 6),
-            Text(
-              name,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              tag,
-              style: TextStyle(
-                fontSize: 11,
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tierColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  tier,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: tierColor,
+                  ),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                name,
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                tag,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2183,6 +2282,83 @@ class _ProviderOptionCard extends StatelessWidget {
                 ),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpenRouterQuickPickChip extends StatelessWidget {
+  final String modelId;
+  final String label;
+  final String tag;
+  final Color tagColor;
+  final bool isDark;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _OpenRouterQuickPickChip({
+    required this.modelId,
+    required this.label,
+    required this.tag,
+    required this.tagColor,
+    required this.isDark,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Select $label ($modelId)',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? (isDark
+                    ? tagColor.withValues(alpha: 0.2)
+                    : tagColor.withValues(alpha: 0.12))
+                : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            border: Border.all(
+              color: isSelected
+                  ? tagColor
+                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              width: isSelected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tagColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  tag,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: tagColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected ? tagColor : null,
+                ),
               ),
             ],
           ),

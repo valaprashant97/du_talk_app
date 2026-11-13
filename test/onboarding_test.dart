@@ -927,5 +927,134 @@ void main() {
       expect(find.text('Start Practicing'), findsOneWidget);
       expect(find.text('Back'), findsOneWidget);
     });
+
+    testWidgets(
+        'Step 3: Ollama shows PC tier recommended models (Low-end Qwen3.5 4B, Mid-range Qwen3.5 9B, High-end Qwen3.5 27B)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
+      controller.currentStep.value = 2; // Step 3: AI Provider
+      controller.selectedAiProvider.value = AiProvider.ollama;
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step3AiProvider()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tier badges
+      expect(find.text('Low-end PC'), findsOneWidget);
+      expect(find.text('Mid-range PC'), findsOneWidget);
+      expect(find.text('High-end PC'), findsOneWidget);
+
+      // Model names
+      expect(find.text('Qwen3.5 4B'), findsOneWidget);
+      expect(find.text('Qwen3.5 9B'), findsOneWidget);
+      expect(find.text('Qwen3.5 27B'), findsOneWidget);
+
+      // Previous models should no longer be in the chips
+      expect(find.text('llama3.2:1b'), findsNothing);
+      expect(find.text('qwen2.5:3b'), findsNothing);
+      expect(find.text('mistral:7b'), findsNothing);
+
+      // Section 3 subtitle swapped to "Recommended Conversational Models for DuTalk:"
+      // and redundant subtitle removed
+      expect(find.text('Choose a recommended model below or enter any model from the official Ollama library.'), findsNothing);
+      expect(find.text('Recommended Conversational Models for DuTalk:'), findsOneWidget);
+
+      // Add circle icon (+) removed from chips
+      expect(find.byIcon(Icons.add_circle_outline_rounded), findsNothing);
+
+      // Footer requirement message removed from bottom bar
+      expect(find.text('Please run and pass the Model Inference Test to verify your setup.'), findsNothing);
+    });
+
+    test('OllamaModelDetails summaryLabel outputs only name and formatted size without param size or quantization', () {
+      const model = OllamaModelDetails(
+        name: 'gemma3:1b',
+        sizeBytes: 806354944, // 769 MB
+        parameterSize: '999.89M',
+        quantizationLevel: 'Q4_K_M',
+      );
+
+      expect(model.summaryLabel, equals('gemma3:1b (769 MB)'));
+      expect(model.summaryLabel.contains('999.89M'), isFalse);
+      expect(model.summaryLabel.contains('Q4_K_M'), isFalse);
+    });
+
+    testWidgets(
+        'Step 3: OpenRouter requires both API key and model name, supports quick-pick chips',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final controller = OnboardingController();
+      Get.put(controller);
+      if (controller.restoreProgressFuture != null) {
+        final f = controller.restoreProgressFuture;
+        if (f != null) await tester.runAsync(() => f);
+      }
+      controller.currentStep.value = 2; // Step 3: AI Provider
+      controller.setProvider(AiProvider.openRouter);
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const Scaffold(body: Step3AiProvider()),
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Step 1: Provider Selection Header is present
+      expect(find.text('Choose Your AI Intelligence Provider'), findsOneWidget);
+
+      // Step 2: OpenRouter account guide
+      expect(find.text('Create an OpenRouter Account & Get API Key'), findsOneWidget);
+
+      // Step 3 header in OpenRouter wizard
+      expect(find.text('Configure API Key & Model Name'), findsOneWidget);
+
+      // Model name text field with default model
+      expect(find.text('meta-llama/llama-3.3-70b-instruct'), findsWidgets);
+      expect(controller.openRouterModelController.text,
+          equals('meta-llama/llama-3.3-70b-instruct'));
+
+      // Recommended quick-pick chips are present
+      expect(find.text('Llama 3.3 70B'), findsOneWidget);
+      expect(find.text('DeepSeek V3'), findsOneWidget);
+      expect(find.text('Gemini 2.0 Flash'), findsOneWidget);
+      expect(find.text('GPT-4o Mini'), findsOneWidget);
+      expect(find.text('Llama 3.1 8B Free'), findsOneWidget);
+
+      // Ensure visible and tap on Gemini 2.0 Flash chip
+      await tester.ensureVisible(find.text('Gemini 2.0 Flash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gemini 2.0 Flash'));
+      await tester.pumpAndSettle();
+
+      expect(controller.openRouterModelController.text,
+          equals('google/gemini-2.0-flash-001'));
+      expect(controller.selectedModel.value,
+          equals('google/gemini-2.0-flash-001'));
+
+      // Empty model triggers missing requirement message
+      controller.openRouterApiKeyController.text = 'sk-or-v1-abcdef1234567890';
+      controller.openRouterModelController.clear();
+      expect(controller.missingAiRequirementMessage,
+          contains('OpenRouter model name is required'));
+    });
   });
 }

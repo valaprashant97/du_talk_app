@@ -53,10 +53,12 @@ enum AiProvider {
     switch (this) {
       case AiProvider.ollama:
         return const [
+          'qwen3.5:4b',
+          'qwen3.5:9b',
+          'qwen3.5:27b',
           'llama3.2',
           'llama3.1',
           'mistral',
-          'qwen2.5-coder',
           'deepseek-r1',
           'phi3',
           'gemma2',
