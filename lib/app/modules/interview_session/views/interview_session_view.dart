@@ -199,9 +199,7 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
 
                         final marqueeText = sessionCtrl != null
                             ? sessionCtrl.selectedModulesMarqueeText
-                            : (isEnglish
-                                ? 'Daily Life • Friendly • English • Correct Important Mistakes • Normal Conversation • Intermediate'
-                                : 'Software Engineer • Technical • B.Tech (CSE) • Flutter, Dart • Intermediate');
+                            : ('Module Not Selected');
 
                         final defaultRole = isEnglish ? 'English Conversation' : 'Mock Interview';
                         final activeRole = controller.interviewerRole.value.isNotEmpty
