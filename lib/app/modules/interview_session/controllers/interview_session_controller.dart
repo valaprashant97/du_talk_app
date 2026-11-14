@@ -35,52 +35,9 @@ class InterviewSessionController extends GetxController {
 
   Timer? _timer;
 
-  // --- Dynamic Live Transcript Messages ---
-  bool get _isTestEnv => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
-  static const List<TranscriptMessage> _testSeedMessages = [
-    TranscriptMessage(
-      id: '1',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text:
-          'Hello! Welcome to your technical interview for the Senior Flutter Developer position. Let\'s start with your architectural experience. What design patterns do you usually prefer in complex Flutter apps?',
-      timestamp: '10:21 AM',
-    ),
-    TranscriptMessage(
-      id: '2',
-      isAi: false,
-      senderName: 'You',
-      text:
-          'Hi! Thanks for having me. I usually advocate for Clean Architecture combined with BLoC or GetX depending on project scale. We strictly separate the domain, data, and presentation layers to maintain testability and modularity.',
-      timestamp: '10:22 AM',
-    ),
-    TranscriptMessage(
-      id: '3',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text:
-          'That makes complete sense. How do you approach asynchronous error handling and state propagation across those distinct layers?',
-      timestamp: '10:23 AM',
-    ),
-    TranscriptMessage(
-      id: '4',
-      isAi: false,
-      senderName: 'You',
-      text:
-          'In the domain layer, we return Either types or custom Result objects from functional programming. That way, failures are treated as first-class return types rather than uncaught exceptions.',
-      timestamp: '10:23 AM',
-    ),
-    TranscriptMessage(
-      id: '5',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text:
-          'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?',
-      timestamp: '10:24 AM',
-    ),
-  ];
+  // Transcript messages come only from the active session or persisted data.
   late final RxList<TranscriptMessage> transcriptMessages =
-      (<TranscriptMessage>[if (_isTestEnv) ..._testSeedMessages]).obs;
+      <TranscriptMessage>[].obs;
 
   // --- Dynamic Question & Role State ---
   final RxString currentQuestionText = ''.obs;
@@ -118,7 +75,7 @@ class InterviewSessionController extends GetxController {
       initNewSession();
     } else {
       _loadTranscriptsFromDbIfAvailable();
-      if (!_isTestEnv && transcriptMessages.isEmpty) {
+      if (transcriptMessages.isEmpty) {
         initNewSession();
       } else {
         _initRoleAndQuestionDefaults();
@@ -139,11 +96,7 @@ class InterviewSessionController extends GetxController {
         : 'Mock Interview';
 
     totalQuestions.value = isEnglish ? 10 : 8;
-    currentQuestionText.value = latestAiQuestion.isNotEmpty
-        ? latestAiQuestion
-        : (isEnglish
-              ? 'Could you describe a challenging situation you faced recently, how you resolved it, and what you learned from the experience?'
-              : 'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?');
+    currentQuestionText.value = latestAiQuestion;
     final aiCount = transcriptMessages.where((m) => m.isAi).length;
     questionNumber.value = math.max(1, aiCount);
   }
@@ -176,36 +129,30 @@ class InterviewSessionController extends GetxController {
     final isEnglish =
         sessionCtrl?.selectedModule.value == PracticeModule.englishConversation;
 
-    final fallbackInitialQuestion = isEnglish
-        ? 'Hello! Welcome to our English conversation session. How has your day been going so far? Could you introduce yourself and tell me what you did today?'
-        : 'Hello! Welcome to your technical interview for the ${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} position. To begin, could you introduce yourself and describe a significant project you have built?';
-
     isAiGenerating.value = true;
     questionErrorMessage.value = '';
 
     try {
-      final openingQuestion =
-          await (ai?.generateInitialQuestion(
-                module:
-                    sessionCtrl?.selectedModule.value ??
-                    PracticeModule.mockInterview,
-                role: sessionCtrl?.targetJobRole.value,
-                topic: sessionCtrl?.selectedTopic.value,
-                difficulty: isEnglish
-                    ? (sessionCtrl?.englishDifficulty.value ??
-                          DifficultyLevel.intermediate)
-                    : (sessionCtrl?.mockDifficulty.value ??
-                          DifficultyLevel.intermediate),
-                interviewType: sessionCtrl?.selectedInterviewType.value,
-                technicalSkills:
-                    sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
-                softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
-                targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
-                education: sessionCtrl?.selectedEducation.value,
-                personality: sessionCtrl?.selectedPersonality.value.label,
-                dialect: sessionCtrl?.selectedDialect.value.label,
-              ) ??
-              Future.value(fallbackInitialQuestion));
+      final aiService = ai;
+      if (aiService == null || !aiService.isConfigured) {
+        throw StateError('AI service is not configured. Configure an AI provider in Settings.');
+      }
+
+      final openingQuestion = await aiService.generateInitialQuestion(
+        module: sessionCtrl?.selectedModule.value ?? PracticeModule.mockInterview,
+        role: sessionCtrl?.targetJobRole.value,
+        topic: sessionCtrl?.selectedTopic.value,
+        difficulty: isEnglish
+            ? (sessionCtrl?.englishDifficulty.value ?? DifficultyLevel.intermediate)
+            : (sessionCtrl?.mockDifficulty.value ?? DifficultyLevel.intermediate),
+        interviewType: sessionCtrl?.selectedInterviewType.value,
+        technicalSkills: sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+        softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+        targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+        education: sessionCtrl?.selectedEducation.value,
+        personality: sessionCtrl?.selectedPersonality.value.label,
+        dialect: sessionCtrl?.selectedDialect.value.label,
+      );
 
       if (openingQuestion.trim().isEmpty) {
         throw Exception('Received empty question from AI.');
@@ -224,7 +171,7 @@ class InterviewSessionController extends GetxController {
     } catch (e) {
       debugPrint('[InterviewSessionController] Note generating initial question: $e');
       questionErrorMessage.value =
-          'Could not generate initial question. Please check your connection and retry.';
+      'Could not generate initial question. Please check your connection and retry.';
     } finally {
       isAiGenerating.value = false;
     }
@@ -245,11 +192,6 @@ class InterviewSessionController extends GetxController {
   }
 
   Future<void> _loadTranscriptsFromDbIfAvailable() async {
-    if (!kIsWeb &&
-        Platform.environment.containsKey('FLUTTER_TEST') &&
-        !AppDatabase.instance.isInitialized) {
-      return;
-    }
     final args = Get.arguments;
     String? sessionId;
     if (args is Map && args['sessionId'] != null) {
@@ -489,7 +431,7 @@ class InterviewSessionController extends GetxController {
       debugPrint('[InterviewSessionController] Error generating AI question: $e');
       _lastFailedUserMessage = trimmed;
       questionErrorMessage.value =
-          'Failed to generate response. Please check your connection and retry.';
+      'Failed to generate response. Please check your connection and retry.';
     } finally {
       isAiGenerating.value = false;
     }
@@ -544,11 +486,6 @@ class InterviewSessionController extends GetxController {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'To use offline Whisper STT for Hindi, English, and Gujarati, download the multilingual Whisper Base model (~142 MB).',
-                style: TextStyle(fontSize: 13.5, height: 1.4),
-              ),
-              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -617,109 +554,29 @@ class InterviewSessionController extends GetxController {
   }
 
   Future<String> _generateAiResponseWithFallback(String transcribedText) async {
-    if (ai != null && ai!.isConfigured) {
-      try {
-        isAiGenerating.value = true;
-        final reply = await ai!.generateSessionReply(
-          userInput: transcribedText,
-          transcriptHistory: transcriptMessages,
-          sessionController: Get.isRegistered<SessionController>()
-              ? Get.find<SessionController>()
-              : null,
-          detectedLanguageCode: stt?.detectedLanguage.value.code,
-        );
-        if (reply.trim().isNotEmpty) {
-          return reply.trim();
-        }
-      } catch (e) {
-        debugPrint('[InterviewSessionController] AI generation error: $e');
-        final errorMsg = ai?.lastErrorMessage.value ?? e.toString();
-        if (Get.overlayContext != null) {
-          Get.snackbar(
-            'AI Notice',
-            'Using offline fallback. Note: $errorMsg',
-            snackPosition: SnackPosition.BOTTOM,
-            duration: const Duration(seconds: 4),
-          );
-        }
-      } finally {
-        isAiGenerating.value = false;
-      }
+    final aiService = ai;
+    if (aiService == null || !aiService.isConfigured) {
+      throw StateError(
+        'AI service is not configured. Configure an AI provider in Settings.',
+      );
     }
-    return _generateAiFollowUpResponse(transcribedText);
-  }
 
-  /// Context-aware AI interviewer follow-up generation matching the detected language
-  String _generateAiFollowUpResponse(String userInput) {
-    final lang = (stt?.selectedLanguage.value.isAuto == true)
-        ? (stt?.detectedLanguage.value ??
-              stt?.detectLanguage(userInput) ??
-              WhisperLanguage.english)
-        : (stt?.selectedLanguage.value ?? WhisperLanguage.english);
-    final isEnglishSession =
-        Get.isRegistered<SessionController>() &&
-        Get.find<SessionController>().selectedModule.value ==
-            PracticeModule.englishConversation;
-
-    final lower = userInput.trim().toLowerCase();
-    final isGreeting = RegExp(
-      r"""(^(hi|hello|hey|hey there|good morning|good evening|good afternoon|howdy)\b)|(\b(my name is|i am|i'm|myself)\b)""",
-    ).hasMatch(lower);
-
-    if (lang == WhisperLanguage.hindi) {
-      if (isGreeting) {
-        return isEnglishSession
-            ? 'नमस्ते! बातचीत सत्र में आपका स्वागत है। आप कैसे हैं? कृपया अपना परिचय दें।'
-            : 'नमस्ते! साक्षात्कार में आपका स्वागत है। कृपया अपना परिचय दें और अपने तकनीकी अनुभव के बारे में बताएं।';
+    try {
+      final reply = await aiService.generateSessionReply(
+        userInput: transcribedText,
+        transcriptHistory: transcriptMessages,
+        sessionController: Get.isRegistered<SessionController>()
+            ? Get.find<SessionController>()
+            : null,
+        detectedLanguageCode: stt?.detectedLanguage.value.code,
+      );
+      if (reply.trim().isEmpty) {
+        throw StateError('AI provider returned an empty response.');
       }
-      if (isEnglishSession) {
-        return 'आपने अपने विचार बहुत अच्छे से व्यक्त किए। साक्षात्कार में इसे थोड़ा और औपचारिक शब्दों में कहना बेहतर रहेगा। क्या आप बता सकते हैं कि इस स्थिति में आपने क्या निर्णय लिया था?';
-      }
-      return 'बहुत बढ़िया उत्तर! आपने मुख्य बिंदुओं को सही ढंग से समझाया। क्या आप इस समाधान की परफॉरमेंस और एरर हैंडलिंग के बारे में थोड़ा और विस्तार से बता सकते हैं?';
-    } else if (lang == WhisperLanguage.gujarati) {
-      if (isGreeting) {
-        return isEnglishSession
-            ? 'નમસ્તે! વાતચીત સત્રમાં આપનું સ્વાગત છે. તમારો પરિચય આપો અને તમારા દિવસ વિશે જણાવો.'
-            : 'નમસ્તે! ઇન્ટરવ્યુમાં આપનું સ્વાગત છે. કૃપા કરીને તમારો પરિચય આપો અને તમારા પ્રોજેક્ટ વિશે જણાવો.';
-      }
-      if (isEnglishSession) {
-        return 'ખૂબ સરસ પ્રયાસ! તમારા વિચારો સ્પષ્ટ છે. હવે આ વિષય પર તમારી અંગ્રેજી અભિવ્યક્તિને વધારે પ્રવાહી બનાવવા આગળ વધો. આ અંગે તમારો આગળનો વિચાર શું છે?';
-      }
-      return 'સરસ ઉત્તર! તમે આર્કિટેક્ચરનું વર્ણન સારું કર્યું. શું તમે સમજાવી શકો કે આમાં સ્ટેટ મેનેજમેન્ટ અને નેટવર્ક કેશિંગ કેવી રીતે ગોઠવશો?';
-    } else {
-      if (isGreeting) {
-        final nameMatch = RegExp(r"""(?:my name is|i am|i'm|myself)\s+([a-zA-Z]+)""", caseSensitive: false).firstMatch(userInput);
-        final candidateName = nameMatch?.group(1);
-        final greetingPrefix = candidateName != null ? 'Hello $candidateName!' : 'Hello!';
-
-        return isEnglishSession
-            ? '$greetingPrefix Great to connect with you. How has your day been going so far? Could you share a bit about yourself and what you enjoy doing?'
-            : '$greetingPrefix Welcome to your interview session. To start off, could you please walk me through your technical background, experience with Flutter and Dart, and key architectural patterns you employ?';
-      }
-      if (isEnglishSession) {
-        final convoQuestions = [
-          'That was articulate and well-phrased. Good pacing and sentence construction. Building on that, how would you articulate the impact of that experience on your daily workflow?',
-          'I appreciate you sharing that! What are some of your favorite hobbies or activities that you look forward to during the week?',
-          'That is very interesting! When you encounter unexpected changes or challenges in your daily routine, how do you typically adapt?',
-          'Very thoughtful. Could you tell me about a person or a book that has recently inspired you or taught you something new?',
-          'You expressed that very clearly. Looking ahead, what is an exciting goal or personal project you hope to accomplish this year?',
-        ];
-        final idx = (questionNumber.value - 1).clamp(
-          0,
-          convoQuestions.length - 1,
-        );
-        return convoQuestions[idx];
-      }
-      final techQuestions = [
-        'Great response! You clearly understand the core architectural mechanics. Following up on that, how do you handle asynchronous boundary exceptions and lifecycle disposal in production?',
-        'Understood. When managing complex application state, how do you structure data flow between your presentation, domain, and data layers to keep components testable?',
-        'Good point. How do you identify and mitigate runtime performance bottlenecks such as frame drops, heavy widget rebuilds, or memory leaks?',
-        'That makes sense. In an offline-first architecture, what strategies do you employ for local persistence, data synchronization, and conflict resolution?',
-        'Very thorough. Could you discuss how you design automated unit and integration tests for critical business logic and network error boundaries?',
-        'Thank you for elaborating. Reflecting on your past projects, what was one of the most challenging architectural trade-offs you had to make, and what did you learn?',
-      ];
-      final idx = (questionNumber.value - 1).clamp(0, techQuestions.length - 1);
-      return techQuestions[idx];
+      return reply.trim();
+    } catch (e) {
+      debugPrint('[InterviewSessionController] AI generation error: $e');
+      rethrow;
     }
   }
 
@@ -767,7 +624,7 @@ class InterviewSessionController extends GetxController {
       if (Get.key.currentState != null) {
         if (Get.currentRoute == AppRoutes.interviewSession) {
           Get.until(
-            (route) => route.settings.name == AppRoutes.home || route.isFirst,
+                (route) => route.settings.name == AppRoutes.home || route.isFirst,
           );
         } else if (Get.key.currentState!.canPop()) {
           Get.back();
@@ -847,7 +704,7 @@ class InterviewSessionController extends GetxController {
 
       final isEnglish =
           sessionCtrl?.selectedModule.value ==
-          PracticeModule.englishConversation;
+              PracticeModule.englishConversation;
 
       final title = isEnglish
           ? (sessionCtrl?.selectedTopic.value ?? 'Daily English Practice')
@@ -867,12 +724,12 @@ class InterviewSessionController extends GetxController {
             topic: sessionCtrl?.selectedTopic.value,
             difficulty: isEnglish
                 ? (sessionCtrl?.englishDifficulty.value ??
-                      DifficultyLevel.intermediate)
+                DifficultyLevel.intermediate)
                 : (sessionCtrl?.mockDifficulty.value ??
-                      DifficultyLevel.intermediate),
+                DifficultyLevel.intermediate),
             interviewType: sessionCtrl?.selectedInterviewType.value,
             technicalSkills:
-                sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+            sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
             softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
             targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
             education: sessionCtrl?.selectedEducation.value,
@@ -890,12 +747,12 @@ class InterviewSessionController extends GetxController {
         topic: sessionCtrl?.selectedTopic.value,
         difficulty: isEnglish
             ? (sessionCtrl?.englishDifficulty.value ??
-                  DifficultyLevel.intermediate)
+            DifficultyLevel.intermediate)
             : (sessionCtrl?.mockDifficulty.value ??
-                  DifficultyLevel.intermediate),
+            DifficultyLevel.intermediate),
         interviewType: sessionCtrl?.selectedInterviewType.value,
         technicalSkills:
-            sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+        sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
         softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
         targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
         education: sessionCtrl?.selectedEducation.value,
@@ -985,14 +842,9 @@ class InterviewSessionController extends GetxController {
   }
 
   Future<void> _persistCompleteSession(
-    ChatSessionItem session,
-    SessionEvaluationResult evaluation,
-  ) async {
-    if (!kIsWeb &&
-        Platform.environment.containsKey('FLUTTER_TEST') &&
-        !AppDatabase.instance.isInitialized) {
-      return;
-    }
+      ChatSessionItem session,
+      SessionEvaluationResult evaluation,
+      ) async {
     try {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
@@ -1000,13 +852,13 @@ class InterviewSessionController extends GetxController {
       final metricItems = evaluation.metrics
           .map(
             (m) => SessionMetricItem(
-              sessionId: session.id,
-              title: m.title,
-              score: m.score,
-              iconCodePoint: m.icon.codePoint,
-              status: m.status,
-            ),
-          )
+          sessionId: session.id,
+          title: m.title,
+          score: m.score,
+          iconCodePoint: m.icon.codePoint,
+          status: m.status,
+        ),
+      )
           .toList();
 
       if (Get.isRegistered<AppDatabaseService>()) {
@@ -1031,11 +883,6 @@ class InterviewSessionController extends GetxController {
   }
 
   Future<void> _persistTranscripts(String sessionId) async {
-    if (!kIsWeb &&
-        Platform.environment.containsKey('FLUTTER_TEST') &&
-        !AppDatabase.instance.isInitialized) {
-      return;
-    }
     try {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
