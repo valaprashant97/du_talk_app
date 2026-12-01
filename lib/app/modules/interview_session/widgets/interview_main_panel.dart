@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../services/tts_service.dart';
-import '../../../services/whisper_stt_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
@@ -19,12 +18,6 @@ class InterviewMainPanel extends StatefulWidget {
   final String? elapsedTimeText;
   final bool isListening;
   final bool isTranscribing;
-  final WhisperLanguage selectedLanguage;
-  final ValueChanged<WhisperLanguage>? onLanguageChanged;
-  final bool isModelReady;
-  final bool isDownloadingModel;
-  final double downloadProgress;
-  final VoidCallback? onDownloadModel;
   final ValueChanged<bool>? onMicToggle;
 
   const InterviewMainPanel({
@@ -40,12 +33,6 @@ class InterviewMainPanel extends StatefulWidget {
     this.elapsedTimeText,
     this.isListening = false,
     this.isTranscribing = false,
-    this.selectedLanguage = WhisperLanguage.auto,
-    this.onLanguageChanged,
-    this.isModelReady = false,
-    this.isDownloadingModel = false,
-    this.downloadProgress = 0.0,
-    this.onDownloadModel,
     this.onMicToggle,
   });
 
@@ -383,48 +370,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color primaryTextColor,
     Color secondaryTextColor,
   ) {
-    if (widget.isDownloadingModel) {
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        decoration: BoxDecoration(
-          color: (isDark ? AppColors.primaryLight : AppColors.primary)
-              .withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-          border: Border.all(
-            color: (isDark ? AppColors.primaryLight : AppColors.primary)
-                .withValues(alpha: 0.4),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 13,
-              height: 13,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: widget.downloadProgress > 0
-                    ? widget.downloadProgress
-                    : null,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  isDark ? AppColors.primaryLight : AppColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'Downloading Whisper model (${(widget.downloadProgress * 100).toInt()}%)...',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.primaryLight : AppColors.primary,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
     if (widget.isTranscribing) {
       final transcribingColor = isDark
           ? AppColors.primaryLight
@@ -495,12 +440,15 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
           ] else ...[
             Icon(Icons.mic_none_rounded, size: 16, color: secondaryTextColor),
             const SizedBox(width: 8),
-            Text(
-              'Microphone ready — Tap to speak',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: secondaryTextColor,
+            Flexible(
+              child: Text(
+                'Voice Typing (Win + H) ready — Tap to speak',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: secondaryTextColor,
+                ),
               ),
             ),
           ],
@@ -615,7 +563,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       children: [
         Text(
           _isListening
-              ? 'Speaking... Click the stop button when you finish your answer.'
+              ? 'Windows Voice Typing active — speak now, then press Enter or click Stop.'
               : 'Click the microphone to start answering. Speak clearly and take your time.',
           textAlign: TextAlign.center,
           style: TextStyle(

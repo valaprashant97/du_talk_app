@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/widgets/app_progress_dialog.dart';
@@ -22,7 +21,7 @@ import '../../session/controllers/session_controller.dart';
 import '../../../services/ai_service.dart';
 import '../../../services/transcript_evaluator.dart';
 import '../../../services/tts_service.dart';
-import '../../../services/whisper_stt_service.dart';
+import '../../../services/windows_voice_typing_service.dart';
 
 class InterviewSessionController extends GetxController {
   final RxBool isListening = false.obs;
@@ -47,6 +46,9 @@ class InterviewSessionController extends GetxController {
   final RxInt totalQuestions = 8.obs;
   final RxString interviewerRole = 'Mock Interview'.obs;
   final TextEditingController textInputController = TextEditingController();
+  final FocusNode textInputFocusNode = FocusNode(
+    debugLabel: 'InterviewAnswerInput',
+  );
   bool _isTextInputDisposed = false;
 
   String get latestAiQuestion {
@@ -58,17 +60,12 @@ class InterviewSessionController extends GetxController {
     return '';
   }
 
-  // Stt Service accessor
-  WhisperSttService? get stt =>
-      Get.isRegistered<WhisperSttService>() ? WhisperSttService.to : null;
-
   AiService? get ai => Get.isRegistered<AiService>() ? AiService.to : null;
   final RxBool isAiGenerating = false.obs;
 
   @override
   void onInit() {
     super.onInit();
-    _syncLanguageWithSessionSettings();
 
     final args = Get.arguments;
     if (args is Map && args['isNewSession'] == true) {
@@ -223,12 +220,6 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  void _syncLanguageWithSessionSettings() {
-    // Default to automatic language detection so the spoken language
-    // (Hindi, English, or Gujarati) is detected without manual selection.
-    stt?.setLanguage(WhisperLanguage.auto);
-  }
-
   void startSession() {
     sessionStartTime.value = DateTime.now();
     sessionEndTime.value = null;
@@ -248,10 +239,7 @@ class InterviewSessionController extends GetxController {
     isPaused.value = true;
     _timer?.cancel();
     stopSpeech();
-    if (stt != null && stt!.sttState.value.isRecording) {
-      stt!.cancelRecording();
-      isListening.value = false;
-    }
+    isListening.value = false;
   }
 
   void resumeSession() {
@@ -273,7 +261,7 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  /// Toggle microphone recording and trigger offline Whisper Base transcription
+  /// Toggle microphone recording
   Future<void> toggleListening([bool? listening]) async {
     final target = listening ?? !isListening.value;
     isListening.value = target;
@@ -290,7 +278,7 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  /// Start recording voice input with Whisper Base STT
+  /// Start Windows built-in Voice Typing (Win + H) into the answer input field
   Future<void> startListening() async {
     stopSpeech();
 
@@ -299,11 +287,11 @@ class InterviewSessionController extends GetxController {
       return;
     }
 
-    if (stt == null) {
+    if (!WindowsVoiceTypingService.isSupported) {
       isListening.value = false;
       Get.snackbar(
-        'Speech Recognition Unavailable',
-        'Whisper STT Service is not initialized.',
+        'Voice Typing Unavailable',
+        'Windows Voice Typing (Win + H) is only available on Windows.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.black87,
         colorText: Colors.white,
@@ -311,42 +299,19 @@ class InterviewSessionController extends GetxController {
       return;
     }
 
-    try {
-      final status = await Permission.microphone.request();
-      if (status.isDenied || status.isPermanentlyDenied) {
-        isListening.value = false;
-        Get.snackbar(
-          'Microphone Permission Required',
-          'Please grant microphone permission in system settings to use voice input.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.black87,
-          colorText: Colors.white,
-        );
-        return;
-      }
-    } catch (e) {
-      debugPrint('[InterviewSessionController] Permission check note: $e');
+    if (!_isTextInputDisposed) {
+      textInputFocusNode.requestFocus();
     }
+    await Future.delayed(const Duration(milliseconds: 60));
 
-    // Check if the offline model is loaded
-    if (!stt!.isModelReady.value) {
-      final isReady = await stt!.checkModelStatus();
-      if (!isReady) {
-        isListening.value = false;
-        _showModelDownloadDialog();
-        return;
-      }
-    }
-
-    final started = await stt!.startRecording();
-    if (started) {
+    final triggered = await WindowsVoiceTypingService.triggerVoiceTyping();
+    if (triggered) {
       isListening.value = true;
     } else {
       isListening.value = false;
-      final error = stt!.errorMessage.value ?? 'Could not start microphone.';
       Get.snackbar(
-        'Microphone Error',
-        error,
+        'Voice Typing Unavailable',
+        'Could not launch Windows Voice Typing (Win + H).',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.black87,
         colorText: Colors.white,
@@ -354,32 +319,21 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  /// Stop recording and transcribe offline with Whisper Base
+  /// Stop Windows Voice Typing and submit any dictated answer
   Future<void> stopListeningAndTranscribe() async {
     isListening.value = false;
+    isTranscribing.value = false;
 
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
       return;
     }
 
-    if (stt == null) return;
+    if (WindowsVoiceTypingService.isSupported) {
+      await WindowsVoiceTypingService.triggerVoiceTyping();
+    }
 
-    isTranscribing.value = true;
-    final transcribedText = await stt!.stopAndTranscribe();
-    isTranscribing.value = false;
-
-    if (transcribedText != null && transcribedText.trim().isNotEmpty) {
-      await sendUserMessage(transcribedText);
-    } else {
-      final error = stt!.errorMessage.value;
-      if (error != null && error.isNotEmpty) {
-        Get.snackbar(
-          'Transcription Notice',
-          error,
-          snackPosition: SnackPosition.BOTTOM,
-          duration: const Duration(seconds: 3),
-        );
-      }
+    if (!_isTextInputDisposed && textInputController.text.trim().isNotEmpty) {
+      await sendUserMessage(textInputController.text);
     }
   }
 
@@ -388,6 +342,14 @@ class InterviewSessionController extends GetxController {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isAiGenerating.value) return;
 
+    if (isListening.value) {
+      isListening.value = false;
+      if (!kIsWeb &&
+          !Platform.environment.containsKey('FLUTTER_TEST') &&
+          WindowsVoiceTypingService.isSupported) {
+        unawaited(WindowsVoiceTypingService.triggerVoiceTyping());
+      }
+    }
     if (!_isTextInputDisposed) {
       textInputController.clear();
     }
@@ -437,122 +399,6 @@ class InterviewSessionController extends GetxController {
     }
   }
 
-  void setSttLanguage(WhisperLanguage language) {
-    stt?.setLanguage(language);
-  }
-
-  void downloadModel() {
-    _showModelDownloadDialog();
-  }
-
-  /// Shows offline model download dialog if ggml-base.bin is missing
-  void _showModelDownloadDialog() {
-    Get.dialog(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.download_for_offline_rounded, color: Colors.blueAccent),
-            SizedBox(width: 8),
-            Text(
-              'Offline Model Required',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        content: Obx(() {
-          final isDownloading = stt?.isDownloadingModel.value ?? false;
-          final progress = stt?.downloadProgress.value ?? 0.0;
-          final status = stt?.statusMessage.value ?? '';
-
-          if (isDownloading) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(status, style: const TextStyle(fontSize: 13)),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(value: progress > 0 ? progress : null),
-                const SizedBox(height: 8),
-                Text(
-                  '${(progress * 100).toStringAsFixed(1)}% complete',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-            );
-          }
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.offline_bolt_rounded,
-                      size: 18,
-                      color: Colors.blue,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '100% on-device inference. No internet needed after download.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.blue,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        }),
-        actions: [
-          TextButton(
-            onPressed: () {
-              stt?.cancelDownload();
-              Get.back();
-            },
-            child: const Text('Cancel'),
-          ),
-          Obx(() {
-            final isDownloading = stt?.isDownloadingModel.value ?? false;
-            if (isDownloading) {
-              return const SizedBox.shrink();
-            }
-            return ElevatedButton.icon(
-              onPressed: () async {
-                final success = await stt?.downloadModel();
-                if (success == true) {
-                  Get.back();
-                  Get.snackbar(
-                    'Model Ready',
-                    'Whisper Base loaded successfully! Speech recognition is ready offline.',
-                    snackPosition: SnackPosition.BOTTOM,
-                    backgroundColor: Colors.green.shade800,
-                    colorText: Colors.white,
-                  );
-                }
-              },
-              icon: const Icon(Icons.download_rounded, size: 16),
-              label: const Text('Download Model'),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
   Future<String> _generateAiResponseWithFallback(String transcribedText) async {
     final aiService = ai;
     if (aiService == null || !aiService.isConfigured) {
@@ -568,7 +414,6 @@ class InterviewSessionController extends GetxController {
         sessionController: Get.isRegistered<SessionController>()
             ? Get.find<SessionController>()
             : null,
-        detectedLanguageCode: stt?.detectedLanguage.value.code,
       );
       if (reply.trim().isEmpty) {
         throw StateError('AI provider returned an empty response.');
@@ -611,9 +456,6 @@ class InterviewSessionController extends GetxController {
     _timer?.cancel();
     isListening.value = false;
     isTranscribing.value = false;
-    if (stt != null && stt!.sttState.value.isRecording) {
-      stt!.cancelRecording();
-    }
     if (navigateToTab != null) {
       if (Get.isRegistered<HomeController>()) {
         HomeController.to.selectedTab.value = navigateToTab;
@@ -653,9 +495,6 @@ class InterviewSessionController extends GetxController {
     _timer?.cancel();
     isListening.value = false;
     isTranscribing.value = false;
-    if (stt != null && stt!.sttState.value.isRecording) {
-      stt!.cancelRecording();
-    }
     final now = DateTime.now();
     sessionEndTime.value = now;
 
@@ -902,12 +741,10 @@ class InterviewSessionController extends GetxController {
   void onClose() {
     stopSpeech();
     _timer?.cancel();
-    if (stt != null && stt!.sttState.value.isRecording) {
-      stt!.cancelRecording();
-    }
     if (!_isTextInputDisposed) {
       _isTextInputDisposed = true;
       textInputController.dispose();
+      textInputFocusNode.dispose();
     }
     super.onClose();
   }

@@ -7,7 +7,6 @@ import 'app/data/database/app_database.dart';
 import 'app/data/database/app_database_service.dart';
 import 'app/services/ai_service.dart';
 import 'app/services/tts_service.dart';
-import 'app/services/whisper_stt_service.dart';
 import 'app/core/constants/app_constants.dart';
 import 'app/core/theme/app_theme.dart';
 import 'app/routes/app_pages.dart';
@@ -50,10 +49,6 @@ void main() async {
   final ttsService = TtsService();
   Get.put<TtsService>(ttsService, permanent: true);
   await ttsService.init();
-
-  final whisperService = WhisperSttService();
-  Get.put<WhisperSttService>(whisperService, permanent: true);
-  await whisperService.init();
 
   runApp(const MyApp());
 }

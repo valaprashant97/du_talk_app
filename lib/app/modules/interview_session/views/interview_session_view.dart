@@ -11,7 +11,6 @@ import '../../home/widgets/desktop_sidebar.dart';
 import '../../session/controllers/session_controller.dart';
 import '../widgets/interview_main_panel.dart';
 import '../widgets/interview_transcript_panel.dart';
-import '../../../services/whisper_stt_service.dart';
 import '../../../services/tts_service.dart';
 
 class InterviewSessionView extends StatefulWidget {
@@ -237,15 +236,6 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                                       totalQuestions: controller.totalQuestions.value,
                                       isListening: controller.isListening.value,
                                       isTranscribing: controller.isTranscribing.value,
-                                      selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                          WhisperLanguage.auto,
-                                      onLanguageChanged: controller.setSttLanguage,
-                                      isModelReady: controller.stt?.isModelReady.value ?? false,
-                                      isDownloadingModel:
-                                          controller.stt?.isDownloadingModel.value ?? false,
-                                      downloadProgress:
-                                          controller.stt?.downloadProgress.value ?? 0.0,
-                                      onDownloadModel: controller.downloadModel,
                                       onMicToggle: controller.toggleListening,
                                     );
                                   },
@@ -263,6 +253,8 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                                       onCancelSession: controller.cancelSession,
                                       isGenerating: controller.isAiGenerating.value,
                                       onSendMessage: controller.sendUserMessage,
+                                      textController: controller.textInputController,
+                                      textFocusNode: controller.textInputFocusNode,
                                     ),
                                   ),
                                 ),
@@ -304,15 +296,6 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                                       totalQuestions: controller.totalQuestions.value,
                                       isListening: controller.isListening.value,
                                       isTranscribing: controller.isTranscribing.value,
-                                      selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                          WhisperLanguage.auto,
-                                      onLanguageChanged: controller.setSttLanguage,
-                                      isModelReady: controller.stt?.isModelReady.value ?? false,
-                                      isDownloadingModel:
-                                          controller.stt?.isDownloadingModel.value ?? false,
-                                      downloadProgress:
-                                          controller.stt?.downloadProgress.value ?? 0.0,
-                                      onDownloadModel: controller.downloadModel,
                                       onMicToggle: controller.toggleListening,
                                     );
                                   },
@@ -331,6 +314,8 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                                     onCancelSession: controller.cancelSession,
                                     isGenerating: controller.isAiGenerating.value,
                                     onSendMessage: controller.sendUserMessage,
+                                    textController: controller.textInputController,
+                                    textFocusNode: controller.textInputFocusNode,
                                   ),
                                 ),
                               ),

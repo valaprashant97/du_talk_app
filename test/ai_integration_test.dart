@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:du_talk_app/app/core/utils/secure_storage_util.dart';
@@ -8,6 +11,35 @@ import 'package:du_talk_app/app/services/ai_service.dart';
 import 'package:du_talk_app/app/modules/settings/controllers/settings_controller.dart';
 import 'package:du_talk_app/app/modules/session/controllers/session_controller.dart';
 import 'package:du_talk_app/app/modules/interview_session/controllers/interview_session_controller.dart';
+
+/// Test HTTP Adapter to mock network responses for Ollama and OpenRouter
+class TestHttpAdapter implements HttpClientAdapter {
+  final Future<ResponseBody> Function(RequestOptions options) handler;
+
+  TestHttpAdapter(this.handler);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  static ResponseBody json(dynamic data, int statusCode) {
+    return ResponseBody.fromString(
+      jsonEncode(data),
+      statusCode,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,17 +83,32 @@ void main() {
   group('AiProvider Enum Tests', () {
     test('AiProvider has correct defaults for Ollama and OpenRouter', () {
       expect(AiProvider.ollama.displayName, equals('Ollama'));
-      expect(AiProvider.ollama.defaultBaseUrl, equals('http://localhost:11434'));
+      expect(
+        AiProvider.ollama.defaultBaseUrl,
+        equals('http://localhost:11434'),
+      );
       expect(AiProvider.ollama.defaultModel, equals('llama3.2'));
       expect(AiProvider.ollama.requiresApiKey, isFalse);
       expect(AiProvider.ollama.recommendedModels, contains('llama3.2'));
 
       expect(AiProvider.openRouter.displayName, equals('OpenRouter'));
-      expect(AiProvider.openRouter.defaultBaseUrl, equals('https://openrouter.ai/api/v1'));
-      expect(AiProvider.openRouter.defaultModel, equals('google/gemma-4-26b-a4b-it:free'));
+      expect(
+        AiProvider.openRouter.defaultBaseUrl,
+        equals('https://openrouter.ai/api/v1'),
+      );
+      expect(
+        AiProvider.openRouter.defaultModel,
+        equals('google/gemma-4-26b-a4b-it:free'),
+      );
       expect(AiProvider.openRouter.requiresApiKey, isTrue);
-      expect(AiProvider.openRouter.recommendedModels, contains('google/gemma-4-26b-a4b-it:free'));
-      expect(AiProvider.openRouter.recommendedModels, contains('google/gemma-4-31b-it:free'));
+      expect(
+        AiProvider.openRouter.recommendedModels,
+        contains('google/gemma-4-26b-a4b-it:free'),
+      );
+      expect(
+        AiProvider.openRouter.recommendedModels,
+        contains('google/gemma-4-31b-it:free'),
+      );
     });
   });
 
@@ -77,26 +124,43 @@ void main() {
       expect(ai.isConfigured, isTrue);
     });
 
-    test('Switches active provider and validates configuration requirements', () {
-      final ai = AiService();
-      Get.put<AiService>(ai);
-      ai.initSync();
+    test(
+      'Switches active provider and validates configuration requirements',
+      () {
+        final ai = AiService();
+        Get.put<AiService>(ai);
+        ai.initSync();
 
-      ai.setActiveProvider(AiProvider.openRouter);
-      expect(ai.activeProvider.value, equals(AiProvider.openRouter));
-      // Without API key, OpenRouter is not configured
-      ai.setOpenRouterApiKey('');
-      expect(ai.isConfigured, isFalse);
+        ai.setActiveProvider(AiProvider.openRouter);
+        expect(ai.activeProvider.value, equals(AiProvider.openRouter));
+        // Without API key, OpenRouter is not configured
+        ai.setOpenRouterApiKey('');
+        expect(ai.isConfigured, isFalse);
 
-      ai.setOpenRouterApiKey('sk-or-test-key-12345');
-      expect(ai.isConfigured, isTrue);
-      expect(ai.currentApiKey, equals('sk-or-test-key-12345'));
-    });
+        ai.setOpenRouterApiKey('sk-or-test-key-12345');
+        expect(ai.isConfigured, isTrue);
+        expect(ai.currentApiKey, equals('sk-or-test-key-12345'));
+      },
+    );
 
     test('Tests connection in test environment returning success', () async {
       final ai = AiService();
       Get.put<AiService>(ai);
       ai.initSync();
+      ai.setDio(
+        Dio()
+          ..httpClientAdapter = TestHttpAdapter((options) async {
+            if (options.path.contains('/api/tags')) {
+              return TestHttpAdapter.json({
+                'models': [
+                  {'name': 'llama3.2'},
+                  {'name': 'mistral:latest'},
+                ],
+              }, 200);
+            }
+            return TestHttpAdapter.json({}, 404);
+          }),
+      );
 
       final result = await ai.testConnection();
       expect(result.isSuccess, isTrue);
@@ -107,52 +171,105 @@ void main() {
       final ai = AiService();
       Get.put<AiService>(ai);
       ai.initSync();
+      ai.setDio(
+        Dio()
+          ..httpClientAdapter = TestHttpAdapter((options) async {
+            if (options.path.contains('/api/tags')) {
+              return TestHttpAdapter.json({
+                'models': [
+                  {'name': 'llama3.2'},
+                  {'name': 'qwen3.5:4b'},
+                ],
+              }, 200);
+            }
+            return TestHttpAdapter.json({}, 404);
+          }),
+      );
 
       final models = await ai.fetchAvailableModels(provider: AiProvider.ollama);
       expect(models, isNotEmpty);
       expect(ai.availableOllamaModels, isNotEmpty);
+      expect(models, contains('llama3.2'));
     });
 
     test('Generates conversational response using active provider', () async {
       final ai = AiService();
       Get.put<AiService>(ai);
       ai.initSync();
+      ai.setDio(
+        Dio()
+          ..httpClientAdapter = TestHttpAdapter((options) async {
+            if (options.path.contains('/api/chat')) {
+              return TestHttpAdapter.json({
+                'message': {
+                  'role': 'assistant',
+                  'content':
+                      'Dependency injection allows decoupling of dependencies in Flutter.',
+                },
+              }, 200);
+            }
+            return TestHttpAdapter.json({}, 404);
+          }),
+      );
 
       final response = await ai.sendChatMessage(
         messages: [
-          {'role': 'user', 'content': 'Hello, how does dependency injection work in Flutter?'},
+          {
+            'role': 'user',
+            'content': 'Hello, how does dependency injection work in Flutter?',
+          },
         ],
         systemPrompt: 'You are an interviewer.',
       );
 
       expect(response, isNotEmpty);
+      expect(response, contains('Dependency injection'));
     });
 
-    test('Generates specialized session reply for Mock Interview and English practice', () async {
-      final ai = AiService();
-      Get.put<AiService>(ai);
-      ai.initSync();
+    test(
+      'Generates specialized session reply for Mock Interview and English practice',
+      () async {
+        final ai = AiService();
+        Get.put<AiService>(ai);
+        ai.initSync();
+        ai.setDio(
+          Dio()
+            ..httpClientAdapter = TestHttpAdapter((options) async {
+              if (options.path.contains('/api/chat')) {
+                return TestHttpAdapter.json({
+                  'message': {
+                    'role': 'assistant',
+                    'content':
+                        'Great approach. How do you handle state persistence with GetX?',
+                  },
+                }, 200);
+              }
+              return TestHttpAdapter.json({}, 404);
+            }),
+        );
 
-      final sessionCtrl = SessionController();
-      Get.put<SessionController>(sessionCtrl);
-      sessionCtrl.selectModule(PracticeModule.mockInterview);
+        final sessionCtrl = SessionController();
+        Get.put<SessionController>(sessionCtrl);
+        sessionCtrl.selectModule(PracticeModule.mockInterview);
 
-      final reply = await ai.generateSessionReply(
-        userInput: 'I prefer Clean Architecture with BLoC or GetX.',
-        transcriptHistory: [
-          const TranscriptMessage(
-            id: '1',
-            isAi: true,
-            senderName: 'DuTalk AI',
-            text: 'What design patterns do you use?',
-            timestamp: '10:00 AM',
-          ),
-        ],
-        sessionController: sessionCtrl,
-      );
+        final reply = await ai.generateSessionReply(
+          userInput: 'I prefer Clean Architecture with BLoC or GetX.',
+          transcriptHistory: [
+            const TranscriptMessage(
+              id: '1',
+              isAi: true,
+              senderName: 'DuTalk AI',
+              text: 'What design patterns do you use?',
+              timestamp: '10:00 AM',
+            ),
+          ],
+          sessionController: sessionCtrl,
+        );
 
-      expect(reply, isNotEmpty);
-    });
+        expect(reply, isNotEmpty);
+        expect(reply, contains('state persistence'));
+      },
+    );
   });
 
   group('SettingsController AI Management Tests', () {
@@ -165,12 +282,18 @@ void main() {
       Get.put<SettingsController>(settingsCtrl);
 
       expect(settingsCtrl.activeAiProvider.value, equals(AiProvider.ollama));
-      expect(settingsCtrl.ollamaBaseUrlController.text, equals('http://localhost:11434'));
+      expect(
+        settingsCtrl.ollamaBaseUrlController.text,
+        equals('http://localhost:11434'),
+      );
       expect(settingsCtrl.ollamaModelController.text, equals('llama3.2'));
 
       // Switch to OpenRouter
       settingsCtrl.setAiProvider(AiProvider.openRouter);
-      expect(settingsCtrl.activeAiProvider.value, equals(AiProvider.openRouter));
+      expect(
+        settingsCtrl.activeAiProvider.value,
+        equals(AiProvider.openRouter),
+      );
       expect(ai.activeProvider.value, equals(AiProvider.openRouter));
 
       // Enter API key
@@ -181,7 +304,10 @@ void main() {
       // Reset AI settings
       settingsCtrl.resetAiSettings();
       expect(settingsCtrl.activeAiProvider.value, equals(AiProvider.ollama));
-      expect(settingsCtrl.ollamaModelController.text, equals(AiProvider.ollama.defaultModel));
+      expect(
+        settingsCtrl.ollamaModelController.text,
+        equals(AiProvider.ollama.defaultModel),
+      );
     });
   });
 

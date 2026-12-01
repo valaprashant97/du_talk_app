@@ -9,8 +9,9 @@ import 'dart:io'
         ProcessStartMode,
         File;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart' show IconData, Icons;
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:path/path.dart' as p;
@@ -21,7 +22,7 @@ import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
 import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 import '../modules/session/controllers/session_controller.dart';
-import 'transcript_evaluator.dart';
+import 'transcript_evaluator.dart' show SessionEvaluationResult;
 
 /// Result returned from testing an AI Provider connection.
 class AiConnectionResult {
@@ -51,10 +52,7 @@ class AiConnectionResult {
   }
 
   factory AiConnectionResult.failure(String message) {
-    return AiConnectionResult(
-      isSuccess: false,
-      message: message,
-    );
+    return AiConnectionResult(isSuccess: false, message: message);
   }
 }
 
@@ -171,10 +169,7 @@ class ModelInferenceTestResult {
   }
 
   factory ModelInferenceTestResult.failure(String error) {
-    return ModelInferenceTestResult(
-      isSuccess: false,
-      errorMessage: error,
-    );
+    return ModelInferenceTestResult(isSuccess: false, errorMessage: error);
   }
 }
 
@@ -250,10 +245,10 @@ class AiVerificationResult {
   const AiVerificationResult.success({
     required this.providerName,
     required this.modelName,
-  })  : isAvailable = true,
-        failureReason = AiVerificationFailureReason.unknown,
-        errorMessage = null,
-        suggestion = null;
+  }) : isAvailable = true,
+       failureReason = AiVerificationFailureReason.unknown,
+       errorMessage = null,
+       suggestion = null;
 
   const AiVerificationResult.failure({
     required this.providerName,
@@ -270,14 +265,15 @@ class AiService extends GetxService {
   Dio _dio;
 
   AiService({Dio? customDio})
-      : _dio = customDio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 45),
-                sendTimeout: const Duration(seconds: 15),
-              ),
-            );
+    : _dio =
+          customDio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 45),
+              sendTimeout: const Duration(seconds: 15),
+            ),
+          );
 
   Dio get dio => _dio;
   void setDio(Dio d) => _dio = d;
@@ -393,10 +389,14 @@ class AiService extends GetxService {
 
       // Ollama
       final oUrl = _read<String>(_keyOllamaBaseUrl);
-      if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
+      if (oUrl != null && oUrl.isNotEmpty) {
+        ollamaBaseUrl.value = oUrl;
+      }
 
       final oModel = _read<String>(_keyOllamaModel);
-      if (oModel != null && oModel.isNotEmpty) ollamaModel.value = oModel;
+      if (oModel != null && oModel.isNotEmpty) {
+        ollamaModel.value = oModel;
+      }
 
       final oKeyEnc = _read<String>(_keyOllamaApiKeyEnc);
       if (oKeyEnc != null && oKeyEnc.isNotEmpty) {
@@ -405,10 +405,14 @@ class AiService extends GetxService {
 
       // OpenRouter
       final orUrl = _read<String>(_keyOpenRouterBaseUrl);
-      if (orUrl != null && orUrl.isNotEmpty) openRouterBaseUrl.value = orUrl;
+      if (orUrl != null && orUrl.isNotEmpty) {
+        openRouterBaseUrl.value = orUrl;
+      }
 
       final orModel = _read<String>(_keyOpenRouterModel);
-      if (orModel != null && orModel.isNotEmpty) openRouterModel.value = orModel;
+      if (orModel != null && orModel.isNotEmpty) {
+        openRouterModel.value = orModel;
+      }
 
       final orKeyEnc = _read<String>(_keyOpenRouterApiKeyEnc);
       if (orKeyEnc != null && orKeyEnc.isNotEmpty) {
@@ -435,10 +439,14 @@ class AiService extends GetxService {
       }
 
       final oUrl = await dao.getSetting(_keyOllamaBaseUrl);
-      if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
+      if (oUrl != null && oUrl.isNotEmpty) {
+        ollamaBaseUrl.value = oUrl;
+      }
 
       final oModel = await dao.getSetting(_keyOllamaModel);
-      if (oModel != null && oModel.isNotEmpty) ollamaModel.value = oModel;
+      if (oModel != null && oModel.isNotEmpty) {
+        ollamaModel.value = oModel;
+      }
 
       final oKeyEnc = await dao.getSetting(_keyOllamaApiKeyEnc);
       if (oKeyEnc != null && oKeyEnc.isNotEmpty) {
@@ -446,10 +454,14 @@ class AiService extends GetxService {
       }
 
       final orUrl = await dao.getSetting(_keyOpenRouterBaseUrl);
-      if (orUrl != null && orUrl.isNotEmpty) openRouterBaseUrl.value = orUrl;
+      if (orUrl != null && orUrl.isNotEmpty) {
+        openRouterBaseUrl.value = orUrl;
+      }
 
       final orModel = await dao.getSetting(_keyOpenRouterModel);
-      if (orModel != null && orModel.isNotEmpty) openRouterModel.value = orModel;
+      if (orModel != null && orModel.isNotEmpty) {
+        openRouterModel.value = orModel;
+      }
 
       final orKeyEnc = await dao.getSetting(_keyOpenRouterApiKeyEnc);
       if (orKeyEnc != null && orKeyEnc.isNotEmpty) {
@@ -568,7 +580,9 @@ class AiService extends GetxService {
     if (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
     }
-    if (trimmed.isNotEmpty && !trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    if (trimmed.isNotEmpty &&
+        !trimmed.startsWith('http://') &&
+        !trimmed.startsWith('https://')) {
       trimmed = 'http://$trimmed';
     }
     return trimmed;
@@ -584,44 +598,54 @@ class AiService extends GetxService {
   }) async {
     final targetProvider = provider ?? activeProvider.value;
     final targetUrl = _normalizeUrl(
-      baseUrl ?? (targetProvider == AiProvider.ollama ? ollamaBaseUrl.value : openRouterBaseUrl.value),
+      baseUrl ??
+          (targetProvider == AiProvider.ollama
+              ? ollamaBaseUrl.value
+              : openRouterBaseUrl.value),
     );
-    final targetKey = apiKey ??
-        (targetProvider == AiProvider.ollama ? ollamaApiKey.value : openRouterApiKey.value);
-    final targetModel = model ??
-        (targetProvider == AiProvider.ollama ? ollamaModel.value : openRouterModel.value);
+    final targetKey =
+        apiKey ??
+        (targetProvider == AiProvider.ollama
+            ? ollamaApiKey.value
+            : openRouterApiKey.value);
+    final targetModel =
+        model ??
+        (targetProvider == AiProvider.ollama
+            ? ollamaModel.value
+            : openRouterModel.value);
 
     isTestingConnection.value = true;
-    lastConnectionStatus.value = 'Testing connection to ${targetProvider.shortLabel}...';
+    lastConnectionStatus.value =
+        'Testing connection to ${targetProvider.shortLabel}...';
     lastConnectionSuccess.value = null;
 
     try {
-      if (_isTestEnv) {
-        await Future.delayed(const Duration(milliseconds: 10));
-        const res = AiConnectionResult(
-          isSuccess: true,
-          message: 'Connection successful (Test Mode)',
-          latencyMs: 15,
-        );
-        lastConnectionStatus.value = res.message;
-        lastConnectionSuccess.value = true;
-        return res;
-      }
-
       final stopwatch = Stopwatch()..start();
 
       if (targetProvider == AiProvider.ollama) {
-        // Test Ollama endpoint: /api/tags or /api/version
+        if (targetUrl.isEmpty) {
+          throw const AiException(
+            'Ollama Base URL cannot be empty.',
+            provider: AiProvider.ollama,
+          );
+        }
+
         final models = await _fetchOllamaModels(targetUrl);
         stopwatch.stop();
 
-        final hasTargetModel = models.contains(targetModel) || models.any((m) => m.startsWith(targetModel));
+        final hasTargetModel =
+            targetModel.isNotEmpty &&
+            (models.contains(targetModel) ||
+                models.any((m) => m.startsWith(targetModel)));
         final modelNote = models.isEmpty
-            ? ' (No local models found yet. Pull one via `ollama pull $targetModel`)'
-            : (hasTargetModel ? ' • Model "$targetModel" is installed' : ' • ${models.length} model(s) installed');
+            ? ' (No local models found yet. Pull one via `ollama pull ${targetModel.isNotEmpty ? targetModel : "llama3.2"}`)'
+            : (hasTargetModel
+                  ? ' • Model "$targetModel" is installed'
+                  : ' • ${models.length} model(s) installed');
 
         final result = AiConnectionResult.success(
-          message: 'Connected to Ollama in ${stopwatch.elapsedMilliseconds}ms$modelNote',
+          message:
+              'Connected to Ollama in ${stopwatch.elapsedMilliseconds}ms$modelNote',
           latencyMs: stopwatch.elapsedMilliseconds,
           models: models,
         );
@@ -629,10 +653,9 @@ class AiService extends GetxService {
         lastConnectionSuccess.value = true;
         return result;
       } else {
-        // Test OpenRouter endpoint: /auth/key then /models with Authorization header
         if (targetKey.isEmpty) {
           throw const AiException(
-            'OpenRouter API key is required. Please paste your API key.',
+            'OpenRouter API key is required. Please paste your API key in Settings.',
             statusCode: 401,
             provider: AiProvider.openRouter,
           );
@@ -643,7 +666,8 @@ class AiService extends GetxService {
         stopwatch.stop();
 
         final result = AiConnectionResult.success(
-          message: 'Connected to OpenRouter in ${stopwatch.elapsedMilliseconds}ms (${models.length} models accessible)',
+          message:
+              'Connected to OpenRouter in ${stopwatch.elapsedMilliseconds}ms (${models.length} models accessible)',
           latencyMs: stopwatch.elapsedMilliseconds,
           models: models,
         );
@@ -672,14 +696,17 @@ class AiService extends GetxService {
 
   // --- Session Pre-Flight Verification ---
 
+  @visibleForTesting
   bool? mockVerificationSuccess;
+  @visibleForTesting
   String? mockVerificationError;
+  @visibleForTesting
   String? mockVerificationSuggestion;
+  @visibleForTesting
   AiVerificationFailureReason? mockVerificationReason;
 
   /// Verifies that the selected AI provider (Ollama or OpenRouter) is connected,
-  /// the model is available, and the API is reachable before starting a practice session.
-  /// For OpenRouter, checks internet connectivity and API key validity.
+  /// the user's selected model is available, and the API is reachable before starting a session.
   /// If disconnected, internet unavailable, API key invalid, or model unreachable,
   /// session startup will be blocked with a clear diagnostic error message.
   Future<AiVerificationResult> verifyActiveProviderAndModel() async {
@@ -693,25 +720,41 @@ class AiService extends GetxService {
         return AiVerificationResult.failure(
           providerName: activeProvider.value.displayName,
           modelName: currentModel,
-          failureReason: mockVerificationReason ?? AiVerificationFailureReason.unknown,
-          errorMessage: mockVerificationError ?? 'Simulated AI connection failure.',
-          suggestion: mockVerificationSuggestion ?? 'Configure settings or check network connectivity.',
+          failureReason:
+              mockVerificationReason ?? AiVerificationFailureReason.unknown,
+          errorMessage:
+              mockVerificationError ?? 'AI connection verification failed.',
+          suggestion:
+              mockVerificationSuggestion ??
+              'Check your settings or network connectivity.',
         );
       }
     }
 
-    if (_isTestEnv) {
-      return AiVerificationResult.success(
-        providerName: activeProvider.value.displayName,
-        modelName: currentModel,
+    final provider = activeProvider.value;
+    final model = currentModel.trim();
+
+    if (model.isEmpty) {
+      return AiVerificationResult.failure(
+        providerName: provider.displayName,
+        failureReason: AiVerificationFailureReason.modelUnreachable,
+        errorMessage: 'No AI model has been selected.',
+        suggestion:
+            'Please select a model in Settings before starting a session.',
       );
     }
 
-    final provider = activeProvider.value;
-    final model = currentModel;
-
     if (provider == AiProvider.ollama) {
       final url = _normalizeUrl(ollamaBaseUrl.value);
+      if (url.isEmpty) {
+        return const AiVerificationResult.failure(
+          providerName: 'Ollama',
+          failureReason: AiVerificationFailureReason.providerDisconnected,
+          errorMessage: 'Ollama Base URL is not configured.',
+          suggestion: 'Please configure the Ollama Base URL in Settings.',
+        );
+      }
+
       try {
         final models = await _fetchOllamaModels(url);
         if (models.isEmpty) {
@@ -719,12 +762,13 @@ class AiService extends GetxService {
             providerName: 'Ollama',
             modelName: model,
             failureReason: AiVerificationFailureReason.modelUnreachable,
-            errorMessage: 'No models found in Ollama locally.',
-            suggestion: 'Install $model with `ollama pull $model` or choose another model in Settings.',
+            errorMessage: 'No models found in local Ollama instance.',
+            suggestion:
+                'Install $model with `ollama pull $model` or choose another installed model in Settings.',
           );
         }
 
-        final targetLower = model.toLowerCase().trim();
+        final targetLower = model.toLowerCase();
         final hasModel = models.any((m) {
           final mLower = m.toLowerCase().trim();
           return mLower == targetLower ||
@@ -739,7 +783,8 @@ class AiService extends GetxService {
             modelName: model,
             failureReason: AiVerificationFailureReason.modelUnreachable,
             errorMessage: 'Model "$model" is not installed in Ollama.',
-            suggestion: 'Run `ollama pull $model` or choose an installed model in Settings.',
+            suggestion:
+                'Run `ollama pull $model` or choose an installed model in Settings.',
           );
         }
 
@@ -748,28 +793,30 @@ class AiService extends GetxService {
           modelName: model,
         );
       } on DioException catch (e) {
-        final isTimeout = e.type == DioExceptionType.connectionTimeout ||
+        final isTimeout =
+            e.type == DioExceptionType.connectionTimeout ||
             e.type == DioExceptionType.sendTimeout ||
             e.type == DioExceptionType.receiveTimeout;
         final isConnError = e.type == DioExceptionType.connectionError;
         final reason = (isTimeout || isConnError)
             ? AiVerificationFailureReason.providerDisconnected
             : (e.response?.statusCode == 404
-                ? AiVerificationFailureReason.modelUnreachable
-                : AiVerificationFailureReason.unknown);
+                  ? AiVerificationFailureReason.modelUnreachable
+                  : AiVerificationFailureReason.unknown);
 
         final shortError = (isTimeout || isConnError)
             ? 'Cannot connect to Ollama at $url.'
             : (e.response?.statusCode == 404
-                ? 'Model "$model" or endpoint not found on Ollama.'
-                : 'Ollama returned an unexpected error (${e.response?.statusCode ?? "network"}).');
+                  ? 'Model "$model" or endpoint not found on Ollama.'
+                  : 'Ollama returned error (${e.response?.statusCode ?? "network"}).');
 
         return AiVerificationResult.failure(
           providerName: 'Ollama',
           modelName: model,
           failureReason: reason,
           errorMessage: shortError,
-          suggestion: 'Ensure Ollama is running (`ollama serve`) or check Settings.',
+          suggestion:
+              'Ensure Ollama is running (`ollama serve`) and accessible.',
         );
       } catch (e) {
         return AiVerificationResult.failure(
@@ -777,15 +824,17 @@ class AiService extends GetxService {
           modelName: model,
           failureReason: AiVerificationFailureReason.providerDisconnected,
           errorMessage: 'Cannot connect to Ollama: $e',
-          suggestion: 'Ensure Ollama is running (`ollama serve`) and accessible.',
+          suggestion:
+              'Ensure Ollama is running (`ollama serve`) and accessible.',
         );
       }
     } else {
       // OpenRouter: Check Internet Connectivity first
-      if (!kIsWeb && !_isTestEnv) {
+      if (!kIsWeb) {
         try {
-          final lookup = await InternetAddress.lookup('openrouter.ai')
-              .timeout(const Duration(seconds: 4));
+          final lookup = await InternetAddress.lookup(
+            'openrouter.ai',
+          ).timeout(const Duration(seconds: 4));
           if (lookup.isEmpty || lookup[0].rawAddress.isEmpty) {
             return const AiVerificationResult.failure(
               providerName: 'OpenRouter',
@@ -843,7 +892,7 @@ class AiService extends GetxService {
           );
         }
 
-        final targetLower = model.toLowerCase().trim();
+        final targetLower = model.toLowerCase();
         final hasModel = models.any((m) {
           final mLower = m.toLowerCase().trim();
           return mLower == targetLower ||
@@ -876,15 +925,18 @@ class AiService extends GetxService {
           );
         }
 
-        // If rate limited (429) during model catalog lookup, permit proceeding since key is valid
         if (status == 429) {
-          return AiVerificationResult.success(
+          return const AiVerificationResult.failure(
             providerName: 'OpenRouter',
-            modelName: model,
+            failureReason: AiVerificationFailureReason.unknown,
+            errorMessage: 'OpenRouter rate limit reached (429).',
+            suggestion:
+                'Please wait a moment before starting your session or check your account limits.',
           );
         }
 
-        if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+        if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
           return const AiVerificationResult.failure(
             providerName: 'OpenRouter',
             failureReason: AiVerificationFailureReason.providerDisconnected,
@@ -915,7 +967,7 @@ class AiService extends GetxService {
           providerName: 'OpenRouter',
           modelName: model,
           failureReason: AiVerificationFailureReason.providerDisconnected,
-          errorMessage: 'Cannot connect to OpenRouter.',
+          errorMessage: 'Cannot connect to OpenRouter: $e',
           suggestion: 'Check your internet connection and API key in Settings.',
         );
       }
@@ -929,16 +981,6 @@ class AiService extends GetxService {
     isFetchingModels.value = true;
 
     try {
-      if (_isTestEnv) {
-        final mockList = targetProvider.recommendedModels;
-        if (targetProvider == AiProvider.ollama) {
-          availableOllamaModels.assignAll(mockList);
-        } else {
-          availableOpenRouterModels.assignAll(mockList);
-        }
-        return mockList;
-      }
-
       if (targetProvider == AiProvider.ollama) {
         final models = await _fetchOllamaModels(ollamaBaseUrl.value);
         availableOllamaModels.assignAll(models);
@@ -946,12 +988,15 @@ class AiService extends GetxService {
       } else {
         if (openRouterApiKey.value.trim().isEmpty) {
           throw const AiException(
-            'Please enter your OpenRouter API key to fetch available models.',
+            'Please enter your OpenRouter API key in Settings to fetch available models.',
             statusCode: 401,
             provider: AiProvider.openRouter,
           );
         }
-        final models = await _fetchOpenRouterModels(openRouterBaseUrl.value, openRouterApiKey.value);
+        final models = await _fetchOpenRouterModels(
+          openRouterBaseUrl.value,
+          openRouterApiKey.value,
+        );
         availableOpenRouterModels.assignAll(models);
         return models;
       }
@@ -961,9 +1006,10 @@ class AiService extends GetxService {
   }
 
   Future<List<String>> _fetchOllamaModels(String baseUrl) async {
+    final clean = _normalizeUrl(baseUrl);
     try {
       final response = await _dio.get(
-        '$baseUrl/api/tags',
+        '$clean/api/tags',
         options: Options(responseType: ResponseType.json),
       );
       if (response.statusCode == 200 && response.data is Map) {
@@ -980,30 +1026,45 @@ class AiService extends GetxService {
               .toList();
         }
       }
-    } catch (_) {
-      // Fallback: check OpenAI-compatible /v1/models
-      try {
-        final altResponse = await _dio.get(
-          '$baseUrl/v1/models',
-          options: Options(responseType: ResponseType.json),
-        );
-        if (altResponse.statusCode == 200 && altResponse.data is Map) {
-          final data = altResponse.data['data'];
-          if (data is List) {
-            return data
-                .map((item) => (item is Map && item['id'] != null) ? item['id'].toString() : '')
-                .where((name) => name.isNotEmpty)
-                .toList();
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout) {
+        rethrow;
+      }
+      // If 404, check OpenAI-compatible /v1/models
+      if (e.response?.statusCode == 404) {
+        try {
+          final altResponse = await _dio.get(
+            '$clean/v1/models',
+            options: Options(responseType: ResponseType.json),
+          );
+          if (altResponse.statusCode == 200 && altResponse.data is Map) {
+            final data = altResponse.data['data'];
+            if (data is List) {
+              return data
+                  .map(
+                    (item) => (item is Map && item['id'] != null)
+                        ? item['id'].toString()
+                        : '',
+                  )
+                  .where((name) => name.isNotEmpty)
+                  .toList();
+            }
           }
+        } catch (_) {
+          rethrow;
         }
-      } catch (err) {
-        if (err is DioException) rethrow;
+      } else {
+        rethrow;
       }
     }
     return <String>[];
   }
 
-  Future<List<String>> _fetchOpenRouterModels(String baseUrl, String apiKey) async {
+  Future<List<String>> _fetchOpenRouterModels(
+    String baseUrl,
+    String apiKey,
+  ) async {
     final clean = _normalizeUrl(baseUrl);
     final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
     try {
@@ -1023,25 +1084,28 @@ class AiService extends GetxService {
         final data = response.data['data'];
         if (data is List) {
           final list = data
-              .map((item) => (item is Map && item['id'] != null) ? item['id'].toString() : '')
+              .map(
+                (item) => (item is Map && item['id'] != null)
+                    ? item['id'].toString()
+                    : '',
+              )
               .where((name) => name.isNotEmpty)
               .toList();
-          if (list.isNotEmpty) {
-            availableOpenRouterModels.assignAll(list);
-            return list;
-          }
+          availableOpenRouterModels.assignAll(list);
+          return list;
         }
       }
     } on DioException catch (e) {
-      if (e.response?.statusCode == 429 && availableOpenRouterModels.isNotEmpty) {
-        debugPrint('[AiService] /models returned 429, using cached models list.');
+      if (e.response?.statusCode == 429 &&
+          availableOpenRouterModels.isNotEmpty) {
+        debugPrint(
+          '[AiService] OpenRouter /models returned 429, using recently cached models.',
+        );
         return availableOpenRouterModels.toList();
       }
       rethrow;
     }
-    return availableOpenRouterModels.isNotEmpty
-        ? availableOpenRouterModels.toList()
-        : AiProvider.openRouter.recommendedModels;
+    return <String>[];
   }
 
   /// Public accessor to fetch Ollama models from baseUrl via GET /api/tags
@@ -1089,28 +1153,10 @@ class AiService extends GetxService {
     return await _fetchOpenRouterModels(clean, apiKey);
   }
 
-  // --- Mocks for Testing ---
-  OllamaInstallationStatus? mockOllamaInstallation;
-  ModelInferenceTestResult? mockModelInferenceResult;
-  bool? mockStartOllamaSuccess;
-  List<OllamaModelDetails>? mockOllamaModelsDetailed;
-  List<OpenRouterModelDetails>? mockOpenRouterModelsDetailed;
-
   /// Detects whether Ollama is installed on the user's PC and if its service is active.
-  Future<OllamaInstallationStatus> checkOllamaInstallation(String baseUrl) async {
-    if (mockOllamaInstallation != null) {
-      return mockOllamaInstallation!;
-    }
-
-    if (_isTestEnv) {
-      return const OllamaInstallationStatus(
-        isInstalled: true,
-        version: '0.5.4',
-        binaryPath: 'C:\\Users\\admin\\AppData\\Local\\Programs\\Ollama\\ollama.exe',
-        isServiceRunning: true,
-      );
-    }
-
+  Future<OllamaInstallationStatus> checkOllamaInstallation(
+    String baseUrl,
+  ) async {
     bool isServiceRunning = false;
     String? version;
     String? binaryPath;
@@ -1138,14 +1184,23 @@ class AiService extends GetxService {
         try {
           final res = await Process.run('where.exe', ['ollama']);
           if (res.exitCode == 0 && res.stdout.toString().trim().isNotEmpty) {
-            binaryPath = res.stdout.toString().trim().split(RegExp(r'[\r\n]+')).first;
+            binaryPath = res.stdout
+                .toString()
+                .trim()
+                .split(RegExp(r'[\r\n]+'))
+                .first;
           }
         } catch (_) {}
 
         if (binaryPath == null) {
           final localAppData = Platform.environment['LOCALAPPDATA'];
           if (localAppData != null) {
-            final defaultPath = p.join(localAppData, 'Programs', 'Ollama', 'ollama.exe');
+            final defaultPath = p.join(
+              localAppData,
+              'Programs',
+              'Ollama',
+              'ollama.exe',
+            );
             if (File(defaultPath).existsSync()) {
               binaryPath = defaultPath;
             }
@@ -1156,7 +1211,10 @@ class AiService extends GetxService {
           try {
             final vRes = await Process.run(binaryPath, ['--version']);
             if (vRes.exitCode == 0) {
-              version = vRes.stdout.toString().trim().replaceFirst('ollama version is ', '');
+              version = vRes.stdout.toString().trim().replaceFirst(
+                'ollama version is ',
+                '',
+              );
             }
           } catch (_) {}
         }
@@ -1182,11 +1240,6 @@ class AiService extends GetxService {
 
   /// Attempts to launch the Ollama background service if stopped.
   Future<bool> startOllamaService({String? binaryPath}) async {
-    if (mockStartOllamaSuccess != null) {
-      return mockStartOllamaSuccess!;
-    }
-    if (_isTestEnv) return true;
-
     if (!kIsWeb && Platform.isWindows) {
       try {
         final exe = binaryPath ?? 'ollama';
@@ -1209,15 +1262,6 @@ class AiService extends GetxService {
   }) async {
     final cleanUrl = _normalizeUrl(baseUrl ?? ollamaBaseUrl.value);
 
-    if (_isTestEnv) {
-      onProgress(0.1, 'pulling manifest');
-      await Future.delayed(const Duration(milliseconds: 10));
-      onProgress(0.5, 'downloading');
-      await Future.delayed(const Duration(milliseconds: 10));
-      onProgress(1.0, 'success');
-      return;
-    }
-
     final response = await _dio.post<ResponseBody>(
       '$cleanUrl/api/pull',
       data: jsonEncode({'name': modelName, 'stream': true}),
@@ -1230,7 +1274,11 @@ class AiService extends GetxService {
       throw const AiException('Failed to open pull stream from Ollama.');
     }
 
-    await for (final chunk in stream.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter())) {
+    await for (final chunk
+        in stream
+            .cast<List<int>>()
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())) {
       final line = chunk.trim();
       if (line.isEmpty) continue;
       try {
@@ -1252,10 +1300,9 @@ class AiService extends GetxService {
   }
 
   /// Fetches detailed Ollama models including byte size and parameter size.
-  Future<List<OllamaModelDetails>> fetchOllamaModelsDetailed(String baseUrl) async {
-    if (mockOllamaModelsDetailed != null) {
-      return mockOllamaModelsDetailed!;
-    }
+  Future<List<OllamaModelDetails>> fetchOllamaModelsDetailed(
+    String baseUrl,
+  ) async {
     final clean = _normalizeUrl(baseUrl);
 
     try {
@@ -1267,30 +1314,33 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final raw = response.data['models'];
         if (raw is List) {
-          return raw.map((item) {
-            if (item is Map) {
-              final name = item['name']?.toString() ?? '';
-              final size = item['size'] as int?;
-              final details = item['details'] as Map?;
-              final paramSize = details?['parameter_size']?.toString();
-              final family = details?['family']?.toString();
-              final quant = details?['quantization_level']?.toString();
-              DateTime? modAt;
-              if (item['modified_at'] != null) {
-                modAt = DateTime.tryParse(item['modified_at'].toString());
-              }
+          return raw
+              .map((item) {
+                if (item is Map) {
+                  final name = item['name']?.toString() ?? '';
+                  final size = item['size'] as int?;
+                  final details = item['details'] as Map?;
+                  final paramSize = details?['parameter_size']?.toString();
+                  final family = details?['family']?.toString();
+                  final quant = details?['quantization_level']?.toString();
+                  DateTime? modAt;
+                  if (item['modified_at'] != null) {
+                    modAt = DateTime.tryParse(item['modified_at'].toString());
+                  }
 
-              return OllamaModelDetails(
-                name: name,
-                sizeBytes: size,
-                parameterSize: paramSize,
-                family: family,
-                quantizationLevel: quant,
-                modifiedAt: modAt,
-              );
-            }
-            return OllamaModelDetails(name: item.toString());
-          }).where((m) => m.name.isNotEmpty).toList();
+                  return OllamaModelDetails(
+                    name: name,
+                    sizeBytes: size,
+                    parameterSize: paramSize,
+                    family: family,
+                    quantizationLevel: quant,
+                    modifiedAt: modAt,
+                  );
+                }
+                return OllamaModelDetails(name: item.toString());
+              })
+              .where((m) => m.name.isNotEmpty)
+              .toList();
         }
       }
     } catch (_) {}
@@ -1303,9 +1353,6 @@ class AiService extends GetxService {
     String apiKey, {
     String? baseUrl,
   }) async {
-    if (mockOpenRouterModelsDetailed != null) {
-      return mockOpenRouterModelsDetailed!;
-    }
     final clean = _normalizeUrl(baseUrl ?? openRouterBaseUrl.value);
     final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
 
@@ -1325,27 +1372,37 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final raw = response.data['data'];
         if (raw is List) {
-          return raw.map((item) {
-            if (item is Map) {
-              final id = item['id']?.toString() ?? '';
-              final name = item['name']?.toString() ?? id;
-              final ctx = item['context_length'] as int?;
-              final pricing = item['pricing'] as Map?;
-              final promptPrice = double.tryParse(pricing?['prompt']?.toString() ?? '');
-              final complPrice = double.tryParse(pricing?['completion']?.toString() ?? '');
-              final desc = item['description']?.toString();
+          return raw
+              .map((item) {
+                if (item is Map) {
+                  final id = item['id']?.toString() ?? '';
+                  final name = item['name']?.toString() ?? id;
+                  final ctx = item['context_length'] as int?;
+                  final pricing = item['pricing'] as Map?;
+                  final promptPrice = double.tryParse(
+                    pricing?['prompt']?.toString() ?? '',
+                  );
+                  final complPrice = double.tryParse(
+                    pricing?['completion']?.toString() ?? '',
+                  );
+                  final desc = item['description']?.toString();
 
-              return OpenRouterModelDetails(
-                id: id,
-                name: name,
-                contextLength: ctx,
-                promptPrice: promptPrice,
-                completionPrice: complPrice,
-                description: desc,
-              );
-            }
-            return OpenRouterModelDetails(id: item.toString(), name: item.toString());
-          }).where((m) => m.id.isNotEmpty).toList();
+                  return OpenRouterModelDetails(
+                    id: id,
+                    name: name,
+                    contextLength: ctx,
+                    promptPrice: promptPrice,
+                    completionPrice: complPrice,
+                    description: desc,
+                  );
+                }
+                return OpenRouterModelDetails(
+                  id: item.toString(),
+                  name: item.toString(),
+                );
+              })
+              .where((m) => m.id.isNotEmpty)
+              .toList();
         }
       }
     } catch (_) {}
@@ -1360,33 +1417,37 @@ class AiService extends GetxService {
     String? baseUrl,
     String? apiKey,
   }) async {
-    if (mockModelInferenceResult != null) {
-      return mockModelInferenceResult!;
-    }
-    if (_isTestEnv) {
-      await Future.delayed(const Duration(milliseconds: 10));
-      return ModelInferenceTestResult.success(
-        responseText: 'DuTalk is ready.',
-        latencyMs: 95,
+    final cleanModel = model.trim();
+    if (cleanModel.isEmpty) {
+      return ModelInferenceTestResult.failure(
+        'Model name cannot be empty for inference test.',
       );
     }
 
     final stopwatch = Stopwatch()..start();
-    const testPrompt = 'Hello! Reply with "DuTalk is ready." in 5 words or less.';
+    const testPrompt =
+        'Hello! Reply with "DuTalk is ready." in 5 words or less.';
 
     try {
       final cleanUrl = _normalizeUrl(
-        baseUrl ?? (provider == AiProvider.ollama ? ollamaBaseUrl.value : openRouterBaseUrl.value),
+        baseUrl ??
+            (provider == AiProvider.ollama
+                ? ollamaBaseUrl.value
+                : openRouterBaseUrl.value),
       );
-      final key = apiKey ?? (provider == AiProvider.ollama ? ollamaApiKey.value : openRouterApiKey.value);
+      final key =
+          apiKey ??
+          (provider == AiProvider.ollama
+              ? ollamaApiKey.value
+              : openRouterApiKey.value);
 
       String responseText = '';
 
       if (provider == AiProvider.ollama) {
         final body = {
-          'model': model,
+          'model': cleanModel,
           'messages': [
-            {'role': 'user', 'content': testPrompt}
+            {'role': 'user', 'content': testPrompt},
           ],
           'stream': false,
           'options': {'num_predict': 30, 'temperature': 0.1},
@@ -1403,21 +1464,15 @@ class AiService extends GetxService {
           responseText = res.data['message']?['content']?.toString() ?? '';
         }
       } else {
+        if (key.trim().isEmpty) {
+          throw const AiException(
+            'OpenRouter API key is required to test inference.',
+            statusCode: 401,
+            provider: AiProvider.openRouter,
+          );
+        }
+
         final normalized = cleanUrl.endsWith('/v1') ? cleanUrl : '$cleanUrl/v1';
-        final candidateModels = <String>[model];
-        for (final m in AiProvider.openRouter.recommendedModels) {
-          if (!candidateModels.contains(m)) candidateModels.add(m);
-        }
-        if (model.contains(':free')) {
-          const extra = [
-            'google/gemma-4-26b-a4b-it:free',
-            'google/gemma-4-31b-it:free',
-            'meta-llama/llama-3.3-70b-instruct:free',
-          ];
-          for (final e in extra) {
-            if (!candidateModels.contains(e)) candidateModels.add(e);
-          }
-        }
 
         const maxRetries = 2;
         for (var attempt = 0; attempt <= maxRetries; attempt++) {
@@ -1425,11 +1480,9 @@ class AiService extends GetxService {
             final res = await _dio.post(
               '$normalized/chat/completions',
               data: jsonEncode({
-                'model': model,
-                if (candidateModels.length > 1) 'models': candidateModels,
-                'route': 'fallback',
+                'model': cleanModel,
                 'messages': [
-                  {'role': 'user', 'content': testPrompt}
+                  {'role': 'user', 'content': testPrompt},
                 ],
                 'max_tokens': 30,
                 'temperature': 0.1,
@@ -1448,14 +1501,18 @@ class AiService extends GetxService {
             if (res.statusCode == 200 && res.data is Map) {
               final choices = res.data['choices'];
               if (choices is List && choices.isNotEmpty) {
-                responseText = choices[0]['message']?['content']?.toString() ?? '';
+                responseText =
+                    choices[0]['message']?['content']?.toString() ?? '';
                 break;
               }
             }
           } on DioException catch (e) {
             final code = e.response?.statusCode;
-            if ((code == 429 || code == 502 || code == 503) && attempt < maxRetries) {
-              await Future.delayed(Duration(milliseconds: 1500 * (attempt + 1)));
+            if ((code == 429 || code == 502 || code == 503) &&
+                attempt < maxRetries) {
+              await Future.delayed(
+                Duration(milliseconds: 1500 * (attempt + 1)),
+              );
               continue;
             }
             rethrow;
@@ -1467,7 +1524,7 @@ class AiService extends GetxService {
       final cleaned = _cleanResponseText(responseText);
       if (cleaned.isEmpty) {
         return ModelInferenceTestResult.failure(
-          'Model "$model" returned an empty response. It might still be loading into VRAM.',
+          'Model "$cleanModel" returned an empty response. It might still be loading into memory.',
         );
       }
 
@@ -1497,13 +1554,22 @@ class AiService extends GetxService {
       throw AiException(
         activeProvider.value == AiProvider.ollama
             ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
-            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+            : 'OpenRouter is not configured. Please enter your API key in Settings.',
         provider: activeProvider.value,
       );
     }
 
-    if (_isTestEnv) {
-      return 'This is a simulated AI test response for the conversation.';
+    if (messages.isEmpty) {
+      throw const AiException(
+        'No conversation messages provided for AI generation.',
+      );
+    }
+
+    final model = currentModel.trim();
+    if (model.isEmpty) {
+      throw const AiException(
+        'No AI model selected. Please select a model in Settings.',
+      );
     }
 
     isGenerating.value = true;
@@ -1512,27 +1578,44 @@ class AiService extends GetxService {
     try {
       final formattedMessages = <Map<String, String>>[];
       if (systemPrompt != null && systemPrompt.trim().isNotEmpty) {
-        formattedMessages.add({'role': 'system', 'content': systemPrompt.trim()});
+        formattedMessages.add({
+          'role': 'system',
+          'content': systemPrompt.trim(),
+        });
       }
       formattedMessages.addAll(messages);
 
+      final String result;
       if (activeProvider.value == AiProvider.ollama) {
-        return await _sendOllamaChat(
+        result = await _sendOllamaChat(
           formattedMessages,
           temperature: temperature,
           maxTokens: maxTokens,
         );
       } else {
-        return await _sendOpenRouterChat(
+        result = await _sendOpenRouterChat(
           formattedMessages,
           temperature: temperature,
           maxTokens: maxTokens,
         );
       }
+
+      final cleaned = _cleanResponseText(result);
+      if (cleaned.isEmpty) {
+        throw AiException('AI model "$model" returned an empty response.');
+      }
+      return cleaned;
     } on DioException catch (e) {
       final msg = _formatDioError(e, activeProvider.value, currentBaseUrl);
       lastErrorMessage.value = msg;
-      throw AiException(msg, statusCode: e.response?.statusCode, provider: activeProvider.value);
+      throw AiException(
+        msg,
+        statusCode: e.response?.statusCode,
+        provider: activeProvider.value,
+      );
+    } on AiException catch (e) {
+      lastErrorMessage.value = e.message;
+      rethrow;
     } catch (e) {
       final msg = 'AI Request failed: $e';
       lastErrorMessage.value = msg;
@@ -1547,8 +1630,21 @@ class AiService extends GetxService {
     double? temperature,
     int? maxTokens,
   }) async {
-    final baseUrl = ollamaBaseUrl.value;
-    final model = ollamaModel.value;
+    final baseUrl = ollamaBaseUrl.value.trim();
+    final model = ollamaModel.value.trim();
+
+    if (baseUrl.isEmpty) {
+      throw const AiException(
+        'Ollama Base URL is not configured. Please set the Base URL in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
+    if (model.isEmpty) {
+      throw const AiException(
+        'Ollama model is not selected. Please select an installed model in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
 
     final body = {
       'model': model,
@@ -1562,7 +1658,8 @@ class AiService extends GetxService {
 
     final headers = <String, dynamic>{
       'Content-Type': 'application/json',
-      if (ollamaApiKey.value.isNotEmpty) 'Authorization': 'Bearer ${ollamaApiKey.value}',
+      if (ollamaApiKey.value.isNotEmpty)
+        'Authorization': 'Bearer ${ollamaApiKey.value}',
     };
 
     try {
@@ -1587,6 +1684,7 @@ class AiService extends GetxService {
             'model': model,
             'messages': messages,
             'temperature': temperature ?? 0.7,
+            'max_tokens': ?maxTokens,
           }),
           options: Options(headers: headers),
         );
@@ -1613,38 +1711,28 @@ class AiService extends GetxService {
     final primaryModel = openRouterModel.value.trim();
     final key = openRouterApiKey.value.trim();
 
+    if (primaryModel.isEmpty) {
+      throw const AiException(
+        'OpenRouter model is not selected. Please select a model in Settings.',
+        provider: AiProvider.openRouter,
+      );
+    }
+
+    if (key.isEmpty) {
+      throw const AiException(
+        'OpenRouter API key is missing. Please enter your API key in Settings.',
+        statusCode: 401,
+        provider: AiProvider.openRouter,
+      );
+    }
+
     final clean = _normalizeUrl(baseUrl);
     final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
     final normalizedUrl = '$normalizedBase/chat/completions';
 
-    // Build priority list of candidate fallback models starting with primary
-    final candidateModels = <String>[];
-    if (primaryModel.isNotEmpty) candidateModels.add(primaryModel);
-
-    for (final m in AiProvider.openRouter.recommendedModels) {
-      if (!candidateModels.contains(m)) candidateModels.add(m);
-    }
-
-    if (primaryModel.contains(':free')) {
-      const extraFree = [
-        'google/gemma-4-26b-a4b-it:free',
-        'google/gemma-4-31b-it:free',
-        'meta-llama/llama-3.3-70b-instruct:free',
-        'meta-llama/llama-3.1-8b-instruct:free',
-      ];
-      for (final extra in extraFree) {
-        if (!candidateModels.contains(extra)) candidateModels.add(extra);
-      }
-    }
-
-    final chosenModel = primaryModel.isNotEmpty
-        ? primaryModel
-        : (candidateModels.isNotEmpty ? candidateModels.first : 'google/gemma-4-26b-a4b-it:free');
-
+    // Strictly send the user's chosen model. Never silently switch to fallbacks.
     final body = {
-      'model': chosenModel,
-      if (candidateModels.length > 1) 'models': candidateModels,
-      'route': 'fallback',
+      'model': primaryModel,
       'messages': messages,
       'temperature': temperature ?? 0.7,
       'max_tokens': maxTokens ?? 800,
@@ -1677,11 +1765,14 @@ class AiService extends GetxService {
             }
           }
         }
-        throw const AiException('Invalid response structure received from OpenRouter.');
+        throw const AiException(
+          'Invalid response structure received from OpenRouter.',
+        );
       } on DioException catch (e) {
         lastDioError = e;
         final statusCode = e.response?.statusCode;
-        final isRetryable = statusCode == 429 ||
+        final isRetryable =
+            statusCode == 429 ||
             statusCode == 502 ||
             statusCode == 503 ||
             statusCode == 504;
@@ -1695,7 +1786,9 @@ class AiService extends GetxService {
               delayMs = seconds * 1000;
             }
           }
-          debugPrint('[AiService] OpenRouter returned status $statusCode (attempt $attempt). Retrying in ${delayMs}ms...');
+          debugPrint(
+            '[AiService] OpenRouter returned status $statusCode (attempt $attempt). Retrying in ${delayMs}ms...',
+          );
           await Future.delayed(Duration(milliseconds: delayMs));
           continue;
         }
@@ -1740,7 +1833,7 @@ class AiService extends GetxService {
           return 'Endpoint or model not found (404) at $baseUrl. Check model name or Base URL.';
         } else if (status == 429) {
           final detail = serverMsg.isNotEmpty ? ': $serverMsg' : '';
-          return 'Rate limit reached (429) for ${provider.displayName}$detail. Please wait a moment or switch models.';
+          return 'Rate limit reached (429) for ${provider.displayName}$detail. Please wait a moment before trying again.';
         }
         return 'Server returned error $status${serverMsg.isNotEmpty ? ': $serverMsg' : ''}.';
       case DioExceptionType.cancel:
@@ -1759,44 +1852,89 @@ class AiService extends GetxService {
     SessionController? sessionController,
     String? detectedLanguageCode,
   }) async {
-    final session = sessionController ??
-        (Get.isRegistered<SessionController>() ? Get.find<SessionController>() : null);
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
 
-    final isEnglish = session?.selectedModule.value == PracticeModule.englishConversation;
+    if (userInput.trim().isEmpty) {
+      throw const AiException('User response cannot be empty.');
+    }
 
-    String systemPrompt;
+    final session =
+        sessionController ??
+        (Get.isRegistered<SessionController>()
+            ? Get.find<SessionController>()
+            : null);
+
+    final isEnglish =
+        session?.selectedModule.value == PracticeModule.englishConversation;
+
+    final String systemPrompt;
     if (isEnglish) {
-      final topic = session?.selectedTopic.value ?? 'Daily Conversation';
-      final personality = session?.selectedPersonality.value.label ?? 'Friendly';
-      final style = session?.selectedConversationStyle.value.label ?? 'Casual';
-      final dialect = session?.selectedDialect.value.label ?? 'American English';
+      final topic =
+          session?.isCustomTopic == true &&
+              session?.customTopicController.text.trim().isNotEmpty == true
+          ? session!.customTopicController.text.trim()
+          : session?.selectedTopic.value;
+      final personality = session?.selectedPersonality.value.label;
+      final style = session?.selectedConversationStyle.value.label;
+      final dialect = session?.selectedDialect.value.label;
 
-      systemPrompt = '''
+      final configBuffer = StringBuffer();
+      if (topic != null && topic.isNotEmpty) {
+        configBuffer.writeln('- Conversation Topic: $topic');
+      }
+      if (personality != null && personality.isNotEmpty) {
+        configBuffer.writeln('- Coach Personality: $personality');
+      }
+      if (style != null && style.isNotEmpty) {
+        configBuffer.writeln('- Style: $style');
+      }
+      if (dialect != null && dialect.isNotEmpty) {
+        configBuffer.writeln('- Accent/Dialect: $dialect');
+      }
+
+      systemPrompt =
+          '''
 You are a warm, supportive, and natural spoken English conversation coach in DuTalk.
-- Conversation Topic: $topic
-- Coach Personality: $personality
-- Style: $style
-- Accent/Dialect: $dialect
+${configBuffer.toString().trim()}
 Guidelines:
 1. Respond conversationally, keeping answers engaging and concise (2 to 4 sentences).
-2. Briefly praise good communication, point out subtle phrasing improvements gently when appropriate, and ask a relevant follow-up question to keep the dialogue flowing.
+2. Briefly acknowledge the student's communication, point out subtle phrasing improvements gently when appropriate, and ask a relevant follow-up question to keep the dialogue flowing.
 3. Keep the tone natural, encouraging, and human-like.
 ''';
     } else {
-      final role = session?.targetJobRole.value ?? 'Software Engineer';
-      final diff = session?.mockDifficulty.value.label ?? 'Intermediate';
-      final type = session?.selectedInterviewType.value.label ?? 'Technical';
-      final skills = session?.selectedTechnicalSkills.join(', ') ?? 'Flutter, Dart, Clean Architecture';
+      final role = session?.targetJobRole.value;
+      final diff = session?.mockDifficulty.value.label;
+      final type = session?.selectedInterviewType.value.label;
+      final skills = session?.selectedTechnicalSkills.toList();
       final company = session?.targetCompanyController.text.trim();
-      final companyNote = (company != null && company.isNotEmpty) ? 'for $company' : '';
 
-      systemPrompt = '''
-You are an experienced, professional technical and domain interviewer at DuTalk conducting a $diff $type Interview $companyNote for the position of "$role".
-Key Candidate Focus Areas: $skills.
+      final roleDesc = (role != null && role.isNotEmpty)
+          ? '"$role"'
+          : 'the specified position';
+      final diffDesc = diff ?? 'Professional';
+      final typeDesc = type ?? 'Technical';
+      final companyNote = (company != null && company.isNotEmpty)
+          ? ' for $company'
+          : '';
+      final skillsNote = (skills != null && skills.isNotEmpty)
+          ? 'Key Candidate Focus Areas: ${skills.join(", ")}.'
+          : '';
+
+      systemPrompt =
+          '''
+You are an experienced, professional technical and domain interviewer at DuTalk conducting a $diffDesc $typeDesc Interview$companyNote for the position of $roleDesc.
+$skillsNote
 Guidelines:
 1. Act exclusively as the interviewer. Never break character.
 2. Carefully evaluate the candidate's previous response in 1 concise sentence (acknowledge specific domain points or trade-offs mentioned).
-3. Then immediately ask ONE focused, realistic follow-up technical question that digs deeper into architectural reasoning, edge-case management, or real-world problem-solving.
+3. Then immediately ask ONE focused, realistic follow-up question that digs deeper into architectural reasoning, edge-case management, or real-world problem-solving based on their actual answer.
 4. Keep the entire response under 70 words so that spoken audio playback remains crisp and natural.
 ''';
     }
@@ -1827,12 +1965,13 @@ Guidelines:
     );
   }
 
-  /// Generates the opening interview/conversation question matching the selected mode and persona
+  /// Generates the opening interview/conversation question matching the selected mode and persona.
+  /// Throws AiException if the AI provider is not configured or if generation fails.
   Future<String> generateInitialQuestion({
     required PracticeModule module,
     String? role,
     String? topic,
-    DifficultyLevel difficulty = DifficultyLevel.intermediate,
+    DifficultyLevel? difficulty,
     InterviewType? interviewType,
     List<String> technicalSkills = const [],
     List<String> softSkills = const [],
@@ -1841,55 +1980,92 @@ Guidelines:
     String? personality,
     String? dialect,
   }) async {
-    final isEnglish = module == PracticeModule.englishConversation;
-    if (isConfigured && !_isTestEnv) {
-      try {
-        final prompt = isEnglish
-            ? 'Generate a welcoming, natural opening greeting and introductory conversation starter (maximum 2-3 sentences) as an English fluency coach for a dialogue on the topic "$topic".'
-            : 'Generate a professional, realistic opening greeting and first interview question (maximum 2-3 sentences) as an interviewer conducting a ${difficulty.label} ${interviewType?.label ?? "Technical"} interview for the role of "$role"${(targetCompany != null && targetCompany.isNotEmpty) ? " at $targetCompany" : ""}. Key candidate skills: ${technicalSkills.join(", ")}.';
-
-        final reply = await sendChatMessage(
-          messages: [
-            {'role': 'user', 'content': prompt},
-          ],
-          temperature: 0.7,
-          maxTokens: 150,
-        );
-        if (reply.trim().isNotEmpty) {
-          return reply.trim();
-        }
-      } catch (e) {
-        debugPrint('[AiService] Note generating initial question via API: $e');
-      }
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
     }
 
-    // High-quality contextual fallback opening questions
-    if (isEnglish) {
-      final actualTopic = (topic != null && topic.isNotEmpty) ? topic : 'Daily Life';
-      return switch (actualTopic.toLowerCase()) {
-        'college life' => 'Hello! Welcome to our English conversation session. How has your college experience been so far, and what classes or projects are you enjoying most?',
-        'travel' => 'Hi there! It\'s great to practice with you today. Have you traveled to any memorable places recently, or is there a destination you are planning to visit?',
-        'technology' => 'Hello! Technology is advancing at an amazing pace. What recent tech trend or tool has caught your attention the most?',
-        'job & career' => 'Welcome! Today let\'s talk about your professional aspirations. What career path are you most passionate about pursuing after graduation?',
-        'business' => 'Good day! Let\'s practice professional business communication. Could you share your thoughts on what makes a startup or company truly successful?',
-        'interview' => 'Hello! Preparing for interviews is a great way to boost speaking confidence. Could you introduce yourself and mention your proudest achievement?',
-        _ => 'Hello! I\'m your English conversation coach today. How has your day been going so far? Could you share something interesting you worked on or learned today?',
-      };
-    } else {
-      final actualRole = (role != null && role.isNotEmpty) ? role : 'Software Engineer';
-      final companyPart = (targetCompany != null && targetCompany.isNotEmpty) ? ' at $targetCompany' : '';
-      final skillsPart = technicalSkills.isNotEmpty ? technicalSkills.join(' and ') : 'software engineering';
+    final isEnglish = module == PracticeModule.englishConversation;
 
-      return switch (interviewType ?? InterviewType.technical) {
-        InterviewType.hr => 'Hello! Welcome to your HR and behavioral interview for the $actualRole position$companyPart. To begin, could you introduce yourself and tell me what motivated you to pursue a career in this field?',
-        InterviewType.nonTechnical => 'Welcome to your non-technical evaluation for the $actualRole position$companyPart. Let\'s begin by discussing your background, communication approach, and how you tackle complex team challenges.',
-        InterviewType.internshipPlacement => 'Welcome to your campus placement and internship interview for the $actualRole position$companyPart. Could you walk me through your academic coursework and key projects in $skillsPart?',
-        _ => 'Hello! Welcome to your technical interview for the $actualRole position$companyPart. To get started, could you walk me through your experience with $skillsPart and the architectural patterns you typically employ?',
-      };
+    if (isEnglish) {
+      final actualTopic = topic?.trim();
+      if (actualTopic == null || actualTopic.isEmpty) {
+        throw const AiException(
+          'A conversation topic is required to start an English conversation session.',
+        );
+      }
+
+      final personalityNote = (personality != null && personality.isNotEmpty)
+          ? ' with a $personality personality'
+          : '';
+      final dialectNote = (dialect != null && dialect.isNotEmpty)
+          ? ' in $dialect'
+          : '';
+
+      final systemPrompt =
+          'You are an English conversation coach in DuTalk$personalityNote$dialectNote. '
+          'Generate a welcoming, natural opening greeting and introductory conversation starter (maximum 2-3 sentences) '
+          'to begin a speaking practice session on the topic "$actualTopic".';
+
+      final reply = await sendChatMessage(
+        messages: [
+          {
+            'role': 'user',
+            'content':
+                'Start our English conversation session on the topic "$actualTopic". Greet me warmly and ask an opening question.',
+          },
+        ],
+        systemPrompt: systemPrompt,
+        temperature: 0.7,
+        maxTokens: 150,
+      );
+
+      return reply;
+    } else {
+      final actualRole = role?.trim();
+      if (actualRole == null || actualRole.isEmpty) {
+        throw const AiException(
+          'A target job role is required to start a mock interview session.',
+        );
+      }
+
+      final diffLabel = difficulty?.label ?? 'professional';
+      final typeLabel = interviewType?.label ?? 'Technical';
+      final companyPart =
+          (targetCompany != null && targetCompany.trim().isNotEmpty)
+          ? ' at ${targetCompany.trim()}'
+          : '';
+      final skillsPart = technicalSkills.isNotEmpty
+          ? ' Relevant candidate skills: ${technicalSkills.join(", ")}.'
+          : '';
+
+      final systemPrompt =
+          'You are an expert interviewer conducting a $diffLabel $typeLabel interview for the position of "$actualRole"$companyPart.$skillsPart '
+          'Generate a professional, realistic opening greeting and first interview question (maximum 2-3 sentences) to begin the interview.';
+
+      final reply = await sendChatMessage(
+        messages: [
+          {
+            'role': 'user',
+            'content':
+                'Begin the $typeLabel interview for the "$actualRole" role$companyPart. Greet the candidate and ask the first interview question.',
+          },
+        ],
+        systemPrompt: systemPrompt,
+        temperature: 0.7,
+        maxTokens: 150,
+      );
+
+      return reply;
     }
   }
 
-  /// Generates a comprehensive AI evaluation from the complete session transcript
+  /// Generates a comprehensive AI evaluation from the complete session transcript.
+  /// Reports insufficient data if the student transcript lacks substantive answers.
   Future<SessionEvaluationResult> generateSessionEvaluation({
     required List<TranscriptMessage> transcriptHistory,
     required PracticeModule module,
@@ -1902,104 +2078,191 @@ Guidelines:
     String? targetCompany,
     String? education,
   }) async {
-    final userMessages = transcriptHistory.where((m) => !m.isAi).toList();
-    if (userMessages.isEmpty) {
-      return TranscriptEvaluator.evaluate(
-        transcriptHistory: transcriptHistory,
-        module: module,
-        role: role,
-        topic: topic,
-        difficulty: difficulty,
-        interviewType: interviewType,
-        technicalSkills: technicalSkills,
-        softSkills: softSkills,
-        targetCompany: targetCompany,
-        education: education,
+    final userMessages = transcriptHistory
+        .where((m) => !m.isAi && m.text.trim().isNotEmpty)
+        .toList();
+
+    final totalUserWords = userMessages.fold<int>(
+      0,
+      (sum, m) => sum + m.text.trim().split(RegExp(r'\s+')).length,
+    );
+
+    // If the transcript is insufficient, clearly report insufficient data without fabricating scores
+    if (userMessages.isEmpty || totalUserWords < 3) {
+      final isInterview = module == PracticeModule.mockInterview;
+      final metricTitles = isInterview
+          ? const [
+              'Confidence',
+              'Communication Skills',
+              'Answer Quality',
+              'Technical Knowledge',
+              'Problem-Solving Skills',
+              'Answer Structure',
+              'English Fluency',
+              'Professionalism',
+              'Interview Readiness',
+              'Response Relevance',
+            ]
+          : const [
+              'English Fluency',
+              'Grammar',
+              'Vocabulary',
+              'Pronunciation',
+              'Confidence',
+              'Sentence Formation',
+              'Speaking Clarity',
+              'Comprehension',
+              'Conversation Skills',
+              'Filler Word Control',
+            ];
+
+      return SessionEvaluationResult(
+        overallScore: 0,
+        overallGrade: 'Insufficient Data',
+        summary:
+            'Insufficient conversation data to evaluate. No substantive student answers were recorded during this session.',
+        metrics: metricTitles
+            .map(
+              (title) => FeedbackMetric(
+                title: title,
+                score: 0,
+                icon: FeedbackMetric.iconForTitle(title),
+                status: 'Insufficient Data',
+              ),
+            )
+            .toList(),
+        keyStrengths: const ['No evaluated answers recorded.'],
+        areasToImprove: const [
+          'Provide spoken or written answers during the practice session to receive feedback.',
+        ],
+        improvementTips: const [
+          'Answer each question with 2-3 substantive sentences so the AI can evaluate your performance.',
+        ],
       );
     }
 
-    if (isConfigured && !_isTestEnv) {
-      try {
-        final isInterview = module == PracticeModule.mockInterview;
-        final transcriptText = transcriptHistory
-            .map((m) => '${m.senderName} (${m.timestamp}): ${m.text}')
-            .join('\n');
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Configure an AI provider in Settings to evaluate sessions.'
+            : 'OpenRouter API key is missing. Configure an AI provider in Settings to evaluate sessions.',
+        provider: activeProvider.value,
+      );
+    }
 
-        final metricNames = isInterview
-            ? [
-                'Confidence', 'Communication Skills', 'Answer Quality', 'Technical Knowledge',
-                'Problem-Solving Skills', 'Answer Structure', 'English Fluency', 'Professionalism',
-                'Interview Readiness', 'Response Relevance'
-              ]
-            : [
-                'English Fluency', 'Grammar', 'Vocabulary', 'Pronunciation', 'Confidence',
-                'Sentence Formation', 'Speaking Clarity', 'Comprehension', 'Conversation Skills',
-                'Filler Word Control'
-              ];
+    final isInterview = module == PracticeModule.mockInterview;
+    final transcriptText = transcriptHistory
+        .map((m) => '${m.senderName}: ${m.text.trim()}')
+        .join('\n');
 
-        final systemPrompt = '''
-You are an expert AI evaluator assessing a candidate's ${isInterview ? "job interview" : "spoken English practice"} session.
-Evaluate the candidate based STRICTLY on their actual answers in the transcript below.
-You must return a single valid JSON object with no surrounding prose or markdown formatting outside the json:
+    final metricNames = isInterview
+        ? [
+            'Confidence',
+            'Communication Skills',
+            'Answer Quality',
+            'Technical Knowledge',
+            'Problem-Solving Skills',
+            'Answer Structure',
+            'English Fluency',
+            'Professionalism',
+            'Interview Readiness',
+            'Response Relevance',
+          ]
+        : [
+            'English Fluency',
+            'Grammar',
+            'Vocabulary',
+            'Pronunciation',
+            'Confidence',
+            'Sentence Formation',
+            'Speaking Clarity',
+            'Comprehension',
+            'Conversation Skills',
+            'Filler Word Control',
+          ];
+
+    final systemPrompt =
+        '''
+You are an expert AI evaluator assessing a student's ${isInterview ? "job interview" : "spoken English practice"} session in DuTalk.
+Analyze and evaluate the student's actual performance STRICTLY based on the transcript below.
+Base your assessment on concrete linguistic and content evidence from the student's responses (communication, grammar, vocabulary, fluency, relevance, domain knowledge, and problem-solving).
+Do NOT invent missing answers or assume unevidenced skills.
+Score each metric honestly from 0 to 100 based on the student's actual demonstrated capability in the transcript.
+Assign a status to each metric: "Needs Improvement" (0-59), "Good" (60-74), "Strong" (75-89), or "Excellent" (90-100).
+Return ONLY a single valid JSON object with no surrounding prose or markdown formatting:
 {
-  "overall_score": <integer between 50 and 98>,
+  "overall_score": <integer from 0 to 100>,
   "overall_grade": "<short grade title, e.g. Ready for Next Round / Good Potential / Needs Preparation>",
-  "summary": "<2 concise sentences summarizing actual performance and domain strengths>",
+  "summary": "<2-3 concise sentences summarizing actual demonstrated performance and strengths>",
   "metrics": [
-    ${metricNames.map((m) => '{"title": "$m", "score": <50-98>, "status": "<Excellent|Strong|Good|Needs Focus>"}').join(',\n    ')}
+    ${metricNames.map((m) => '{"title": "$m", "score": <0-100>, "status": "<Needs Improvement|Good|Strong|Excellent>"}').join(',\n    ')}
   ],
-  "key_strengths": ["<strength 1 based on actual answers>", "<strength 2>", "<strength 3>"],
-  "areas_to_improve": ["<improvement 1 based on actual answers>", "<improvement 2>", "<improvement 3>"],
-  "improvement_tips": ["<actionable tip 1>", "<actionable tip 2>", "<actionable tip 3>"]
+  "key_strengths": ["<strength 1 based on actual answers>", "<strength 2>"],
+  "areas_to_improve": ["<specific improvement 1 based on actual answers>", "<improvement 2>"],
+  "improvement_tips": ["<actionable tip 1>", "<actionable tip 2>"]
 }
 ''';
 
-        final userPrompt = '''
-Session Details:
-- Practice Mode: ${module.title}
-${isInterview ? "- Target Role: $role\n- Company: ${targetCompany ?? 'General'}\n- Tech Skills: ${technicalSkills.join(', ')}\n- Soft Skills: ${softSkills.join(', ')}" : "- Topic: $topic"}
-- Difficulty: ${difficulty.label}
+    final sessionDetailsBuffer = StringBuffer('Session Details:\n');
+    sessionDetailsBuffer.writeln('- Practice Mode: ${module.title}');
+    if (isInterview) {
+      if (role != null && role.isNotEmpty) {
+        sessionDetailsBuffer.writeln('- Target Role: $role');
+      }
+      if (targetCompany != null && targetCompany.isNotEmpty) {
+        sessionDetailsBuffer.writeln('- Company: $targetCompany');
+      }
+      if (technicalSkills.isNotEmpty) {
+        sessionDetailsBuffer.writeln(
+          '- Tech Skills: ${technicalSkills.join(", ")}',
+        );
+      }
+      if (softSkills.isNotEmpty) {
+        sessionDetailsBuffer.writeln('- Soft Skills: ${softSkills.join(", ")}');
+      }
+    } else {
+      if (topic != null && topic.isNotEmpty) {
+        sessionDetailsBuffer.writeln('- Topic: $topic');
+      }
+    }
+    sessionDetailsBuffer.writeln('- Difficulty: ${difficulty.label}');
 
+    final userPrompt =
+        '''
+$sessionDetailsBuffer
 Full Transcript:
 $transcriptText
 ''';
 
-        final rawReply = await sendChatMessage(
-          messages: [
-            {'role': 'user', 'content': userPrompt},
-          ],
-          systemPrompt: systemPrompt,
-          temperature: 0.3,
-          maxTokens: 1200,
-        );
-
-        final parsed = _parseEvaluationJson(rawReply, module);
-        if (parsed != null) {
-          return parsed;
-        }
-      } catch (e) {
-        debugPrint('[AiService] Note evaluating session via AI API: $e. Falling back to TranscriptEvaluator.');
-      }
-    }
-
-    return TranscriptEvaluator.evaluate(
-      transcriptHistory: transcriptHistory,
-      module: module,
-      role: role,
-      topic: topic,
-      difficulty: difficulty,
-      interviewType: interviewType,
-      technicalSkills: technicalSkills,
-      softSkills: softSkills,
-      targetCompany: targetCompany,
-      education: education,
+    final rawReply = await sendChatMessage(
+      messages: [
+        {'role': 'user', 'content': userPrompt},
+      ],
+      systemPrompt: systemPrompt,
+      temperature: 0.2,
+      maxTokens: 1500,
     );
+
+    final evaluation = _parseEvaluationJson(rawReply, module);
+    if (evaluation == null) {
+      throw const AiException(
+        'Failed to parse valid evaluation results from AI provider response.',
+      );
+    }
+    return evaluation;
   }
 
-  SessionEvaluationResult? _parseEvaluationJson(String rawText, PracticeModule module) {
+  SessionEvaluationResult? _parseEvaluationJson(
+    String rawText,
+    PracticeModule module,
+  ) {
     try {
-      var cleaned = rawText.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
-      final codeBlockMatch = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(cleaned);
+      var cleaned = rawText
+          .replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '')
+          .trim();
+      final codeBlockMatch = RegExp(
+        r'```(?:json)?\s*([\s\S]*?)\s*```',
+      ).firstMatch(cleaned);
       if (codeBlockMatch != null && codeBlockMatch.group(1) != null) {
         cleaned = codeBlockMatch.group(1)!.trim();
       }
@@ -2010,11 +2273,20 @@ $transcriptText
         cleaned = cleaned.substring(startIdx, endIdx + 1);
       }
 
-      final Map<String, dynamic> data = jsonDecode(cleaned) as Map<String, dynamic>;
+      final Map<String, dynamic> data =
+          jsonDecode(cleaned) as Map<String, dynamic>;
       final rawScore = data['overall_score'];
-      final overallScore = rawScore is num ? rawScore.toInt().clamp(0, 100) : 75;
-      final overallGrade = data['overall_grade']?.toString() ?? 'Completed';
-      final summary = data['summary']?.toString() ?? '';
+      if (rawScore is! num) {
+        return null;
+      }
+      final overallScore = rawScore.toInt().clamp(0, 100);
+
+      final overallGrade = data['overall_grade']?.toString().trim();
+      if (overallGrade == null || overallGrade.isEmpty) {
+        return null;
+      }
+
+      final summary = data['summary']?.toString().trim() ?? '';
 
       final rawMetrics = data['metrics'];
       final metrics = <FeedbackMetric>[];
@@ -2022,31 +2294,43 @@ $transcriptText
         for (final item in rawMetrics) {
           if (item is Map) {
             final title = item['title']?.toString() ?? '';
-            final score = (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
-            final status = item['status']?.toString() ?? (score >= 88 ? 'Excellent' : (score >= 80 ? 'Strong' : 'Good'));
-            metrics.add(FeedbackMetric(
-              title: title,
-              score: score,
-              icon: FeedbackMetric.iconForTitle(title),
-              status: status,
-            ));
+            final score =
+                (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
+            final status =
+                item['status']?.toString() ??
+                (score >= 90
+                    ? 'Excellent'
+                    : (score >= 75
+                          ? 'Strong'
+                          : (score >= 60 ? 'Good' : 'Needs Improvement')));
+            metrics.add(
+              FeedbackMetric(
+                title: title,
+                score: score,
+                icon: FeedbackMetric.iconForTitle(title),
+                status: status,
+              ),
+            );
           }
         }
       }
 
       if (metrics.isEmpty) return null;
 
-      final strengths = (data['key_strengths'] as List?)
+      final strengths =
+          (data['key_strengths'] as List?)
               ?.map((e) => e.toString())
               .where((s) => s.isNotEmpty)
               .toList() ??
           [];
-      final areas = (data['areas_to_improve'] as List?)
+      final areas =
+          (data['areas_to_improve'] as List?)
               ?.map((e) => e.toString())
               .where((s) => s.isNotEmpty)
               .toList() ??
           [];
-      final tips = (data['improvement_tips'] as List?)
+      final tips =
+          (data['improvement_tips'] as List?)
               ?.map((e) => e.toString())
               .where((s) => s.isNotEmpty)
               .toList() ??
