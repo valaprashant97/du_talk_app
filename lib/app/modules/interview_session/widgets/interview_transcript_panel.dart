@@ -16,6 +16,8 @@ class InterviewTranscriptPanel extends StatefulWidget {
   final VoidCallback? onEndSession;
   final VoidCallback? onCancelSession;
   final ValueChanged<String>? onSendMessage;
+  final TextEditingController? textController;
+  final FocusNode? textFocusNode;
 
   const InterviewTranscriptPanel({
     super.key,
@@ -27,6 +29,8 @@ class InterviewTranscriptPanel extends StatefulWidget {
     this.onEndSession,
     this.onCancelSession,
     this.onSendMessage,
+    this.textController,
+    this.textFocusNode,
   });
 
   @override
@@ -36,7 +40,10 @@ class InterviewTranscriptPanel extends StatefulWidget {
 
 class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   final ScrollController _scrollController = ScrollController();
-  final TextEditingController _textController = TextEditingController();
+  late final TextEditingController _internalTextController = TextEditingController();
+  late final FocusNode _internalFocusNode = FocusNode();
+  TextEditingController get _textController => widget.textController ?? _internalTextController;
+  FocusNode get _textFocusNode => widget.textFocusNode ?? _internalFocusNode;
   final bool _autoScroll = true;
 
   List<TranscriptMessage> get _messages => widget.messages ?? _defaultMessages;
@@ -112,7 +119,12 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
       TtsService.to.stop();
     }
     _scrollController.dispose();
-    _textController.dispose();
+    if (widget.textController == null) {
+      _internalTextController.dispose();
+    }
+    if (widget.textFocusNode == null) {
+      _internalFocusNode.dispose();
+    }
     super.dispose();
   }
 
@@ -245,6 +257,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Expanded(
             child: TextField(
               controller: _textController,
+              focusNode: _textFocusNode,
               enabled: !isBlocked,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _handleSend(),
@@ -253,11 +266,13 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 color: primaryTextColor,
               ),
               decoration: InputDecoration(
-                hintText: widget.isTranscribing
-                    ? 'Transcribing speech...'
-                    : (widget.isGenerating
-                        ? 'AI is formulating next question...'
-                        : 'Type your answer...'),
+                hintText: widget.isListening
+                    ? 'Listening via Windows Voice Typing (Win + H)...'
+                    : (widget.isTranscribing
+                        ? 'Transcribing speech...'
+                        : (widget.isGenerating
+                            ? 'AI is formulating next question...'
+                            : 'Type your answer...')),
                 hintStyle: TextStyle(
                   fontSize: 12.5,
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
