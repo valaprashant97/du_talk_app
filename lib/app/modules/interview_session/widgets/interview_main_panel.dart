@@ -18,6 +18,11 @@ class InterviewMainPanel extends StatefulWidget {
   final String? elapsedTimeText;
   final bool isListening;
   final bool isTranscribing;
+  final String? sttModelLabel;
+  final bool isModelReady;
+  final bool isLoadingModel;
+  final bool isDownloadingModel;
+  final double downloadProgress;
   final ValueChanged<bool>? onMicToggle;
 
   const InterviewMainPanel({
@@ -33,6 +38,11 @@ class InterviewMainPanel extends StatefulWidget {
     this.elapsedTimeText,
     this.isListening = false,
     this.isTranscribing = false,
+    this.sttModelLabel,
+    this.isModelReady = true,
+    this.isLoadingModel = false,
+    this.isDownloadingModel = false,
+    this.downloadProgress = 0.0,
     this.onMicToggle,
   });
 
@@ -437,12 +447,88 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             ),
             const SizedBox(width: 14),
             _buildSoundWaveEqualizer(isDark),
+          ] else if (widget.isTranscribing) ...[
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: isDark ? AppColors.primaryLight : AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Transcribing speech...',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                ),
+              ),
+            ),
+          ] else if (widget.isDownloadingModel) ...[
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                value: widget.downloadProgress > 0
+                    ? widget.downloadProgress
+                    : null,
+                color: isDark ? AppColors.primaryLight : AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Downloading... ${(widget.downloadProgress * 100).toInt()}%',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                ),
+              ),
+            ),
+          ] else if (widget.isLoadingModel) ...[
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: secondaryTextColor,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Loading...',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: secondaryTextColor,
+                ),
+              ),
+            ),
           ] else ...[
-            Icon(Icons.mic_none_rounded, size: 16, color: secondaryTextColor),
+            Icon(
+              widget.isModelReady
+                  ? Icons.mic_none_rounded
+                  : Icons.download_for_offline_outlined,
+              size: 16,
+              color: widget.isModelReady
+                  ? secondaryTextColor
+                  : AppColors.warning,
+            ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                'Voice Typing (Win + H) ready — Tap to speak',
+                widget.isModelReady
+                    ? 'Microphone ready — Tap to speak'
+                    : 'Voice recognition not ready — Tap mic',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
@@ -563,7 +649,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       children: [
         Text(
           _isListening
-              ? 'Windows Voice Typing active — speak now, then press Enter or click Stop.'
+              ? 'Speaking... Click the stop button when you finish your answer.'
               : 'Click the microphone to start answering. Speak clearly and take your time.',
           textAlign: TextAlign.center,
           style: TextStyle(

@@ -236,6 +236,17 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                                       totalQuestions: controller.totalQuestions.value,
                                       isListening: controller.isListening.value,
                                       isTranscribing: controller.isTranscribing.value,
+                                      sttModelLabel:
+                                          controller.stt?.selectedModel.value.label,
+                                      isModelReady:
+                                          controller.stt?.isModelReady.value ?? false,
+                                      isLoadingModel:
+                                          controller.stt?.isLoadingModel.value ?? false,
+                                      isDownloadingModel:
+                                          controller.stt?.isDownloadingModel.value ??
+                                              false,
+                                      downloadProgress:
+                                          controller.stt?.downloadProgress.value ?? 0.0,
                                       onMicToggle: controller.toggleListening,
                                     );
                                   },
@@ -296,6 +307,17 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                                       totalQuestions: controller.totalQuestions.value,
                                       isListening: controller.isListening.value,
                                       isTranscribing: controller.isTranscribing.value,
+                                      sttModelLabel:
+                                          controller.stt?.selectedModel.value.label,
+                                      isModelReady:
+                                          controller.stt?.isModelReady.value ?? false,
+                                      isLoadingModel:
+                                          controller.stt?.isLoadingModel.value ?? false,
+                                      isDownloadingModel:
+                                          controller.stt?.isDownloadingModel.value ??
+                                              false,
+                                      downloadProgress:
+                                          controller.stt?.downloadProgress.value ?? 0.0,
                                       onMicToggle: controller.toggleListening,
                                     );
                                   },

@@ -267,7 +267,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
               ),
               decoration: InputDecoration(
                 hintText: widget.isListening
-                    ? 'Listening via Windows Voice Typing (Win + H)...'
+                    ? 'Listening... Speak your answer'
                     : (widget.isTranscribing
                         ? 'Transcribing speech...'
                         : (widget.isGenerating
