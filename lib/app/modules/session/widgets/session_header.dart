@@ -128,10 +128,10 @@ class _HeaderModeSwitcher extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        color: isDark ? AppColors.darkCard : AppColors.lightCard,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
           color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
@@ -173,20 +173,17 @@ class _ModeSegmentState extends State<_ModeSegment> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isSelected = widget.isSelected;
 
-    final bgColor = widget.isSelected
-        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
-        : (_isHovered
-            ? (isDark ? AppColors.darkHover : AppColors.lightHover)
-            : Colors.transparent);
+    final selectedBg =
+        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
+    final hoverBg =
+        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
 
-    final borderColor = widget.isSelected
-        ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
-        : Colors.transparent;
-
-    final textColor = widget.isSelected || _isHovered
-        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
-        : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary);
+    final selectedTextColor =
+        isDark ? AppColors.darkTextPrimary : Colors.white;
+    final idleTextColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -194,25 +191,49 @@ class _ModeSegmentState extends State<_ModeSegment> {
       onExit: (_) => setState(() => _isHovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
         child: Tooltip(
           message: widget.module.description,
           waitDuration: const Duration(milliseconds: 500),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: const Duration(milliseconds: 160),
             curve: Curves.easeInOut,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(color: borderColor, width: 1),
+              color: isSelected
+                  ? selectedBg
+                  : (_isHovered ? hoverBg : Colors.transparent),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
+              border: isSelected
+                  ? Border.all(
+                      color: isDark
+                          ? AppColors.darkBorderSelected.withValues(alpha: 0.45)
+                          : AppColors.lightBorderSelected.withValues(alpha: 0.3),
+                      width: 1,
+                    )
+                  : Border.all(color: Colors.transparent, width: 1),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color:
+                            Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
             ),
             child: Text(
               widget.module.title,
-              style: AppTypography.cardTitle.copyWith(
-                fontSize: 13,
-                fontWeight:
-                    widget.isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: textColor,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected
+                    ? selectedTextColor
+                    : (_isHovered
+                        ? (isDark ? Colors.white : AppColors.lightTextPrimary)
+                        : idleTextColor),
+                letterSpacing: -0.1,
               ),
             ),
           ),
