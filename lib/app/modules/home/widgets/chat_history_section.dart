@@ -325,6 +325,7 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
                     color: actionIconColor,
                   ),
                   tooltip: 'Options',
+                  offset: const Offset(0, 32),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   shape: RoundedRectangleBorder(

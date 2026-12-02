@@ -99,7 +99,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Speech-to-Text'), findsOneWidget);
+      expect(find.text('Voice Recognition'), findsOneWidget);
       expect(find.text('Low'), findsOneWidget);
       expect(find.text('High'), findsOneWidget);
 

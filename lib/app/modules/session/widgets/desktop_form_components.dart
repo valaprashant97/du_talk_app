@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../../../core/widgets/app_dropdown.dart';
 
-class DesktopDropdownField<T> extends StatefulWidget {
+class DesktopDropdownField<T> extends StatelessWidget {
   final String label;
   final String? subtitle;
   final IconData leadingIcon;
@@ -22,26 +23,10 @@ class DesktopDropdownField<T> extends StatefulWidget {
   });
 
   @override
-  State<DesktopDropdownField<T>> createState() => _DesktopDropdownFieldState<T>();
-}
-
-class _DesktopDropdownFieldState<T> extends State<DesktopDropdownField<T>> {
-  bool _isHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final bgColor = isDark ? AppColors.darkCard : AppColors.lightSurface;
-    final borderColor = _isHovered
-        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
-        : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
-    final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final labelColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final iconColor = _isHovered
-        ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
-        : labelColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final labelColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,67 +37,31 @@ class _DesktopDropdownFieldState<T> extends State<DesktopDropdownField<T>> {
           runSpacing: 4,
           children: [
             Text(
-              widget.label,
+              label,
               style: AppTypography.settingLabel.copyWith(
                 color: labelColor,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),
-            if (widget.subtitle != null)
+            if (subtitle != null)
               Text(
-                widget.subtitle!,
+                subtitle!,
                 style: AppTypography.cardSubtitle.copyWith(
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                  color: isDark
+                      ? AppColors.darkTextMuted
+                      : AppColors.lightTextMuted,
                   fontSize: 11,
                 ),
               ),
           ],
         ),
         AppSpacing.h8,
-        MouseRegion(
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(color: borderColor, width: _isHovered ? 1.5 : 1),
-              boxShadow: _isHovered
-                  ? [
-                      BoxShadow(
-                        color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      )
-                    ]
-                  : null,
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<T>(
-                value: widget.value,
-                isExpanded: true,
-                dropdownColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: iconColor,
-                ),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
-                  fontFamily: AppTypography.fontFamily,
-                ),
-                items: widget.items,
-                onChanged: widget.onChanged,
-              ),
-            ),
-          ),
+        AppDropdown<T>(
+          value: value,
+          items: items,
+          onChanged: onChanged,
+          leadingIcon: leadingIcon,
         ),
       ],
     );

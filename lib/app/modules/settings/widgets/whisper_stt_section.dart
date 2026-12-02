@@ -26,7 +26,7 @@ class WhisperSttSection extends GetView<SettingsController> {
                 controller.isWhisperModelDownloading.value;
 
             return SettingsSectionHeader(
-              title: 'Speech-to-Text',
+              title: 'Voice Recognition',
               subtitle: 'Choose voice recognition quality',
               trailing: _buildQualityTabs(context, isDark, current, isBusy),
             );

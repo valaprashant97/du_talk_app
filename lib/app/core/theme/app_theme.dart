@@ -67,6 +67,21 @@ class AppTheme {
           side: const BorderSide(color: AppColors.lightBorder, width: 1),
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.lightSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          side: const BorderSide(color: AppColors.lightBorder, width: 1),
+        ),
+        textStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: AppColors.lightTextPrimary,
+          fontFamily: AppTypography.fontFamily,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.lightSurface,
@@ -183,6 +198,21 @@ class AppTheme {
           AppColors.darkTextMuted.withValues(alpha: 0.4),
         ),
         radius: const Radius.circular(AppSpacing.radiusFull),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.darkSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          side: const BorderSide(color: AppColors.darkBorder, width: 1),
+        ),
+        textStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: AppColors.darkTextPrimary,
+          fontFamily: AppTypography.fontFamily,
+        ),
       ),
     );
   }
