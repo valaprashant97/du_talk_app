@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/widgets/app_dropdown.dart';
 import '../../../data/enums/ai_provider.dart';
 import '../controllers/onboarding_controller.dart';
 
@@ -821,61 +822,42 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
 
       final hasValid = selected != null && models.contains(selected);
 
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            isExpanded: true,
-            value: hasValid ? selected : models.first,
-            dropdownColor:
-                isDark ? AppColors.darkSurface : AppColors.lightSurface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            icon: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: secondaryTextColor,
-            ),
-            items: models.map((m) {
-              final detailed = controller.detailedOllamaModels
-                  .firstWhereOrNull((d) => d.name == m);
-              final label = detailed?.summaryLabel ?? m;
+      return AppDropdown<String>(
+        value: hasValid ? selected : models.first,
+        backgroundColor:
+            isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        items: models.map((m) {
+          final detailed = controller.detailedOllamaModels
+              .firstWhereOrNull((d) => d.name == m);
+          final label = detailed?.summaryLabel ?? m;
 
-              return DropdownMenuItem<String>(
-                value: m,
-                child: Row(
-                  children: [
-                    const Icon(Icons.memory_rounded, size: 16),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: primaryTextColor,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+          return DropdownMenuItem<String>(
+            value: m,
+            child: Row(
+              children: [
+                const Icon(Icons.memory_rounded, size: 16),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: primaryTextColor,
                     ),
-                  ],
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              );
-            }).toList(),
-            onChanged: (val) {
-              if (val != null) {
-                controller.selectedModel.value = val;
-                controller.inferenceTestSuccess.value = null;
-              }
-            },
-          ),
-        ),
+              ],
+            ),
+          );
+        }).toList(),
+        onChanged: (val) {
+          if (val != null) {
+            controller.selectedModel.value = val;
+            controller.inferenceTestSuccess.value = null;
+          }
+        },
       );
     });
   }
@@ -1577,101 +1559,82 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
 
     final hasValid = selected != null && filtered.contains(selected);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: hasValid ? selected : filtered.first,
-          dropdownColor:
-              isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 20,
-            color: secondaryTextColor,
-          ),
-          items: filtered.map((m) {
-            final detailed = controller.detailedOpenRouterModels
-                .firstWhereOrNull((d) => d.id == m);
-            final ctx = detailed?.formattedContext ?? '';
-            final pricing = detailed?.formattedPricing ?? '';
+    return AppDropdown<String>(
+      value: hasValid ? selected : filtered.first,
+      backgroundColor:
+          isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      items: filtered.map((m) {
+        final detailed = controller.detailedOpenRouterModels
+            .firstWhereOrNull((d) => d.id == m);
+        final ctx = detailed?.formattedContext ?? '';
+        final pricing = detailed?.formattedPricing ?? '';
 
-            return DropdownMenuItem<String>(
-              value: m,
-              child: Row(
-                children: [
-                  const Icon(Icons.psychology_outlined, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      m,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: primaryTextColor,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+        return DropdownMenuItem<String>(
+          value: m,
+          child: Row(
+            children: [
+              const Icon(Icons.psychology_outlined, size: 16),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  m,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: primaryTextColor,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (ctx.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    ctx,
+                    style: TextStyle(
+                        fontSize: 10.5, color: secondaryTextColor),
+                  ),
+                ),
+              ],
+              if (pricing.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: pricing == 'Free'
+                        ? Colors.green.withValues(alpha: 0.15)
+                        : Colors.blue.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    pricing,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color:
+                          pricing == 'Free' ? Colors.green : Colors.blue,
                     ),
                   ),
-                  if (ctx.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        ctx,
-                        style: TextStyle(
-                            fontSize: 10.5, color: secondaryTextColor),
-                      ),
-                    ),
-                  ],
-                  if (pricing.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: pricing == 'Free'
-                            ? Colors.green.withValues(alpha: 0.15)
-                            : Colors.blue.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        pricing,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              pricing == 'Free' ? Colors.green : Colors.blue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }).toList(),
-          onChanged: (val) {
-            if (val != null) {
-              controller.setOpenRouterModel(val);
-            }
-          },
-        ),
-      ),
+                ),
+              ],
+            ],
+          ),
+        );
+      }).toList(),
+      onChanged: (val) {
+        if (val != null) {
+          controller.setOpenRouterModel(val);
+        }
+      },
     );
   }
 
