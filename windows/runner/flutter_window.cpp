@@ -2,8 +2,6 @@
 
 #include <optional>
 
-#include <flutter/standard_method_codec.h>
-
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -27,7 +25,6 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
-  SetupVoiceTypingChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -42,66 +39,7 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
-void FlutterWindow::SetupVoiceTypingChannel() {
-  voice_typing_channel_ =
-      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          flutter_controller_->engine()->messenger(),
-          "com.dutalk.app/voice_typing",
-          &flutter::StandardMethodCodec::GetInstance());
-
-  voice_typing_channel_->SetMethodCallHandler(
-      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
-             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-                 result) {
-        if (call.method_name() == "triggerVoiceTyping") {
-          const bool ok = TriggerWindowsVoiceTyping();
-          if (ok) {
-            result->Success(flutter::EncodableValue(true));
-          } else {
-            result->Error("SEND_INPUT_FAILED",
-                          "Failed to send Win+H shortcut to Windows.");
-          }
-          return;
-        }
-        result->NotImplemented();
-      });
-}
-
-bool FlutterWindow::TriggerWindowsVoiceTyping() {
-  HWND top_hwnd = GetHandle();
-  if (top_hwnd != nullptr) {
-    SetForegroundWindow(top_hwnd);
-  }
-  if (flutter_controller_ && flutter_controller_->view()) {
-    HWND view_hwnd = flutter_controller_->view()->GetNativeWindow();
-    if (view_hwnd != nullptr) {
-      SetFocus(view_hwnd);
-    }
-  }
-
-  INPUT inputs[4] = {};
-
-  inputs[0].type = INPUT_KEYBOARD;
-  inputs[0].ki.wVk = VK_LWIN;
-  inputs[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
-
-  inputs[1].type = INPUT_KEYBOARD;
-  inputs[1].ki.wVk = 'H';
-
-  inputs[2].type = INPUT_KEYBOARD;
-  inputs[2].ki.wVk = 'H';
-  inputs[2].ki.dwFlags = KEYEVENTF_KEYUP;
-
-  inputs[3].type = INPUT_KEYBOARD;
-  inputs[3].ki.wVk = VK_LWIN;
-  inputs[3].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
-
-  const UINT sent = SendInput(ARRAYSIZE(inputs), inputs, sizeof(INPUT));
-  return sent == ARRAYSIZE(inputs);
-}
-
 void FlutterWindow::OnDestroy() {
-  voice_typing_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
