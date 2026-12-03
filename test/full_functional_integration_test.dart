@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import 'package:du_talk_app/app/routes/app_pages.dart';
 import 'package:du_talk_app/app/routes/app_routes.dart';
 import 'package:du_talk_app/app/services/transcript_evaluator.dart';
 import 'package:du_talk_app/app/services/ai_service.dart';
+import 'package:du_talk_app/app/services/whisper_stt_service.dart';
 
 class _TestHttpAdapter implements HttpClientAdapter {
   final Future<ResponseBody> Function(RequestOptions options) handler;
@@ -507,6 +509,20 @@ void main() {
       final ai = Get.put(AiService());
       ai.initSync();
 
+      // Create valid local Whisper model file in temp dir for real file-size verification
+      final modelFile = File(
+        '${Directory.systemTemp.path}/${WhisperSttModel.baseEn.fileName}',
+      );
+      final raf = modelFile.openSync(mode: FileMode.write);
+      raf.truncateSync(WhisperSttModel.baseEn.minValidSizeBytes);
+      raf.closeSync();
+      addTearDown(() {
+        if (modelFile.existsSync()) modelFile.deleteSync();
+      });
+
+      final stt = Get.put(WhisperSttService());
+      stt.selectedModel.value = WhisperSttModel.baseEn;
+
       // Simulate successful verification
       ai.mockVerificationSuccess = true;
       ai.setDio(
@@ -549,5 +565,120 @@ void main() {
       expect(find.text('Provider Disconnected'), findsNothing);
       expect(Get.currentRoute, equals(AppRoutes.interviewSession));
     });
+
+    testWidgets(
+      'Session startup is blocked when Whisper model is missing, shows clear message, and navigates to Settings',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final homeCtrl = Get.put(HomeController());
+        final sessionCtrl = Get.put(SessionController());
+        final ai = Get.put(AiService());
+        ai.initSync();
+        ai.mockVerificationSuccess = true;
+
+        final modelFile = File(
+          '${Directory.systemTemp.path}/${WhisperSttModel.baseEn.fileName}',
+        );
+        if (modelFile.existsSync()) modelFile.deleteSync();
+
+        final stt = Get.put(WhisperSttService());
+        stt.selectedModel.value = WhisperSttModel.baseEn;
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            getPages: AppPages.routes,
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => sessionCtrl.startPractice(),
+                  child: const Text('Start Practice Test'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Start Practice Test'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Voice recognition model is not downloaded.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please download the model from Settings first.'),
+          findsOneWidget,
+        );
+        expect(find.text('Open Settings'), findsOneWidget);
+        expect(sessionCtrl.isStarting.value, isFalse);
+        expect(Get.currentRoute, isNot(equals(AppRoutes.interviewSession)));
+
+        await tester.tap(find.text('Open Settings'));
+        await tester.pumpAndSettle();
+
+        expect(homeCtrl.selectedTab.value, equals(SidebarTab.settings));
+      },
+    );
+
+    testWidgets(
+      'Session startup is blocked when Whisper model file is incomplete/corrupted',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        Get.put(HomeController());
+        final sessionCtrl = Get.put(SessionController());
+        final ai = Get.put(AiService());
+        ai.initSync();
+        ai.mockVerificationSuccess = true;
+
+        final modelFile = File(
+          '${Directory.systemTemp.path}/${WhisperSttModel.baseEn.fileName}',
+        );
+        modelFile.writeAsBytesSync(const [1, 2, 3, 4]);
+        addTearDown(() {
+          if (modelFile.existsSync()) modelFile.deleteSync();
+        });
+
+        final stt = Get.put(WhisperSttService());
+        stt.selectedModel.value = WhisperSttModel.baseEn;
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            getPages: AppPages.routes,
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => sessionCtrl.startPractice(),
+                  child: const Text('Start Practice Test'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Start Practice Test'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Voice recognition model is not downloaded.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please download the model from Settings first.'),
+          findsOneWidget,
+        );
+        expect(find.text('Open Settings'), findsOneWidget);
+        expect(Get.currentRoute, isNot(equals(AppRoutes.interviewSession)));
+      },
+    );
   });
 }

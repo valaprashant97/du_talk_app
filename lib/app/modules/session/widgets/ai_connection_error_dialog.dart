@@ -9,11 +9,12 @@ Future<void> showAiConnectionErrorDialog({
   required String errorMessage,
   String? suggestion,
   AiVerificationFailureReason failureReason = AiVerificationFailureReason.unknown,
+  IconData? iconOverride,
   required VoidCallback onOpenSettings,
   VoidCallback? onCancel,
 }) {
   final isDark = AppColors.isDark(context);
-  final iconData = failureReason.icon;
+  final iconData = iconOverride ?? failureReason.icon;
 
   return showDialog<void>(
     context: context,

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../data/database/app_database.dart';
-import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../../routes/app_routes.dart';
 import '../../../services/tts_service.dart';
@@ -26,7 +25,6 @@ class HomeController extends GetxController {
   final SidebarTab settingsTab = SidebarTab.settings;
 
   static List<ChatSessionItem> get _testSeedSessions {
-    final now = DateTime.now();
     return [];
   }
 
@@ -162,10 +160,16 @@ class HomeController extends GetxController {
     }
   }
 
-  void addChatSession(ChatSessionItem session) {
+  void addChatSession(ChatSessionItem session, {bool persistToDb = true}) {
+    final existingIdx = recentChats.indexWhere((c) => c.id == session.id);
+    if (existingIdx != -1) {
+      recentChats.removeAt(existingIdx);
+    }
     recentChats.insert(0, session);
     activeChatId.value = session.id;
-    _saveSessionToDb(session);
+    if (persistToDb) {
+      _saveSessionToDb(session);
+    }
   }
 
   Future<void> _saveSessionToDb(ChatSessionItem session) async {

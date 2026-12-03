@@ -186,22 +186,38 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           child: const Text('Back to Home'),
         ),
         const SizedBox(width: 10),
-        ElevatedButton(
-          onPressed: controller.viewSessionChat,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
-            foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              side: BorderSide(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        Obx(() {
+          final isEnabled = controller.canContinueSession.value;
+          return Tooltip(
+            message: isEnabled
+                ? 'Continue active session'
+                : 'Available only immediately after ending an active session',
+            child: ElevatedButton(
+              onPressed: isEnabled ? controller.viewSessionChat : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
+                foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
+                disabledBackgroundColor: isDark
+                    ? AppColors.darkCard.withValues(alpha: 0.6)
+                    : Colors.grey.shade200,
+                disabledForegroundColor: isDark
+                    ? AppColors.darkTextMuted
+                    : AppColors.lightTextMuted,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  side: BorderSide(
+                    color: isEnabled
+                        ? (isDark ? AppColors.darkBorder : AppColors.lightBorder)
+                        : borderColor.withValues(alpha: 0.45),
+                  ),
+                ),
               ),
+              child: const Text('Remaining Session'),
             ),
-          ),
-          child: const Text('Remaining Session'),
-        ),
+          );
+        }),
       ],
     );
   }

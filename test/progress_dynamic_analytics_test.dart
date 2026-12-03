@@ -445,5 +445,153 @@ void main() {
       expect(find.text('No practice sessions yet'), findsOneWidget);
       expect(find.text('Start Practice'), findsOneWidget);
     });
+
+    test('Zero previous-period baseline returns +0% (never fake +100%) and accurate period-over-period percentages', () {
+      final progressController = Get.put(ProgressController());
+      final now = DateTime.now();
+
+      // Only current-week sessions -> no previous baseline -> all trends +0%
+      final current1 = ChatSessionItem(
+        id: 'cur_1',
+        title: 'Mock 1',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(days: 1)),
+        startTime: now.subtract(const Duration(days: 1, minutes: 10)),
+        endTime: now.subtract(const Duration(days: 1)),
+        score: 80,
+        messageCount: 10,
+      );
+      progressController.setPeriod(TimePeriod.last7Days);
+      progressController.setSessionsForTesting([current1]);
+
+      final noBaseline = progressController.overviewStats;
+      expect(noBaseline.totalSessionsTrend, equals('+0%'));
+      expect(noBaseline.avgScoreTrend, equals('+0%'));
+      expect(noBaseline.avgPracticeTimeTrend, equals('+0%'));
+      expect(noBaseline.avgMessagesTrend, equals('+0%'));
+
+      // Add prior-week session (10 days ago): score 100, 20m (1200s), 20 msgs
+      // vs current week (2 sessions: score 80, 10m=600s, 10 msgs; and score 80, 10m=600s, 10 msgs)
+      final prev1 = ChatSessionItem(
+        id: 'prev_1',
+        title: 'Prev Mock',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(days: 10)),
+        startTime: now.subtract(const Duration(days: 10, minutes: 20)),
+        endTime: now.subtract(const Duration(days: 10)),
+        score: 100,
+        messageCount: 20,
+      );
+      final current2 = ChatSessionItem(
+        id: 'cur_2',
+        title: 'Mock 2',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(days: 2)),
+        startTime: now.subtract(const Duration(days: 2, minutes: 10)),
+        endTime: now.subtract(const Duration(days: 2)),
+        score: 80,
+        messageCount: 10,
+      );
+      progressController.setSessionsForTesting([current1, current2, prev1]);
+
+      final withBaseline = progressController.overviewStats;
+      expect(withBaseline.totalSessions, equals(2));
+      expect(withBaseline.totalSessionsTrend, equals('+100%')); // 2 vs 1
+      expect(withBaseline.avgScoreTrend, equals('-20%')); // 80 vs 100
+      expect(withBaseline.avgPracticeTimeTrend, equals('-50%')); // 600s vs 1200s
+      expect(withBaseline.avgMessagesTrend, equals('-50%')); // 10 vs 20
+    });
+
+    test('Period and module filters apply consistently to both overviewStats and filteredFeedbackSessions', () {
+      final progressController = Get.put(ProgressController());
+      final now = DateTime.now();
+
+      final recentInterview = ChatSessionItem(
+        id: 'r_int',
+        title: 'Recent Interview',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(days: 2)),
+        startTime: now.subtract(const Duration(days: 2, minutes: 10)),
+        endTime: now.subtract(const Duration(days: 2)),
+        score: 70,
+        messageCount: 6,
+      );
+      final recentEnglish = ChatSessionItem(
+        id: 'r_eng',
+        title: 'Recent English',
+        module: PracticeModule.englishConversation,
+        updatedAt: now.subtract(const Duration(days: 3)),
+        startTime: now.subtract(const Duration(days: 3, minutes: 20)),
+        endTime: now.subtract(const Duration(days: 3)),
+        score: 90,
+        messageCount: 14,
+      );
+      final oldInterview = ChatSessionItem(
+        id: 'o_int',
+        title: 'Old Interview',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(days: 45)),
+        startTime: now.subtract(const Duration(days: 45, minutes: 30)),
+        endTime: now.subtract(const Duration(days: 45)),
+        score: 50,
+        messageCount: 4,
+      );
+
+      progressController.setSessionsForTesting([
+        recentInterview,
+        recentEnglish,
+        oldInterview,
+      ]);
+
+      // Last 7 Days + All
+      progressController.setPeriod(TimePeriod.last7Days);
+      progressController.setFilter(ProgressFeedbackFilter.all);
+      expect(progressController.filteredFeedbackSessions.length, equals(2));
+      expect(progressController.overviewStats.totalSessions, equals(2));
+      expect(progressController.overviewStats.avgScore, equals(80));
+
+      // Last 7 Days + Interviews -> both stats and list reflect only recentInterview
+      progressController.setFilter(ProgressFeedbackFilter.mockInterview);
+      expect(progressController.filteredFeedbackSessions.length, equals(1));
+      expect(progressController.overviewStats.totalSessions, equals(1));
+      expect(progressController.overviewStats.avgScore, equals(70));
+
+      // Last 7 Days + English -> both stats and list reflect only recentEnglish
+      progressController.setFilter(ProgressFeedbackFilter.englishConversation);
+      expect(progressController.filteredFeedbackSessions.length, equals(1));
+      expect(progressController.overviewStats.totalSessions, equals(1));
+      expect(progressController.overviewStats.avgScore, equals(90));
+
+      // All Time + Interviews -> includes recentInterview + oldInterview
+      progressController.setPeriod(TimePeriod.allTime);
+      progressController.setFilter(ProgressFeedbackFilter.mockInterview);
+      expect(progressController.filteredFeedbackSessions.length, equals(2));
+      expect(progressController.overviewStats.totalSessions, equals(2));
+      expect(progressController.overviewStats.avgScore, equals(60)); // (70+50)/2
+    });
+
+    test('Deleting the last session in HomeController updates ProgressController to empty', () async {
+      final homeController = Get.put(HomeController());
+      final now = DateTime.now();
+      final onlySession = ChatSessionItem(
+        id: 'only_1',
+        title: 'Only Session',
+        module: PracticeModule.mockInterview,
+        updatedAt: now,
+        startTime: now.subtract(const Duration(minutes: 5)),
+        endTime: now,
+        score: 85,
+        messageCount: 8,
+      );
+      homeController.recentChats.assignAll([onlySession]);
+
+      final progressController = Get.put(ProgressController());
+      expect(progressController.overviewStats.totalSessions, equals(1));
+
+      homeController.recentChats.clear();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(progressController.overviewStats.totalSessions, equals(0));
+      expect(progressController.filteredFeedbackSessions, isEmpty);
+    });
   });
 }

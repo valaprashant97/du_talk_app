@@ -117,6 +117,8 @@ class ReviewFeedbackController extends GetxController {
   final Rxn<DateTime> sessionStartTime = Rxn<DateTime>();
   final Rxn<DateTime> sessionEndTime = Rxn<DateTime>();
   final Rx<Duration> sessionDuration = Duration.zero.obs;
+  final RxBool canContinueSession = false.obs;
+  String? activeSessionId;
 
   final RxList<FeedbackMetric> metrics = <FeedbackMetric>[].obs;
   final RxList<String> keyStrengths = <String>[].obs;
@@ -146,9 +148,13 @@ class ReviewFeedbackController extends GetxController {
 
     ChatSessionItem? passedSession;
     SessionEvaluationResult? passedEvaluation;
+    canContinueSession.value = false;
 
     if (Get.arguments is Map) {
       final map = Get.arguments as Map;
+      if (map['canContinueSession'] == true) {
+        canContinueSession.value = true;
+      }
       if (map['evaluation'] is SessionEvaluationResult) {
         passedEvaluation = map['evaluation'] as SessionEvaluationResult;
       }
@@ -204,6 +210,7 @@ class ReviewFeedbackController extends GetxController {
 
   /// Manually loads feedback for a given session item.
   void loadSessionFeedback(ChatSessionItem session) {
+    canContinueSession.value = false;
     SessionController? sessionCtrl;
     if (Get.isRegistered<SessionController>()) {
       sessionCtrl = Get.find<SessionController>();
@@ -233,6 +240,7 @@ class ReviewFeedbackController extends GetxController {
     ChatSessionItem session,
     SessionController? sessionCtrl,
   ) {
+    activeSessionId = session.id;
     currentModule.value = session.module;
     sessionStartTime.value =
         session.startTime ?? session.updatedAt.subtract(session.duration);
@@ -441,6 +449,7 @@ class ReviewFeedbackController extends GetxController {
     ChatSessionItem? session,
   ]) {
     if (session != null) {
+      activeSessionId = session.id;
       currentModule.value = session.module;
       sessionStartTime.value = session.startTime ?? sessionStartTime.value;
       sessionEndTime.value = session.endTime ?? sessionEndTime.value;
@@ -523,10 +532,12 @@ class ReviewFeedbackController extends GetxController {
   }
 
   void viewSessionChat() {
+    if (!canContinueSession.value) return;
     if (Get.previousRoute == AppRoutes.interviewSession) {
+      if (Get.isRegistered<InterviewSessionController>()) {
+        Get.find<InterviewSessionController>().resumeAfterFeedback();
+      }
       Get.back();
-    } else {
-      Get.toNamed(AppRoutes.interviewSession);
     }
   }
 

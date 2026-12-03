@@ -290,6 +290,7 @@ void main() {
 
         const updatedQuestion =
             'Can you explain how Dart handles asynchronous programming using the Event Loop, Isolates, and Streams?';
+        interviewController.questionErrorMessage.value = '';
         interviewController.currentQuestionText.value = updatedQuestion;
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));

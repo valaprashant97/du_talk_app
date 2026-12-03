@@ -6,6 +6,20 @@ import '../typography/app_typography.dart';
 class AppTheme {
   AppTheme._();
 
+  static const SnackBarThemeData _snackBarTheme = SnackBarThemeData(
+    backgroundColor: Color(0xFF323232),
+    contentTextStyle: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      color: Colors.white,
+      fontFamily: AppTypography.fontFamily,
+    ),
+    behavior: SnackBarBehavior.fixed,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+    elevation: 0,
+    insetPadding: EdgeInsets.zero,
+  );
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
@@ -67,6 +81,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.lightBorder, width: 1),
         ),
       ),
+      snackBarTheme: _snackBarTheme,
       popupMenuTheme: PopupMenuThemeData(
         color: AppColors.lightSurface,
         surfaceTintColor: Colors.transparent,
@@ -173,6 +188,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
       ),
+      snackBarTheme: _snackBarTheme,
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkCard,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
@@ -643,44 +644,17 @@ class ProfileController extends GetxController {
                     const SizedBox(width: AppSpacing.sm),
                     ElevatedButton.icon(
                       onPressed: () {
-                        final nameErr = ProfileValidator.validateFullName(nameCtrl.text);
-                        if (nameErr != null) {
-                          Get.snackbar('Validation', nameErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final progErr = ProfileValidator.validateProgramme(progCtrl.text);
-                        if (progErr != null) {
-                          Get.snackbar('Validation', progErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final semErr = ProfileValidator.validateSemester(semCtrl.text);
-                        if (semErr != null) {
-                          Get.snackbar('Validation', semErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final batchErr = ProfileValidator.validateBatch(batchCtrl.text);
-                        if (batchErr != null) {
-                          Get.snackbar('Validation', batchErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final enErr = ProfileValidator.validateEnrollmentNo(enCtrl.text);
-                        if (enErr != null) {
-                          Get.snackbar('Validation', enErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final rollErr = ProfileValidator.validateRollNo(rollCtrl.text);
-                        if (rollErr != null) {
-                          Get.snackbar('Validation', rollErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final emailErr = ProfileValidator.validateEmail(emailCtrl.text);
-                        if (emailErr != null) {
-                          Get.snackbar('Validation', emailErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final phoneErr = ProfileValidator.validatePhoneNumber(phoneCtrl.text);
-                        if (phoneErr != null) {
-                          Get.snackbar('Validation', phoneErr, snackPosition: SnackPosition.BOTTOM);
+                        final validationError =
+                            ProfileValidator.validateFullName(nameCtrl.text) ??
+                            ProfileValidator.validateProgramme(progCtrl.text) ??
+                            ProfileValidator.validateSemester(semCtrl.text) ??
+                            ProfileValidator.validateBatch(batchCtrl.text) ??
+                            ProfileValidator.validateEnrollmentNo(enCtrl.text) ??
+                            ProfileValidator.validateRollNo(rollCtrl.text) ??
+                            ProfileValidator.validateEmail(emailCtrl.text) ??
+                            ProfileValidator.validatePhoneNumber(phoneCtrl.text);
+                        if (validationError != null) {
+                          AppSnackbar.show(validationError);
                           return;
                         }
 
@@ -696,11 +670,7 @@ class ProfileController extends GetxController {
                         );
                         updateProfile(updated);
                         Get.back();
-                        Get.snackbar(
-                          'Profile',
-                          'Academic profile updated successfully.',
-                          snackPosition: SnackPosition.BOTTOM,
-                        );
+                        AppSnackbar.show('Academic profile updated successfully.');
                       },
                       icon: const Icon(Icons.check_rounded, size: 18),
                       label: const Text(

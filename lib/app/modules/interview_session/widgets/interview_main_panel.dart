@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/constants/stt_constants.dart';
 import '../../../services/tts_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
@@ -18,6 +21,12 @@ class InterviewMainPanel extends StatefulWidget {
   final String? elapsedTimeText;
   final bool isListening;
   final bool isTranscribing;
+  final bool isGenerating;
+  final bool isConversationMode;
+  final MicrophoneMode microphoneMode;
+  final String? modeSwitchFeedback;
+  final VoidCallback? onMicrophoneModeSwitch;
+  final bool isModeHoldActive;
   final String? sttModelLabel;
   final bool isModelReady;
   final bool isLoadingModel;
@@ -38,6 +47,12 @@ class InterviewMainPanel extends StatefulWidget {
     this.elapsedTimeText,
     this.isListening = false,
     this.isTranscribing = false,
+    this.isGenerating = false,
+    this.isConversationMode = false,
+    this.microphoneMode = MicrophoneMode.manual,
+    this.modeSwitchFeedback,
+    this.onMicrophoneModeSwitch,
+    this.isModeHoldActive = false,
     this.sttModelLabel,
     this.isModelReady = true,
     this.isLoadingModel = false,
@@ -56,6 +71,8 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
 
   late AnimationController _pulseController;
   late AnimationController _waveController;
+  late AnimationController _holdController;
+  Timer? _modeHoldTimer;
 
   @override
   void initState() {
@@ -69,6 +86,26 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
+
+    // Flutter's long-press recognizer triggers at ~500 ms; animate & time the
+    // remaining 1500 ms so a full 2000 ms hold switches microphone mode.
+    _holdController = AnimationController(
+      vsync: this,
+      duration: const Duration(
+        milliseconds: SttConstants.modeSwitchHoldDurationMs - 500,
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant InterviewMainPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isModeHoldActive && widget.isModeHoldActive) {
+      _holdController.forward(from: 0.0);
+    } else if (oldWidget.isModeHoldActive && !widget.isModeHoldActive) {
+      _holdController.stop();
+      _holdController.reset();
+    }
   }
 
   @override
@@ -76,15 +113,41 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     if (Get.isRegistered<TtsService>()) {
       TtsService.to.stop();
     }
+    _modeHoldTimer?.cancel();
     _pulseController.dispose();
     _waveController.dispose();
+    _holdController.dispose();
     super.dispose();
+  }
+
+  void _startModeHold() {
+    if (widget.onMicrophoneModeSwitch == null || widget.isTranscribing) return;
+    _modeHoldTimer?.cancel();
+    _holdController.forward(from: 0.0);
+    _modeHoldTimer = Timer(
+      const Duration(milliseconds: SttConstants.modeSwitchHoldDurationMs - 500),
+      () {
+        if (!mounted) return;
+        HapticFeedback.mediumImpact();
+        _holdController.reset();
+        widget.onMicrophoneModeSwitch?.call();
+      },
+    );
+  }
+
+  void _cancelModeHold() {
+    _modeHoldTimer?.cancel();
+    _modeHoldTimer = null;
+    if (_holdController.isAnimating || _holdController.value > 0) {
+      _holdController.stop();
+      _holdController.reset();
+    }
   }
 
   bool get _isListening => widget.isListening;
 
   void _toggleMic() {
-    if (widget.isTranscribing) return;
+    if (widget.isTranscribing || (widget.isGenerating && !_isListening)) return;
     if (!_isListening && Get.isRegistered<TtsService>()) {
       TtsService.to.stop();
     }
@@ -302,7 +365,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                   )
                 : Text(
                     widget.questionText,
-                    key: ValueKey<String>(widget.questionText),
+                    key: const ValueKey<String>('question_text_content'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 16.5,
@@ -375,39 +438,45 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     );
   }
 
+  Widget _buildAnimatedDotStatusPill(String label, Color accentColor) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+        border: Border.all(color: accentColor.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: accentColor,
+            ),
+          ),
+          _BouncingDots(color: accentColor),
+        ],
+      ),
+    );
+  }
+
   Widget _buildListeningStateVisualizer(
     bool isDark,
     Color primaryTextColor,
     Color secondaryTextColor,
   ) {
+    final accentColor = isDark ? AppColors.primaryLight : AppColors.primary;
     if (widget.isTranscribing) {
-      final transcribingColor = isDark
-          ? AppColors.primaryLight
-          : AppColors.primary;
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        decoration: BoxDecoration(
-          color: transcribingColor.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-          border: Border.all(color: transcribingColor.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              'Transcribing',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: transcribingColor,
-              ),
-            ),
-            _BouncingDots(color: transcribingColor),
-          ],
-        ),
-      );
+      return _buildAnimatedDotStatusPill('Transcribing', accentColor);
+    }
+    if (widget.isGenerating && !_isListening) {
+      return _buildAnimatedDotStatusPill('Thinking', accentColor);
     }
 
     return AnimatedContainer(
@@ -447,27 +516,6 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             ),
             const SizedBox(width: 14),
             _buildSoundWaveEqualizer(isDark),
-          ] else if (widget.isTranscribing) ...[
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: isDark ? AppColors.primaryLight : AppColors.primary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'Transcribing speech...',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? AppColors.primaryLight : AppColors.primary,
-                ),
-              ),
-            ),
           ] else if (widget.isDownloadingModel) ...[
             SizedBox(
               width: 14,
@@ -527,7 +575,9 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             Flexible(
               child: Text(
                 widget.isModelReady
-                    ? 'Microphone ready — Tap to speak'
+                    ? (widget.microphoneMode == MicrophoneMode.auto
+                          ? 'Auto Mode — Speak when ready'
+                          : 'Microphone ready — Tap to speak')
                     : 'Voice recognition not ready — Tap mic',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -570,73 +620,201 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
   }
 
   Widget _buildMicrophoneButton(bool isDark) {
-    final isTranscribing = widget.isTranscribing;
-    return MouseRegion(
-      cursor: isTranscribing
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isMicHovered = true),
-      onExit: (_) => setState(() => _isMicHovered = false),
-      child: GestureDetector(
-        onTap: isTranscribing ? null : _toggleMic,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 76,
-          height: 76,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isTranscribing
-                ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
-                : (_isListening
-                      ? AppColors.error
-                      : (isDark
-                            ? (_isMicHovered
-                                  ? AppColors.darkActiveItemBg
-                                  : AppColors.darkCard)
-                            : (_isMicHovered
-                                  ? AppColors.primaryDark
-                                  : AppColors.primary))),
-            border: Border.all(
-              color: isTranscribing
-                  ? (isDark
-                        ? AppColors.darkBorderSelected
-                        : AppColors.lightBorderSelected)
-                  : (_isListening
-                        ? AppColors.error.withValues(alpha: 0.6)
-                        : (isDark
-                              ? AppColors.darkBorder
-                              : AppColors.lightBorder)),
-              width: 2.0,
-            ),
-            boxShadow: _isListening
-                ? [
-                    BoxShadow(
-                      color: AppColors.error.withValues(alpha: 0.45),
-                      blurRadius: 24,
-                      spreadRadius: 4,
+    final isBusy = widget.isTranscribing || (widget.isGenerating && !_isListening);
+    final isAutoMode = widget.microphoneMode == MicrophoneMode.auto;
+    final accentColor = isDark ? AppColors.primaryLight : AppColors.primary;
+    final secondaryTextColor = isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MouseRegion(
+          cursor: isBusy ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _isMicHovered = true),
+          onExit: (_) => setState(() => _isMicHovered = false),
+          child: GestureDetector(
+            onTap: isBusy ? null : _toggleMic,
+            onLongPressStart: widget.onMicrophoneModeSwitch == null
+                ? null
+                : (_) => _startModeHold(),
+            onLongPressEnd: (_) => _cancelModeHold(),
+            onLongPressCancel: _cancelModeHold,
+            child: SizedBox(
+              width: 76,
+              height: 76,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isBusy
+                          ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
+                          : (_isListening
+                                ? AppColors.error
+                                : (isDark
+                                      ? (_isMicHovered
+                                            ? AppColors.darkActiveItemBg
+                                            : AppColors.darkCard)
+                                      : (_isMicHovered
+                                            ? AppColors.primaryDark
+                                            : AppColors.primary))),
+                      border: Border.all(
+                        color: isBusy
+                            ? (isDark
+                                  ? AppColors.darkBorderSelected
+                                  : AppColors.lightBorderSelected)
+                            : (_isListening
+                                  ? AppColors.error.withValues(alpha: 0.6)
+                                  : (isDark
+                                        ? AppColors.darkBorder
+                                        : AppColors.lightBorder)),
+                        width: 2.0,
+                      ),
+                      boxShadow: _isListening
+                          ? [
+                              BoxShadow(
+                                color: AppColors.error.withValues(alpha: 0.45),
+                                blurRadius: 24,
+                                spreadRadius: 4,
+                              ),
+                            ]
+                          : [
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.5)
+                                    : AppColors.primary.withValues(
+                                        alpha: _isMicHovered ? 0.35 : 0.2,
+                                      ),
+                                blurRadius: _isMicHovered ? 18 : 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                     ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: isDark
-                          ? Colors.black.withValues(alpha: 0.5)
-                          : AppColors.primary.withValues(
-                              alpha: _isMicHovered ? 0.35 : 0.2,
+                    child: Center(
+                      child: Icon(
+                        _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                        size: 34,
+                        color: isBusy
+                            ? Colors.white.withValues(alpha: 0.55)
+                            : Colors.white,
+                      ),
+                    ),
+                  ),
+                  AnimatedBuilder(
+                    animation: _holdController,
+                    builder: (context, child) {
+                      if (!_holdController.isAnimating &&
+                          _holdController.value <= 0) {
+                        return const SizedBox.shrink();
+                      }
+                      return Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: CircularProgressIndicator(
+                            value: _holdController.value,
+                            strokeWidth: 3.5,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white.withValues(alpha: 0.92),
                             ),
-                      blurRadius: _isMicHovered ? 18 : 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          child: Center(
-            child: Icon(
-              _isListening ? Icons.stop_rounded : Icons.mic_rounded,
-              size: 34,
-              color: Colors.white,
+                            backgroundColor: Colors.white.withValues(alpha: 0.22),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
+        AppSpacing.h8,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: widget.modeSwitchFeedback != null
+              ? Container(
+                  key: ValueKey<String>('mode_toast_${widget.modeSwitchFeedback}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                    border: Border.all(
+                      color: accentColor.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isAutoMode
+                            ? Icons.auto_awesome_rounded
+                            : Icons.touch_app_rounded,
+                        size: 13,
+                        color: accentColor,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Switched to ${widget.modeSwitchFeedback}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Container(
+                  key: ValueKey<String>('mode_badge_${widget.microphoneMode.name}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isAutoMode
+                        ? accentColor.withValues(alpha: 0.10)
+                        : (isDark ? AppColors.darkCard : AppColors.lightCard),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                    border: Border.all(
+                      color: isAutoMode
+                          ? accentColor.withValues(alpha: 0.35)
+                          : (isDark
+                                ? AppColors.darkBorder
+                                : AppColors.lightBorder),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isAutoMode
+                            ? Icons.auto_awesome_rounded
+                            : Icons.touch_app_rounded,
+                        size: 12,
+                        color: isAutoMode ? accentColor : secondaryTextColor,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        widget.microphoneMode.label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isAutoMode ? accentColor : secondaryTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
     );
   }
 
@@ -645,12 +823,20 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color secondaryTextColor,
     Color mutedTextColor,
   ) {
+    final isAutoMode = widget.microphoneMode == MicrophoneMode.auto;
+    final instructionText = _isListening
+        ? (isAutoMode
+              ? 'Listening... Pause when finished to send automatically.'
+              : 'Speaking... Click the stop button when you finish your answer.')
+        : (widget.isGenerating
+              ? 'Please wait while the AI finishes its response...'
+              : (isAutoMode
+                    ? 'Auto Mode active. Speak naturally after the AI finishes.'
+                    : 'Click the microphone to start answering. Speak clearly and take your time.'));
     return Column(
       children: [
         Text(
-          _isListening
-              ? 'Speaking... Click the stop button when you finish your answer.'
-              : 'Click the microphone to start answering. Speak clearly and take your time.',
+          instructionText,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13.5,
@@ -666,7 +852,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
           ),
           child: Text(
-            'Tip: Press Space to toggle mic • Esc to end session',
+            'Tip: Hold mic or Space 2s to switch mode • Space to toggle • Esc to end',
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w400,
