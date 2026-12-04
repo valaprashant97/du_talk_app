@@ -15,9 +15,9 @@ class AppSpacing {
   static const double sidebarCollapsedWidth = 76.0;
   static const double sidebarItemHeight = 48.0;
 
-  static const double radiusXs = 6.0;
-  static const double radiusSm = 8.0;
-  static const double radiusMd = 12.0;
+  static const double radiusXs = 4.0;
+  static const double radiusSm = 6.0;
+  static const double radiusMd = 8.0;
   static const double radiusFull = 999.0;
 
   static const SizedBox h4 = SizedBox(height: xs);

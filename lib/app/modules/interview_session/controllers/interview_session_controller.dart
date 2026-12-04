@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_spacing.dart';
 import '../../../core/constants/stt_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/utils/text_sanitizer.dart';
@@ -459,10 +461,17 @@ class InterviewSessionController extends GetxController {
 
     Get.dialog(
       AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        ),
+        title: Row(
           children: [
-            Icon(Icons.download_for_offline_rounded, color: Colors.blueAccent),
+            Icon(
+              Icons.download_for_offline_rounded,
+              color: Get.context != null
+                  ? AppColors.accent(Get.context!)
+                  : AppColors.primary,
+            ),
             SizedBox(width: 8),
             Text(
               'Voice Model Required',
@@ -485,7 +494,10 @@ class InterviewSessionController extends GetxController {
                 const SizedBox(height: 8),
                 Text(
                   '${(progress * 100).toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.info,
+                  ),
                 ),
               ],
             );

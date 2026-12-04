@@ -296,7 +296,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   height: 36,
                   decoration: BoxDecoration(
                     color: isBlocked
-                        ? (isDark ? AppColors.darkActiveItemBg : Colors.grey.shade300)
+                        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightBorder)
                         : (isDark ? AppColors.primaryLight : AppColors.primary),
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   ),
@@ -305,7 +305,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                       Icons.arrow_upward_rounded,
                       size: 18,
                       color: isBlocked
-                          ? Colors.grey
+                          ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
                           : (isDark ? AppColors.darkBackground : Colors.white),
                     ),
                   ),
@@ -324,9 +324,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     Color primaryTextColor,
     Color secondaryTextColor,
   ) {
-    final liveColor = isDark
-        ? const Color(0xFF22C55E)
-        : const Color(0xFF16A34A);
+    final liveColor = AppColors.successFor(isDark);
 
     return Container(
       padding: const EdgeInsets.symmetric(

@@ -37,15 +37,59 @@ class AppColors {
   static const Color darkHover = Color(0xFF1C202C);
   static const Color darkActiveItemBg = Color(0xFF222736);
 
-  // Status Colors
-  static const Color success = Color(0xFF242936);
+  // Status & Semantic Accents
+  static const Color success = Color(0xFF16A34A);
+  static const Color successDark = Color(0xFF22C55E);
   static const Color warning = Color(0xFFF59E0B);
+  static const Color warningDark = Color(0xFFFBBF24);
   static const Color error = Color(0xFFEF4444);
   static const Color info = Color(0xFF94A3B8);
+  static const Color snackbarBg = Color(0xFF323232);
+
+  // Shimmer & Activity Heatmap Tokens
+  static const Color shimmerBaseDark = Color(0xFF232838);
+  static const Color shimmerHighlightDark = Color(0xFF384358);
+  static const Color heatmapDarkLevel1 = Color(0xFF384358);
+  static const Color heatmapDarkLevel2 = Color(0xFF5A6B88);
+  static const Color heatmapDarkLevel3 = Color(0xFF8E9EB8);
 
   static bool isDark(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark;
   }
+
+  // Dynamic Theme Helpers
+  static Color background(BuildContext context) =>
+      isDark(context) ? darkBackground : lightBackground;
+
+  static Color surface(BuildContext context) =>
+      isDark(context) ? darkSurface : lightSurface;
+
+  static Color card(BuildContext context) =>
+      isDark(context) ? darkCard : lightCard;
+
+  static Color hover(BuildContext context) =>
+      isDark(context) ? darkHover : lightHover;
+
+  static Color activeItemBg(BuildContext context) =>
+      isDark(context) ? darkActiveItemBg : lightActiveItemBg;
+
+  static Color textPrimary(BuildContext context) =>
+      isDark(context) ? darkTextPrimary : lightTextPrimary;
+
+  static Color textSecondary(BuildContext context) =>
+      isDark(context) ? darkTextSecondary : lightTextSecondary;
+
+  static Color textMuted(BuildContext context) =>
+      isDark(context) ? darkTextMuted : lightTextMuted;
+
+  static Color accent(BuildContext context) =>
+      isDark(context) ? primaryLight : primary;
+
+  static Color successFor(bool isDarkMode) =>
+      isDarkMode ? successDark : success;
+
+  static Color warningFor(bool isDarkMode) =>
+      isDarkMode ? warningDark : warning;
 
   // Dynamic Theme Border Helpers
   static Color border(BuildContext context) =>

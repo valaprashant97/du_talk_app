@@ -214,8 +214,8 @@ class _ModelStatusBar extends StatelessWidget {
     final textPrimary =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
 
-    final readyColor = isDark ? const Color(0xFF34D399) : AppColors.success;
-    final warnColor = isDark ? const Color(0xFFFBBF24) : AppColors.warning;
+    final readyColor = AppColors.successFor(isDark);
+    final warnColor = AppColors.warningFor(isDark);
     final activeColor = isDark ? AppColors.primaryLight : AppColors.primary;
 
     final Color iconAccent = isDownloading || isLoading

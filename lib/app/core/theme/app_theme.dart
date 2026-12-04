@@ -7,7 +7,7 @@ class AppTheme {
   AppTheme._();
 
   static const SnackBarThemeData _snackBarTheme = SnackBarThemeData(
-    backgroundColor: Color(0xFF323232),
+    backgroundColor: AppColors.snackbarBg,
     contentTextStyle: TextStyle(
       fontSize: 14,
       fontWeight: FontWeight.w400,

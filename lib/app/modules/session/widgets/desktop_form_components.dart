@@ -563,10 +563,11 @@ class FilterChipGroup extends StatelessWidget {
               ),
           ],
         ),
-        AppSpacing.h8,
+        AppSpacing.h12,
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: options.map((opt) {
             final isSelected = selectedOptions.contains(opt);
 
@@ -602,11 +603,12 @@ class _SelectableChipState extends State<_SelectableChip> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppColors.isDark(context);
 
     final unselectedBg = isDark ? AppColors.darkCard : AppColors.lightSurface;
     final unselectedBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final unselectedText = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final unselectedText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final bgColor = widget.isSelected
         ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
@@ -615,14 +617,16 @@ class _SelectableChipState extends State<_SelectableChip> {
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
+        ? (isDark ? AppColors.darkBorderSelected : AppColors.primary)
         : (_isHovered
             ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
             : unselectedBorder);
 
     final textColor = widget.isSelected
         ? (isDark ? AppColors.darkTextPrimary : Colors.white)
-        : unselectedText;
+        : (_isHovered
+            ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
+            : unselectedText);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -632,25 +636,15 @@ class _SelectableChipState extends State<_SelectableChip> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
             border: Border.all(
               color: borderColor,
-              width: widget.isSelected ? 1.5 : 1,
+              width: 1,
             ),
-            boxShadow: widget.isSelected
-                ? [
-                    BoxShadow(
-                      color: isDark
-                          ? Colors.black.withValues(alpha: 0.25)
-                          : AppColors.primary.withValues(alpha: 0.12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    )
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -658,17 +652,23 @@ class _SelectableChipState extends State<_SelectableChip> {
               if (widget.isSelected) ...[
                 Icon(
                   Icons.check_rounded,
-                  size: 14,
-                  color: isDark ? AppColors.darkTextPrimary : Colors.white,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: widget.isSelected ? FontWeight.w600 : FontWeight.w500,
+                  size: 13.5,
                   color: textColor,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.cardSubtitle.copyWith(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    fontWeight:
+                        widget.isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: textColor,
+                  ),
                 ),
               ),
             ],

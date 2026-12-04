@@ -139,7 +139,12 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                 ),
               ),
               const SizedBox(width: 16),
-              _buildActionButtons(isDark, primaryTextColor, borderColor),
+              _buildActionButtons(
+                isDark,
+                isMedium,
+                primaryTextColor,
+                borderColor,
+              ),
             ],
           )
         : Column(
@@ -159,7 +164,12 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildActionButtons(isDark, primaryTextColor, borderColor),
+              _buildActionButtons(
+                isDark,
+                isMedium,
+                primaryTextColor,
+                borderColor,
+              ),
             ],
           );
   }
@@ -167,58 +177,146 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
   // --- TOP ACTION BUTTONS ---
   Widget _buildActionButtons(
     bool isDark,
+    bool isMedium,
     Color primaryTextColor,
     Color borderColor,
   ) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        OutlinedButton(
-          onPressed: controller.backToHome,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: primaryTextColor,
-            side: BorderSide(color: borderColor),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            ),
-          ),
-          child: const Text('Back to Home'),
-        ),
-        const SizedBox(width: 10),
-        Obx(() {
-          final isEnabled = controller.canContinueSession.value;
-          return Tooltip(
-            message: isEnabled
-                ? 'Continue active session'
-                : 'Available only immediately after ending an active session',
-            child: ElevatedButton(
-              onPressed: isEnabled ? controller.viewSessionChat : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
-                foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
-                disabledBackgroundColor: isDark
-                    ? AppColors.darkCard.withValues(alpha: 0.6)
-                    : Colors.grey.shade200,
-                disabledForegroundColor: isDark
-                    ? AppColors.darkTextMuted
-                    : AppColors.lightTextMuted,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  side: BorderSide(
-                    color: isEnabled
-                        ? (isDark ? AppColors.darkBorder : AppColors.lightBorder)
-                        : borderColor.withValues(alpha: 0.45),
+    final outlinedStyle = OutlinedButton.styleFrom(
+      foregroundColor: primaryTextColor,
+      side: BorderSide(color: borderColor),
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+      ),
+    );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: isMedium ? 356 : 420),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: controller.backToHome,
+                  style: outlinedStyle,
+                  child: const Text(
+                    'Back to Home',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
-              child: const Text('Remaining Session'),
-            ),
-          );
-        }),
-      ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Obx(() {
+                  final isEnabled = controller.canContinueSession.value;
+                  return Tooltip(
+                    message: isEnabled
+                        ? 'Continue active session'
+                        : 'Available only immediately after ending an active session',
+                    child: ElevatedButton(
+                      onPressed: isEnabled ? controller.viewSessionChat : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isDark
+                            ? AppColors.darkActiveItemBg
+                            : AppColors.primary,
+                        foregroundColor:
+                            isDark ? AppColors.darkTextPrimary : Colors.white,
+                        disabledBackgroundColor: isDark
+                            ? AppColors.darkCard.withValues(alpha: 0.6)
+                            : AppColors.lightBorder,
+                        disabledForegroundColor: isDark
+                            ? AppColors.darkTextMuted
+                            : AppColors.lightTextMuted,
+                        elevation: 0,
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusSm),
+                          side: BorderSide(
+                            color: isEnabled
+                                ? (isDark
+                                    ? AppColors.darkBorder
+                                    : AppColors.lightBorder)
+                                : borderColor.withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ),
+                      child: const Text(
+                        'Remaining Session',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Obx(() {
+                  final exporting = controller.isExportingPdf.value;
+                  return OutlinedButton.icon(
+                    onPressed: exporting ? null : controller.downloadPdfReport,
+                    icon: exporting
+                        ? SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: primaryTextColor,
+                            ),
+                          )
+                        : const Icon(Icons.download_rounded, size: 16),
+                    label: Text(
+                      exporting ? 'Generating...' : 'Download PDF',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: outlinedStyle,
+                  );
+                }),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Obx(() {
+                  final sharing = controller.isSharingReport.value;
+                  return OutlinedButton.icon(
+                    onPressed: sharing ? null : controller.shareReport,
+                    icon: sharing
+                        ? SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: primaryTextColor,
+                            ),
+                          )
+                        : const Icon(Icons.share_rounded, size: 16),
+                    label: Text(
+                      sharing ? 'Preparing...' : 'Share Report',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: outlinedStyle,
+                  );
+                }),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

@@ -1088,11 +1088,11 @@ class _QuestionCardShimmerState extends State<_QuestionCardShimmer>
   @override
   Widget build(BuildContext context) {
     final baseColor = widget.isDark
-        ? const Color(0xFF232838)
-        : const Color(0xFFE2E8F0);
+        ? AppColors.shimmerBaseDark
+        : AppColors.lightBorder;
     final highlightColor = widget.isDark
-        ? const Color(0xFF384358)
-        : const Color(0xFFF8FAFC);
+        ? AppColors.shimmerHighlightDark
+        : AppColors.lightBackground;
 
     return AnimatedBuilder(
       animation: _shimmerController,
@@ -1128,7 +1128,7 @@ class _QuestionCardShimmerState extends State<_QuestionCardShimmer>
             height: 12,
             decoration: BoxDecoration(
               color: baseColor,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
             ),
           ),
           const SizedBox(height: 16),
@@ -1138,7 +1138,7 @@ class _QuestionCardShimmerState extends State<_QuestionCardShimmer>
               height: 14,
               decoration: BoxDecoration(
                 color: baseColor,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
               ),
             ),
           ),
@@ -1149,7 +1149,7 @@ class _QuestionCardShimmerState extends State<_QuestionCardShimmer>
               height: 14,
               decoration: BoxDecoration(
                 color: baseColor,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
               ),
             ),
           ),
@@ -1160,7 +1160,7 @@ class _QuestionCardShimmerState extends State<_QuestionCardShimmer>
               height: 14,
               decoration: BoxDecoration(
                 color: baseColor,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
               ),
             ),
           ),
