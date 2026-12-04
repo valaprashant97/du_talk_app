@@ -36,6 +36,7 @@ class WhisperSttSection extends GetView<SettingsController> {
           AppSpacing.h20,
           Obx(
             () => _ModelStatusBar(
+              modelName: controller.selectedWhisperModel.value.label,
               isReady: controller.isWhisperModelReady.value,
               isLoading: controller.isWhisperModelLoading.value,
               isDownloading: controller.isWhisperModelDownloading.value,
@@ -181,6 +182,7 @@ class _QualityTabItemState extends State<_QualityTabItem> {
 }
 
 class _ModelStatusBar extends StatelessWidget {
+  final String modelName;
   final bool isReady;
   final bool isLoading;
   final bool isDownloading;
@@ -192,6 +194,7 @@ class _ModelStatusBar extends StatelessWidget {
   final bool isDark;
 
   const _ModelStatusBar({
+    required this.modelName,
     required this.isReady,
     required this.isLoading,
     required this.isDownloading,
@@ -213,6 +216,8 @@ class _ModelStatusBar extends StatelessWidget {
         : AppColors.lightBorder;
     final textPrimary =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final readyColor = AppColors.successFor(isDark);
     final warnColor = AppColors.warningFor(isDark);
@@ -277,12 +282,32 @@ class _ModelStatusBar extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
+                    Flexible(
+                      child: Text(
+                        modelName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.cardTitle.copyWith(
+                          fontSize: 13.5,
+                          color: textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '•',
+                      style: AppTypography.badgeText.copyWith(
+                        color: textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       statusLabel,
-                      style: AppTypography.cardTitle.copyWith(
-                        fontSize: 13.5,
-                        color: textPrimary,
-                        fontWeight: FontWeight.w600,
+                      style: AppTypography.badgeText.copyWith(
+                        fontSize: 12.5,
+                        color: textSecondary,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     if (isDownloading && progress > 0) ...[
