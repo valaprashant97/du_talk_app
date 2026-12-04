@@ -21,10 +21,10 @@ class PracticeOverviewSection extends GetView<ProgressController> {
 
           if (width < 600) {
             crossAxisCount = 1;
-            mainAxisExtent = 140;
+            mainAxisExtent = 148;
           } else if (width < 960) {
             crossAxisCount = 2;
-            mainAxisExtent = 148;
+            mainAxisExtent = 152;
           }
 
           final cardPracticeTime = StatCard(
