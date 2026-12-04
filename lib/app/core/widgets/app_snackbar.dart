@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../colors/app_colors.dart';
 
 /// Global minimalist snackbar helper used across the entire application.
 ///
@@ -9,7 +10,7 @@ import 'package:get/get.dart';
 class AppSnackbar {
   AppSnackbar._();
 
-  static const Color backgroundColor = Color(0xFF323232);
+  static const Color backgroundColor = AppColors.snackbarBg;
   static const Color textColor = Colors.white;
   static const Duration defaultDuration = Duration(seconds: 3);
 

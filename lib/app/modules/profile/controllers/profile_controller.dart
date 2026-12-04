@@ -10,6 +10,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../home/controllers/home_controller.dart';
+import '../../progress/controllers/progress_controller.dart';
 import '../../../core/utils/profile_validator.dart';
 import '../models/profile_model.dart';
 
@@ -156,20 +157,45 @@ class ProfileController extends GetxController {
     }
   }
 
-  /// Rebuilds the daily activity map from the loaded sessions.
+  /// Returns true only for genuinely ended, evaluated sessions.
+  static bool isCompletedSessionForActivity(ChatSessionItem s) {
+    if (s.endTime == null) return false;
+    return ProgressController.isValidCompletedSession(s);
+  }
+
+  /// Rebuilds the daily activity map from unique completed sessions,
+  /// keyed by their actual completion date (`endTime`).
   void _rebuildActivityMap() {
+    final Map<String, ChatSessionItem> uniqueCompletedById = {};
+    for (final session in sessions) {
+      if (_isDummySession(session)) continue;
+      if (!isCompletedSessionForActivity(session)) continue;
+
+      final existing = uniqueCompletedById[session.id];
+      if (existing == null) {
+        uniqueCompletedById[session.id] = session;
+      } else {
+        final existingDate = existing.endTime ?? existing.updatedAt;
+        final candidateDate = session.endTime ?? session.updatedAt;
+        if (!candidateDate.isBefore(existingDate)) {
+          uniqueCompletedById[session.id] = session;
+        }
+      }
+    }
+
     final Map<DateTime, List<ChatSessionItem>> grouped = {};
     final now = DateTime.now();
     final todayUtc = DateTime.utc(now.year, now.month, now.day);
     final minUtc = DateTime.utc(minDate.year, minDate.month, minDate.day);
     final maxUtc = DateTime.utc(maxDate.year, maxDate.month, maxDate.day);
 
-    for (final session in sessions) {
-      // Filter out any static / placeholder dummy sessions
-      if (_isDummySession(session)) continue;
-
-      final local = session.updatedAt.toLocal();
-      final dateKey = DateTime.utc(local.year, local.month, local.day);
+    for (final session in uniqueCompletedById.values) {
+      final completionLocal = (session.endTime ?? session.updatedAt).toLocal();
+      final dateKey = DateTime.utc(
+        completionLocal.year,
+        completionLocal.month,
+        completionLocal.day,
+      );
 
       // Only include within the current calendar year range
       if (dateKey.isBefore(minUtc) || dateKey.isAfter(maxUtc)) continue;

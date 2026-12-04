@@ -199,7 +199,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                 foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
                 disabledBackgroundColor: isDark
                     ? AppColors.darkCard.withValues(alpha: 0.6)
-                    : Colors.grey.shade200,
+                    : AppColors.lightBorder,
                 disabledForegroundColor: isDark
                     ? AppColors.darkTextMuted
                     : AppColors.lightTextMuted,

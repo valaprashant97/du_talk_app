@@ -97,7 +97,7 @@ void main() {
     // Initially with dummy placeholder sessions excluded, real contributions count is 0
     expect(profileController.totalContributions, equals(0));
 
-    // Add a real mock interview session to HomeController
+    // Add a real completed mock interview session to HomeController
     final today = DateTime.now();
     homeController.addChatSession(
       ChatSessionItem(
@@ -105,6 +105,10 @@ void main() {
         title: 'New Dynamic Practice Session',
         module: PracticeModule.mockInterview,
         updatedAt: today,
+        startTime: today.subtract(const Duration(minutes: 6)),
+        endTime: today,
+        score: 84,
+        messageCount: 10,
       ),
     );
 
@@ -113,13 +117,17 @@ void main() {
     expect(profileController.mockInterviewSessionsCount, equals(1));
     expect(profileController.englishSessionsCount, equals(0));
 
-    // Add an English conversation session on the same day
+    // Add a completed English conversation session on the same day
     homeController.addChatSession(
       ChatSessionItem(
         id: 'new_test_session_2',
         title: 'Daily Life English Chat',
         module: PracticeModule.englishConversation,
         updatedAt: today,
+        startTime: today.subtract(const Duration(minutes: 8)),
+        endTime: today,
+        score: 90,
+        messageCount: 12,
       ),
     );
 
