@@ -7,6 +7,16 @@ enum MicrophoneMode {
   const MicrophoneMode(this.label);
 }
 
+/// Quality tier mapped from Settings -> Voice Recognition segmented control.
+enum VoiceRecognitionQuality {
+  low('Low'),
+  medium('Medium'),
+  high('High');
+
+  final String label;
+  const VoiceRecognitionQuality(this.label);
+}
+
 /// Centralized constants for Voice Activity Detection (VAD), audio capture timing,
 /// and Whisper STT hallucination filtering.
 class SttConstants {
@@ -47,11 +57,16 @@ class SttConstants {
   /// Long-press duration on the microphone button to switch Manual/Auto modes.
   static const int modeSwitchHoldDurationMs = 2000;
 
-  // Sensitivity presets mapped from Settings -> Voice Recognition (Low / High)
-  // Low (base.en): stricter noise rejection margin
+  // Sensitivity presets mapped from Settings -> Voice Recognition (Low / Medium / High)
+  // Low (tiny.en): stricter noise rejection margin
   static const double lowSensitivityMinAbsRms = 0.012;
   static const double lowSensitivityAdditiveMargin = 0.010;
   static const double lowSensitivityMultiplier = 2.5;
+
+  // Medium (base.en): balanced noise rejection & speech pickup
+  static const double mediumSensitivityMinAbsRms = 0.0105;
+  static const double mediumSensitivityAdditiveMargin = 0.0085;
+  static const double mediumSensitivityMultiplier = 2.3;
 
   // High (small.en): finer pickup while still rejecting ambient noise/zeros
   static const double highSensitivityMinAbsRms = 0.009;

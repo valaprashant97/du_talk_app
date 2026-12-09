@@ -19,13 +19,28 @@ import '../core/utils/audio_vad_analyzer.dart';
 import '../core/utils/transcript_validator.dart';
 import '../data/database/app_database.dart';
 
-/// Supported offline Whisper.cpp English models
+/// Supported offline Whisper.cpp English models mapped to Low / Medium / High quality.
 enum WhisperSttModel {
+  tinyEn(
+    id: 'tiny.en',
+    quality: VoiceRecognitionQuality.low,
+    label: 'Tiny (tiny.en)',
+    shortLabel: 'Tiny',
+    description:
+        'Fastest offline English transcription with minimal memory usage',
+    whisperModel: WhisperModel.tinyEn,
+    fileName: 'ggml-tiny.en.bin',
+    sizeLabel: '~75 MB',
+    minValidSizeBytes: 50 * 1024 * 1024,
+    downloadUrl:
+        'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin',
+  ),
   baseEn(
     id: 'base.en',
+    quality: VoiceRecognitionQuality.medium,
     label: 'Base (base.en)',
     shortLabel: 'Base',
-    description: 'Fastest offline English transcription with low memory usage',
+    description: 'Balanced speed and accuracy for offline English transcription',
     whisperModel: WhisperModel.baseEn,
     fileName: 'ggml-base.en.bin',
     sizeLabel: '~142 MB',
@@ -35,9 +50,11 @@ enum WhisperSttModel {
   ),
   smallEn(
     id: 'small.en',
+    quality: VoiceRecognitionQuality.high,
     label: 'Small (small.en)',
     shortLabel: 'Small',
-    description: 'Higher accuracy offline English transcription for complex speech',
+    description:
+        'Higher accuracy offline English transcription for complex speech',
     whisperModel: WhisperModel.smallEn,
     fileName: 'ggml-small.en.bin',
     sizeLabel: '~466 MB',
@@ -47,6 +64,7 @@ enum WhisperSttModel {
   );
 
   final String id;
+  final VoiceRecognitionQuality quality;
   final String label;
   final String shortLabel;
   final String description;
@@ -56,8 +74,11 @@ enum WhisperSttModel {
   final int minValidSizeBytes;
   final String downloadUrl;
 
+  String get qualityLabel => quality.label;
+
   const WhisperSttModel({
     required this.id,
+    required this.quality,
     required this.label,
     required this.shortLabel,
     required this.description,
@@ -135,8 +156,7 @@ class WhisperSttService extends GetxService {
   // --- Observables ---
   final Rx<WhisperSttModel> selectedModel = WhisperSttModel.baseEn.obs;
   final RxMap<WhisperSttModel, bool> downloadedModels = <WhisperSttModel, bool>{
-    WhisperSttModel.baseEn: false,
-    WhisperSttModel.smallEn: false,
+    for (final m in WhisperSttModel.values) m: false,
   }.obs;
   final Rx<SttState> sttState = SttState.idle.obs;
   final RxBool isModelReady = false.obs;
@@ -178,13 +198,11 @@ class WhisperSttService extends GetxService {
 
   VadAudioMetrics? get lastVadMetrics => _lastVadMetrics;
 
-  /// Sensitivity configuration resolved from Voice Recognition quality (Low/High)
+  /// Sensitivity configuration resolved from Voice Recognition quality (Low/Medium/High)
   /// or an explicit test override.
   VadConfig get activeVadConfig =>
       _vadConfigOverride ??
-      VadConfig.forRecognitionQuality(
-        highSensitivity: selectedModel.value == WhisperSttModel.smallEn,
-      );
+      VadConfig.forRecognitionQuality(quality: selectedModel.value.quality);
 
   set vadConfigOverride(VadConfig? config) => _vadConfigOverride = config;
 
@@ -279,7 +297,7 @@ class WhisperSttService extends GetxService {
     }
   }
 
-  /// Switch between Whisper Base (base.en) and Small (small.en) models.
+  /// Switch between Whisper Tiny (tiny.en), Base (base.en), and Small (small.en) models.
   Future<bool> selectModel(WhisperSttModel model) async {
     if (sttState.value.isBusy) {
       errorMessage.value =

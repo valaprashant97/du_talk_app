@@ -26,21 +26,36 @@ class VadConfig {
     this.maxNoiseFloorRms = 0.020,
   });
 
-  /// Maps existing Settings "Voice Recognition" Low (base.en) / High (small.en)
+  /// Maps Settings "Voice Recognition" Low (tiny.en) / Medium (base.en) / High (small.en)
   /// to calibrated VAD sensitivity margins.
-  factory VadConfig.forRecognitionQuality({required bool highSensitivity}) {
-    if (highSensitivity) {
-      return const VadConfig(
-        minAbsRms: SttConstants.highSensitivityMinAbsRms,
-        additiveMargin: SttConstants.highSensitivityAdditiveMargin,
-        multiplier: SttConstants.highSensitivityMultiplier,
-      );
+  factory VadConfig.forRecognitionQuality({
+    VoiceRecognitionQuality? quality,
+    bool highSensitivity = false,
+  }) {
+    final resolved = quality ??
+        (highSensitivity
+            ? VoiceRecognitionQuality.high
+            : VoiceRecognitionQuality.low);
+    switch (resolved) {
+      case VoiceRecognitionQuality.low:
+        return const VadConfig(
+          minAbsRms: SttConstants.lowSensitivityMinAbsRms,
+          additiveMargin: SttConstants.lowSensitivityAdditiveMargin,
+          multiplier: SttConstants.lowSensitivityMultiplier,
+        );
+      case VoiceRecognitionQuality.medium:
+        return const VadConfig(
+          minAbsRms: SttConstants.mediumSensitivityMinAbsRms,
+          additiveMargin: SttConstants.mediumSensitivityAdditiveMargin,
+          multiplier: SttConstants.mediumSensitivityMultiplier,
+        );
+      case VoiceRecognitionQuality.high:
+        return const VadConfig(
+          minAbsRms: SttConstants.highSensitivityMinAbsRms,
+          additiveMargin: SttConstants.highSensitivityAdditiveMargin,
+          multiplier: SttConstants.highSensitivityMultiplier,
+        );
     }
-    return const VadConfig(
-      minAbsRms: SttConstants.lowSensitivityMinAbsRms,
-      additiveMargin: SttConstants.lowSensitivityAdditiveMargin,
-      multiplier: SttConstants.lowSensitivityMultiplier,
-    );
   }
 }
 
