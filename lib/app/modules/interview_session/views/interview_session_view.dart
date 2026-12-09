@@ -242,6 +242,7 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
           selectedModulesText: marqueeText,
           elapsedTimeText: controller.formattedElapsedTimer,
           questionText: activeQuestion,
+          questionUtteranceId: controller.currentQuestionUtteranceId.value,
           isLoadingQuestion: isLoadingQuestion,
           questionErrorMessage: controller.questionErrorMessage.value.isNotEmpty
               ? controller.questionErrorMessage.value

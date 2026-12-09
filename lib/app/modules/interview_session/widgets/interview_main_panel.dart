@@ -7,10 +7,12 @@ import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/constants/stt_constants.dart';
+import '../../../core/utils/karaoke_word_mapper.dart';
 import '../../../services/tts_service.dart';
 
 class InterviewMainPanel extends StatefulWidget {
   final String questionText;
+  final String? questionUtteranceId;
   final bool isLoadingQuestion;
   final String? questionErrorMessage;
   final VoidCallback? onRetryQuestion;
@@ -37,6 +39,7 @@ class InterviewMainPanel extends StatefulWidget {
   const InterviewMainPanel({
     super.key,
     this.questionText = '',
+    this.questionUtteranceId,
     this.isLoadingQuestion = false,
     this.questionErrorMessage,
     this.onRetryQuestion,
@@ -363,20 +366,105 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                     primaryTextColor,
                     secondaryTextColor,
                   )
-                : Text(
-                    widget.questionText,
-                    key: const ValueKey<String>('question_text_content'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.5,
-                      letterSpacing: -0.2,
-                      color: primaryTextColor,
-                    ),
-                  ),
+                : _buildKaraokeQuestionText(isDark, primaryTextColor),
       ),
     );
+  }
+
+  Widget _buildKaraokeQuestionText(bool isDark, Color primaryTextColor) {
+    final text = widget.questionText;
+    final baseStyle = TextStyle(
+      fontSize: 16.5,
+      fontWeight: FontWeight.w600,
+      height: 1.5,
+      letterSpacing: -0.2,
+      color: primaryTextColor,
+    );
+
+    if (!Get.isRegistered<TtsService>()) {
+      return Text(
+        text,
+        key: const ValueKey<String>('question_text_content'),
+        textAlign: TextAlign.center,
+        style: baseStyle,
+      );
+    }
+
+    final tts = TtsService.to;
+    final mapper = KaraokeWordMapper(text);
+    final spokenGreen = AppColors.successFor(isDark);
+    final activeHighlightBg = spokenGreen.withValues(alpha: isDark ? 0.28 : 0.16);
+
+    return Obx(() {
+      final activeText = tts.activeSpokenDisplayText.value;
+      final activeUtteranceId = tts.activeProgressUtteranceId.value;
+      final matchesUtterance = widget.questionUtteranceId != null &&
+              activeUtteranceId != null
+          ? activeUtteranceId == widget.questionUtteranceId
+          : activeText == text.trim();
+
+      final int wordIdx = matchesUtterance ? tts.currentWordIndex.value : -1;
+      final bool isSpeakingThis = matchesUtterance && tts.isPlaying.value;
+      final bool isCompletedThis =
+          matchesUtterance && tts.isUtteranceCompleted.value;
+
+      int lastSeenWordIndex = -1;
+      final spans = <InlineSpan>[];
+
+      for (final segment in mapper.segments) {
+        if (segment.wordIndex != null) {
+          final idx = segment.wordIndex!;
+          lastSeenWordIndex = idx;
+
+          final bool isPreviouslySpoken =
+              idx < wordIdx || (isCompletedThis && idx <= wordIdx);
+          final bool isCurrentWord =
+              isSpeakingThis && !isCompletedThis && idx == wordIdx;
+
+          if (isCurrentWord) {
+            spans.add(
+              TextSpan(
+                text: segment.text,
+                style: baseStyle.copyWith(
+                  color: isDark ? Colors.white : spokenGreen,
+                  backgroundColor: activeHighlightBg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            );
+          } else if (isPreviouslySpoken) {
+            spans.add(
+              TextSpan(
+                text: segment.text,
+                style: baseStyle.copyWith(color: spokenGreen),
+              ),
+            );
+          } else {
+            spans.add(TextSpan(text: segment.text, style: baseStyle));
+          }
+        } else {
+          final isAttachedPunctuation = segment.text.trim().isNotEmpty &&
+              !segment.text.startsWith(RegExp(r'\s')) &&
+              lastSeenWordIndex >= 0 &&
+              (lastSeenWordIndex < wordIdx || isCompletedThis);
+
+          spans.add(
+            TextSpan(
+              text: segment.text,
+              style: isAttachedPunctuation
+                  ? baseStyle.copyWith(color: spokenGreen)
+                  : baseStyle,
+            ),
+          );
+        }
+      }
+
+      return Text.rich(
+        TextSpan(children: spans, style: baseStyle),
+        key: const ValueKey<String>('question_text_content'),
+        textAlign: TextAlign.center,
+      );
+    });
   }
 
   Widget _buildErrorContent(
