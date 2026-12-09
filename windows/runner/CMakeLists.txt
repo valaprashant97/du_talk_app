@@ -11,6 +11,7 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"
+  "windows_tts_channel.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
@@ -19,6 +20,26 @@ add_executable(${BINARY_NAME} WIN32
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
+
+# Enable C++20 and C++/WinRT for Windows-native SpeechSynthesizer word-boundary callbacks.
+target_compile_features(${BINARY_NAME} PRIVATE cxx_std_20)
+find_program(NUGET_EXE NAMES nuget)
+if(NUGET_EXE)
+  if(NOT EXISTS "${CMAKE_BINARY_DIR}/packages/Microsoft.Windows.CppWinRT/build/native/Microsoft.Windows.CppWinRT.props")
+    execute_process(
+      COMMAND ${NUGET_EXE} install Microsoft.Windows.CppWinRT
+      -Version 2.0.210503.1
+      -ExcludeVersion
+      -OutputDirectory ${CMAKE_BINARY_DIR}/packages
+    )
+  endif()
+  set_target_properties(${BINARY_NAME} PROPERTIES VS_PROJECT_IMPORT
+    "${CMAKE_BINARY_DIR}/packages/Microsoft.Windows.CppWinRT/build/native/Microsoft.Windows.CppWinRT.props"
+  )
+  target_link_libraries(${BINARY_NAME} PRIVATE
+    "${CMAKE_BINARY_DIR}/packages/Microsoft.Windows.CppWinRT/build/native/Microsoft.Windows.CppWinRT.targets"
+  )
+endif()
 
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
