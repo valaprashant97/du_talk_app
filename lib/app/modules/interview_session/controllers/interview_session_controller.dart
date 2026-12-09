@@ -49,6 +49,7 @@ class InterviewSessionController extends GetxController {
 
   // --- Dynamic Question & Role State ---
   final RxString currentQuestionText = ''.obs;
+  final RxnString currentQuestionUtteranceId = RxnString();
   final RxString questionErrorMessage = ''.obs;
   String? _lastFailedUserMessage;
   final RxInt questionNumber = 1.obs;
@@ -1117,8 +1118,12 @@ class InterviewSessionController extends GetxController {
       return;
     }
     if (Get.isRegistered<TtsService>()) {
+      if (utteranceId != null) {
+        currentQuestionUtteranceId.value = utteranceId;
+      }
       TtsService.to.speak(
         text,
+        displayText: text,
         utteranceId: utteranceId,
         notifyOnComplete: notifyOnComplete,
       );
