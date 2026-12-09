@@ -109,8 +109,9 @@ class SettingsController extends GetxController {
   }
 
   void setOllamaModel(String model) {
-    ollamaModelController.text = model;
     aiService?.setOllamaModel(model);
+    ollamaModelController.text =
+        aiService?.ollamaModel.value ?? 'darshan-interviewer-v2';
   }
 
   void setOpenRouterModel(String model) {
@@ -125,12 +126,14 @@ class SettingsController extends GetxController {
     if (activeAiProvider.value == AiProvider.ollama) {
       ai.setOllamaBaseUrl(ollamaBaseUrlController.text);
       ai.setOllamaModel(ollamaModelController.text);
+      ollamaModelController.text = ai.ollamaModel.value;
     } else {
       ai.setOpenRouterApiKey(openRouterApiKeyController.text);
       ai.setOpenRouterModel(openRouterModelController.text);
     }
 
     ai.setActiveProvider(activeAiProvider.value);
+    activeAiProvider.value = ai.activeProvider.value;
   }
 
   Future<void> testAiConnection() async {

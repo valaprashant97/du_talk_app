@@ -11,6 +11,7 @@ import '../models/profile_model.dart';
 import '../models/transcript_message.dart';
 import 'daos/app_settings_dao.dart';
 import 'daos/chat_session_dao.dart';
+import 'daos/practice_tracking_dao.dart';
 import 'daos/session_metrics_dao.dart';
 import 'daos/transcript_message_dao.dart';
 import 'daos/user_profile_dao.dart';
@@ -40,6 +41,7 @@ class AppDatabase {
   late TranscriptMessageDao transcriptMessageDao;
   late SessionMetricsDao sessionMetricsDao;
   late AppSettingsDao appSettingsDao;
+  late PracticeTrackingDao practiceTrackingDao;
 
   static bool _ffiInitialized = false;
 
@@ -117,7 +119,10 @@ class AppDatabase {
           }
         } catch (_) {}
 
+        await _ensureNormalizedTables(db);
+
         if (!inMemory && !isTest) {
+          await _migrateOllamaDefaultModel(db);
           try {
             await db.delete(
               DatabaseConstants.tableChatSessions,
@@ -128,10 +133,11 @@ class AppDatabase {
         }
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Migration hooks for future versions
+        await _ensureNormalizedTables(db);
       },
     );
 
+    await _ensureNormalizedTables(_db!);
     _initDaos(_db!);
     return this;
   }
@@ -142,6 +148,7 @@ class AppDatabase {
     transcriptMessageDao = TranscriptMessageDao(database);
     sessionMetricsDao = SessionMetricsDao(database);
     appSettingsDao = AppSettingsDao(database);
+    practiceTrackingDao = PracticeTrackingDao(database);
   }
 
   Future<String> _resolveDatabasePath(String dbName) async {
@@ -173,6 +180,49 @@ class AppDatabase {
     await database.execute(DatabaseConstants.createTableSessionMetrics);
     await database.execute(DatabaseConstants.indexSessionMetricsSession);
     await database.execute(DatabaseConstants.createTableAppSettings);
+    await _ensureNormalizedTables(database);
+  }
+
+  Future<void> _ensureNormalizedTables(Database database) async {
+    await database.execute(DatabaseConstants.createTableSessions);
+    await database.execute(DatabaseConstants.indexSessionsStudent);
+    await database.execute(DatabaseConstants.createTableSessionQuestions);
+    await database.execute(DatabaseConstants.createTableSessionAnswers);
+    await database.execute(DatabaseConstants.createTableSessionSkills);
+    await database.execute(DatabaseConstants.createTableSessionMessages);
+    await database.execute(DatabaseConstants.createTableSessionReviews);
+    await database.execute(DatabaseConstants.createTableReviewFeedback);
+  }
+
+  /// Enforces `ollama` + `darshan-interviewer-v2` for desktop app runs so legacy
+  /// persisted models (e.g. `qwen3.5:4b` or `llama3.2`) are never reused.
+  Future<void> _migrateOllamaDefaultModel(Database database) async {
+    try {
+      await database.insert(
+        DatabaseConstants.tableAppSettings,
+        {
+          DatabaseConstants.colSettingKey: 'ai_active_provider',
+          DatabaseConstants.colSettingValue: 'ollama',
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await database.insert(
+        DatabaseConstants.tableAppSettings,
+        {
+          DatabaseConstants.colSettingKey: 'ai_ollama_model',
+          DatabaseConstants.colSettingValue: 'darshan-interviewer-v2',
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await database.insert(
+        DatabaseConstants.tableAppSettings,
+        {
+          DatabaseConstants.colSettingKey: 'ai_ollama_v2_migrated',
+          DatabaseConstants.colSettingValue: 'true',
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {}
   }
 
   /// Seeds default application data (Student Profile, Seed Sessions, Default Transcripts, App Settings).
@@ -338,6 +388,8 @@ class AppDatabase {
         'tts_speech_speed': '1.0',
         'tts_is_muted': 'false',
         'ai_active_provider': 'ollama',
+        'ai_ollama_base_url': 'http://localhost:11434',
+        'ai_ollama_model': 'darshan-interviewer-v2',
       };
 
       for (final entry in defaultSettings.entries) {
@@ -678,6 +730,13 @@ class AppDatabase {
   /// Clears all tables for clean testing state.
   Future<void> clearAllData() async {
     if (_db != null && _db!.isOpen) {
+      await _db!.delete(DatabaseConstants.tableReviewFeedback);
+      await _db!.delete(DatabaseConstants.tableSessionReviews);
+      await _db!.delete(DatabaseConstants.tableSessionMessages);
+      await _db!.delete(DatabaseConstants.tableSessionSkills);
+      await _db!.delete(DatabaseConstants.tableSessionAnswers);
+      await _db!.delete(DatabaseConstants.tableSessionQuestions);
+      await _db!.delete(DatabaseConstants.tableSessions);
       await _db!.delete(DatabaseConstants.tableTranscriptMessages);
       await _db!.delete(DatabaseConstants.tableSessionMetrics);
       await _db!.delete(DatabaseConstants.tableChatSessions);

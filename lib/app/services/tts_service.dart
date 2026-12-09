@@ -252,6 +252,22 @@ class _LinuxSpeechEngine {
   }
 }
 
+class _QueuedUtterance {
+  final String text;
+  final String? utteranceId;
+  final CoachVoiceGender gender;
+  final double volume;
+  final double speed;
+
+  const _QueuedUtterance({
+    required this.text,
+    this.utteranceId,
+    required this.gender,
+    required this.volume,
+    required this.speed,
+  });
+}
+
 class TtsService extends GetxService {
   static TtsService get to => Get.find<TtsService>();
 
@@ -263,6 +279,8 @@ class TtsService extends GetxService {
   final RxBool isPlaying = false.obs;
   final RxBool isPaused = false.obs;
   final RxnString currentlySpeakingId = RxnString();
+  final Rxn<DateTime> lastPlaybackCompletedAt = Rxn<DateTime>();
+  final RxnString lastPlaybackCompletedUtteranceId = RxnString();
 
   final Rx<CoachVoiceGender> selectedVoiceGender = CoachVoiceGender.male.obs;
   final RxDouble voiceVolume = 0.80.obs;
@@ -277,6 +295,9 @@ class TtsService extends GetxService {
   Map<String, String>? _bestFemaleVoice;
   Timer? _mockFallbackTimer;
   int _speechGeneration = 0;
+  final List<_QueuedUtterance> _speechQueue = <_QueuedUtterance>[];
+  bool _isQueueBusy = false;
+  int get pendingQueueLength => _speechQueue.length;
 
   static const _keyVolume = 'tts_voice_volume';
   static const _keySpeed = 'tts_speech_speed';
@@ -378,11 +399,11 @@ class TtsService extends GetxService {
         isPlaying.value = true;
         isPaused.value = false;
       });
-      _flutterTts.setCompletionHandler(_resetPlaybackState);
+      _flutterTts.setCompletionHandler(_handleUtteranceCompleted);
       _flutterTts.setCancelHandler(_resetPlaybackState);
       _flutterTts.setErrorHandler((dynamic msg) {
         debugPrint('[TtsService] TTS error: $msg');
-        _resetPlaybackState();
+        _handleUtteranceCompleted();
       });
     }
   }
@@ -438,7 +459,24 @@ class TtsService extends GetxService {
   void _resetPlaybackState() {
     isPlaying.value = false;
     isPaused.value = false;
+    _isQueueBusy = false;
     currentlySpeakingId.value = null;
+  }
+
+  void _completePlaybackSession() {
+    final completedId = currentlySpeakingId.value;
+    _resetPlaybackState();
+    lastPlaybackCompletedUtteranceId.value = completedId;
+    lastPlaybackCompletedAt.value = DateTime.now();
+  }
+
+  void _handleUtteranceCompleted() {
+    if (_speechQueue.isNotEmpty) {
+      final next = _speechQueue.removeAt(0);
+      _speakItem(next, _speechGeneration);
+      return;
+    }
+    _completePlaybackSession();
   }
 
   Map<String, String>? _parseVoiceItem(dynamic item) {
@@ -703,24 +741,77 @@ class TtsService extends GetxService {
     await stop();
     final int currentGen = ++_speechGeneration;
 
-    final targetGender = gender ?? selectedVoiceGender.value;
-    final effectiveVolume = isMuted.value ? 0.0 : (volume ?? voiceVolume.value);
-    final effectiveSpeed = speed ?? speechSpeed.value;
+    final item = _QueuedUtterance(
+      text: cleanText,
+      utteranceId: utteranceId,
+      gender: gender ?? selectedVoiceGender.value,
+      volume: isMuted.value ? 0.0 : (volume ?? voiceVolume.value),
+      speed: speed ?? speechSpeed.value,
+    );
 
+    _isQueueBusy = true;
     currentlySpeakingId.value = utteranceId;
     isPlaying.value = true;
     isPaused.value = false;
 
+    await _speakItem(item, currentGen);
+  }
+
+  /// Enqueues a streamed sentence for sequential TTS playback without
+  /// interrupting sentences currently being spoken.
+  Future<void> enqueueSentence(
+    String text, {
+    String? utteranceId,
+    CoachVoiceGender? gender,
+    double? volume,
+    double? speed,
+  }) async {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) return;
+
+    final item = _QueuedUtterance(
+      text: cleanText,
+      utteranceId: utteranceId,
+      gender: gender ?? selectedVoiceGender.value,
+      volume: isMuted.value ? 0.0 : (volume ?? voiceVolume.value),
+      speed: speed ?? speechSpeed.value,
+    );
+
+    if (_isQueueBusy || isPlaying.value) {
+      if (utteranceId != null) {
+        currentlySpeakingId.value ??= utteranceId;
+      }
+      _speechQueue.add(item);
+      return;
+    }
+
+    final int currentGen = ++_speechGeneration;
+    _isQueueBusy = true;
+    currentlySpeakingId.value = utteranceId;
+    isPlaying.value = true;
+    isPaused.value = false;
+
+    await _speakItem(item, currentGen);
+  }
+
+  Future<void> _speakItem(_QueuedUtterance item, int currentGen) async {
+    if (currentGen != _speechGeneration) return;
+
+    if (item.utteranceId != null) {
+      currentlySpeakingId.value = item.utteranceId;
+    }
+
     if (_isTestEnv) {
-      if (currentGen != _speechGeneration) return;
-      _startMockFallback(cleanText, effectiveSpeed, currentGen);
+      _startMockFallback(item.text, item.speed, currentGen);
       return;
     }
 
     // Preprocess text for clear, articulate, and natural human-like pronunciation
-    final speechText = TtsSpeechPreprocessor.prepareForSpeech(cleanText);
+    final speechText = TtsSpeechPreprocessor.prepareForSpeech(item.text);
     if (speechText.isEmpty) {
-      _resetPlaybackState();
+      if (currentGen == _speechGeneration) {
+        _handleUtteranceCompleted();
+      }
       return;
     }
 
@@ -732,9 +823,9 @@ class TtsService extends GetxService {
         if (currentGen != _speechGeneration) return;
         await _linuxSpeechEngine.speak(
           speechText,
-          gender: targetGender,
-          volume: effectiveVolume,
-          speed: effectiveSpeed,
+          gender: item.gender,
+          volume: item.volume,
+          speed: item.speed,
           onStart: () {
             if (currentGen == _speechGeneration) {
               isPlaying.value = true;
@@ -743,7 +834,7 @@ class TtsService extends GetxService {
           },
           onComplete: () {
             if (currentGen == _speechGeneration) {
-              _resetPlaybackState();
+              _handleUtteranceCompleted();
             }
           },
         );
@@ -754,14 +845,14 @@ class TtsService extends GetxService {
     }
 
     try {
-      final rate = _resolveSpeechRate(effectiveSpeed);
+      final rate = _resolveSpeechRate(item.speed);
       if (currentGen != _speechGeneration) return;
       await _flutterTts.setSpeechRate(rate);
 
       if (currentGen != _speechGeneration) return;
-      await _flutterTts.setVolume(effectiveVolume.clamp(0.0, 1.0));
+      await _flutterTts.setVolume(item.volume.clamp(0.0, 1.0));
 
-      final voice = targetGender == CoachVoiceGender.male
+      final voice = item.gender == CoachVoiceGender.male
           ? _bestMaleVoice
           : _bestFemaleVoice;
       final targetLocale = voice?['locale'] ?? 'en-US';
@@ -791,7 +882,7 @@ class TtsService extends GetxService {
         }
       }
 
-      final naturalPitch = _resolveNaturalPitch(voice, targetGender);
+      final naturalPitch = _resolveNaturalPitch(voice, item.gender);
       if (currentGen != _speechGeneration) return;
       await _flutterTts.setPitch(naturalPitch);
 
@@ -803,7 +894,7 @@ class TtsService extends GetxService {
     } catch (e) {
       debugPrint('[TtsService] speak error (or fallback runtime): $e');
       if (currentGen == _speechGeneration) {
-        _startMockFallback(speechText, effectiveSpeed, currentGen);
+        _startMockFallback(speechText, item.speed, currentGen);
       }
     }
   }
@@ -817,17 +908,19 @@ class TtsService extends GetxService {
         Duration(milliseconds: durationMs),
         () {
           if (generation == null || generation == _speechGeneration) {
-            _resetPlaybackState();
+            _handleUtteranceCompleted();
           }
         },
       );
     } else {
-      _resetPlaybackState();
+      _completePlaybackSession();
     }
   }
 
   Future<void> stop() async {
     _speechGeneration++;
+    _speechQueue.clear();
+    _isQueueBusy = false;
     _mockFallbackTimer?.cancel();
     _mockFallbackTimer = null;
     if (!kIsWeb && Platform.isLinux) {

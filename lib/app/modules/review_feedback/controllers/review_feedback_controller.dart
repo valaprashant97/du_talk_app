@@ -9,6 +9,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/daos/session_metrics_dao.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
+import '../../../data/models/session_tracking_models.dart';
 import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
@@ -281,11 +282,77 @@ class ReviewFeedbackController extends GetxController {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
       }
-      final dbMessages = await AppDatabase.instance.transcriptMessageDao
-          .getMessagesBySessionId(session.id);
-      if (dbMessages.isNotEmpty) {
-        final eval = _evaluateTranscript(dbMessages, session, sessionCtrl);
-        _applyEvaluation(eval, session);
+      final savedReview = await AppDatabase.instance.practiceTrackingDao
+          .getReviewBySessionId(session.id);
+      if (savedReview != null) {
+        final savedFeedback = await AppDatabase.instance.practiceTrackingDao
+            .getFeedbackBySessionId(session.id);
+        final titleMap = EvaluationScoreColumns.titleMapForModule(session.module);
+        final overallVal =
+            (savedReview.scores['overall_score'] ?? 75.0).round().clamp(0, 100);
+        final loadedMetrics = titleMap.entries.map((entry) {
+          final scoreVal =
+              (savedReview.scores[entry.key] ?? overallVal.toDouble())
+                  .round()
+                  .clamp(0, 100);
+          return FeedbackMetric(
+            title: entry.value,
+            score: scoreVal,
+            icon: FeedbackMetric.iconForTitle(entry.value),
+            status: scoreVal >= 88
+                ? 'Excellent'
+                : (scoreVal >= 80
+                    ? 'Strong'
+                    : (scoreVal >= 65 ? 'Good' : 'Needs Focus')),
+          );
+        }).toList();
+
+        final strengths = savedFeedback
+            .where((f) => f.feedbackType == 'Strength')
+            .map((f) => f.title.isNotEmpty && f.title != 'Strength'
+                ? '${f.title}: ${f.description}'
+                : f.description)
+            .toList();
+        final improvements = savedFeedback
+            .where((f) => f.feedbackType == 'Improvement')
+            .map((f) => f.title.isNotEmpty && f.title != 'Area to Improve'
+                ? '${f.title}: ${f.description}'
+                : f.description)
+            .toList();
+        final tips = savedFeedback
+            .where((f) => f.feedbackType == 'Tip')
+            .map((f) => f.title.isNotEmpty && f.title != 'Practice Tip'
+                ? '${f.title}: ${f.description}'
+                : f.description)
+            .toList();
+
+        _applyEvaluation(
+          SessionEvaluationResult(
+            overallScore: overallVal,
+            overallGrade: overallVal >= 88
+                ? 'Outstanding'
+                : (overallVal >= 80
+                    ? 'Ready for Next Round'
+                    : (overallVal >= 68
+                        ? 'Good Potential'
+                        : 'Needs Preparation')),
+            summary: savedReview.summary,
+            metrics: loadedMetrics,
+            keyStrengths: strengths,
+            areasToImprove: improvements,
+            improvementTips: tips,
+            decimalScores: savedReview.scores,
+            feedbackItems: savedFeedback,
+          ),
+          session,
+        );
+      } else {
+        final dbMessages = await AppDatabase.instance.transcriptMessageDao
+            .getMessagesBySessionId(session.id);
+        if (dbMessages.isNotEmpty) {
+          final eval = _evaluateTranscript(dbMessages, session, sessionCtrl);
+          _applyEvaluation(eval, session);
+        }
       }
       await _persistMetrics(session.id);
     } catch (e) {

@@ -3,10 +3,12 @@ import 'package:sqflite/sqflite.dart';
 import '../enums/practice_enums.dart';
 import '../models/chat_session_item.dart';
 import '../models/profile_model.dart';
+import '../models/session_tracking_models.dart';
 import '../models/transcript_message.dart';
 import 'app_database.dart';
 import 'daos/app_settings_dao.dart';
 import 'daos/chat_session_dao.dart';
+import 'daos/practice_tracking_dao.dart';
 import 'daos/session_metrics_dao.dart';
 import 'daos/transcript_message_dao.dart';
 import 'daos/user_profile_dao.dart';
@@ -24,6 +26,7 @@ class AppDatabaseService extends GetxService {
   TranscriptMessageDao get transcriptDao => _database.transcriptMessageDao;
   SessionMetricsDao get metricsDao => _database.sessionMetricsDao;
   AppSettingsDao get settingsDao => _database.appSettingsDao;
+  PracticeTrackingDao get practiceTrackingDao => _database.practiceTrackingDao;
 
   /// Initializes the underlying SQLite database.
   Future<AppDatabaseService> init({
@@ -180,6 +183,58 @@ class AppDatabaseService extends GetxService {
   Future<void> setSetting(String key, String value) async {
     await settingsDao.setSetting(key, value);
   }
+
+  // --- Normalized Live Session & Faculty Tracking Operations ---
+  Future<void> upsertTrackedSession(SessionRecord session) =>
+      practiceTrackingDao.upsertSession(session);
+
+  Future<void> completeTrackedSession(
+    String sessionId, {
+    required DateTime endedAt,
+    required int durationSeconds,
+    String status = 'completed',
+  }) =>
+      practiceTrackingDao.completeSession(
+        sessionId,
+        endedAt: endedAt,
+        durationSeconds: durationSeconds,
+        status: status,
+      );
+
+  Future<void> saveSessionSkills(
+    String sessionId,
+    List<SessionSkillRecord> skills,
+  ) =>
+      practiceTrackingDao.insertSkills(sessionId, skills);
+
+  Future<void> recordSessionQuestion(SessionQuestionRecord question) =>
+      practiceTrackingDao.insertQuestion(question);
+
+  Future<void> recordSessionAnswer(SessionAnswerRecord answer) =>
+      practiceTrackingDao.insertAnswer(answer);
+
+  Future<void> recordSessionMessage(SessionMessageRecord message) =>
+      practiceTrackingDao.insertMessage(message);
+
+  Future<void> saveSessionReviewAndFeedback({
+    required SessionReviewRecord review,
+    required List<ReviewFeedbackEntry> feedbackItems,
+  }) =>
+      practiceTrackingDao.saveReviewAndFeedback(
+        review: review,
+        feedbackItems: feedbackItems,
+      );
+
+  Future<List<StudentTrackedSessionSummary>> getCompletedSessionsByStudent({
+    String? enrollmentNo,
+    int? userId,
+    PracticeModule? module,
+  }) =>
+      practiceTrackingDao.getCompletedSessionsByStudent(
+        enrollmentNo: enrollmentNo,
+        userId: userId,
+        module: module,
+      );
 
   @override
   void onClose() {

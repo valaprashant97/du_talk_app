@@ -994,7 +994,7 @@ void main() {
     });
 
     testWidgets(
-        'Step 3: OpenRouter requires both API key and model name, supports quick-pick chips',
+        'Step 3: OpenRouter configures API key cleanly without manual model or catalog clutter',
         (tester) async {
       tester.view.physicalSize = const Size(1280, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -1025,33 +1025,15 @@ void main() {
       expect(find.text('Create an OpenRouter Account & Get API Key'), findsOneWidget);
 
       // Step 3 header in OpenRouter wizard
-      expect(find.text('Configure API Key & Model Name'), findsOneWidget);
+      expect(find.text('Configure OpenRouter API Key'), findsOneWidget);
 
-      // Model name text field with default model
-      expect(find.text('google/gemma-4-26b-a4b-it:free'), findsWidgets);
-      expect(controller.openRouterModelController.text,
-          equals('google/gemma-4-26b-a4b-it:free'));
+      // Model name text field and catalog are removed from UI
+      expect(find.text('Browse Model Catalog (Optional)'), findsNothing);
 
-      // Recommended quick-pick chips are present
-      expect(find.text('Google: Gemma 4 26B A4B (free)'), findsOneWidget);
-      expect(find.text('Google: Gemma 4 31B (free)'), findsOneWidget);
-
-      // Ensure visible and tap on Google: Gemma 4 31B (free) chip
-      await tester.ensureVisible(find.text('Google: Gemma 4 31B (free)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Google: Gemma 4 31B (free)'));
-      await tester.pumpAndSettle();
-
-      expect(controller.openRouterModelController.text,
-          equals('google/gemma-4-31b-it:free'));
-      expect(controller.selectedModel.value,
-          equals('google/gemma-4-31b-it:free'));
-
-      // Empty model triggers missing requirement message
-      controller.openRouterApiKeyController.text = 'sk-or-v1-abcdef1234567890';
-      controller.openRouterModelController.clear();
+      // Missing API key requirement message
+      controller.openRouterApiKeyController.clear();
       expect(controller.missingAiRequirementMessage,
-          contains('OpenRouter model name is required'));
+          contains('OpenRouter API key is required'));
     });
   });
 }

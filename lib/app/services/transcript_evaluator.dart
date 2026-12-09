@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../data/enums/practice_enums.dart';
+import '../data/models/session_tracking_models.dart';
 import '../data/models/transcript_message.dart';
 import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 
@@ -11,6 +12,8 @@ class SessionEvaluationResult {
   final List<String> keyStrengths;
   final List<String> areasToImprove;
   final List<String> improvementTips;
+  final Map<String, double>? decimalScores;
+  final List<ReviewFeedbackEntry>? feedbackItems;
 
   const SessionEvaluationResult({
     required this.overallScore,
@@ -20,7 +23,98 @@ class SessionEvaluationResult {
     required this.keyStrengths,
     required this.areasToImprove,
     required this.improvementTips,
+    this.decimalScores,
+    this.feedbackItems,
   });
+
+  /// Returns all 11 decimal scores for [module], falling back safely to
+  /// `overallScore` if any sub-score is missing.
+  Map<String, double> resolvedDecimalScores(PracticeModule module) {
+    if (decimalScores != null && decimalScores!.isNotEmpty) {
+      return EvaluationScoreColumns.normalizeScores(
+        decimalScores!,
+        module,
+        defaultOverall: overallScore.toDouble(),
+      );
+    }
+
+    final raw = <String, dynamic>{'overall_score': overallScore.toDouble()};
+    final titleMap = EvaluationScoreColumns.titleMapForModule(module);
+    for (final entry in titleMap.entries) {
+      final matched = metrics.where(
+          (m) => m.title.toLowerCase().trim() == entry.value.toLowerCase().trim());
+      if (matched.isNotEmpty) {
+        raw[entry.key] = matched.first.score.toDouble();
+      }
+    }
+    return EvaluationScoreColumns.normalizeScores(
+      raw,
+      module,
+      defaultOverall: overallScore.toDouble(),
+    );
+  }
+
+  /// Returns categorized `Strength`, `Improvement`, and `Tip` feedback items.
+  List<ReviewFeedbackEntry> resolvedFeedbackItems({
+    String reviewId = '',
+    String sessionId = '',
+  }) {
+    if (feedbackItems != null && feedbackItems!.isNotEmpty) {
+      return feedbackItems!
+          .map((e) => ReviewFeedbackEntry(
+                id: e.id,
+                reviewId: e.reviewId.isNotEmpty ? e.reviewId : reviewId,
+                sessionId: e.sessionId.isNotEmpty ? e.sessionId : sessionId,
+                feedbackType: e.feedbackType,
+                title: e.title,
+                description: e.description,
+              ))
+          .toList();
+    }
+
+    final entries = <ReviewFeedbackEntry>[];
+    for (final item in keyStrengths) {
+      final parts = _splitTitleDesc(item, 'Strength');
+      entries.add(ReviewFeedbackEntry(
+        reviewId: reviewId,
+        sessionId: sessionId,
+        feedbackType: 'Strength',
+        title: parts.$1,
+        description: parts.$2,
+      ));
+    }
+    for (final item in areasToImprove) {
+      final parts = _splitTitleDesc(item, 'Area to Improve');
+      entries.add(ReviewFeedbackEntry(
+        reviewId: reviewId,
+        sessionId: sessionId,
+        feedbackType: 'Improvement',
+        title: parts.$1,
+        description: parts.$2,
+      ));
+    }
+    for (final item in improvementTips) {
+      final parts = _splitTitleDesc(item, 'Practice Tip');
+      entries.add(ReviewFeedbackEntry(
+        reviewId: reviewId,
+        sessionId: sessionId,
+        feedbackType: 'Tip',
+        title: parts.$1,
+        description: parts.$2,
+      ));
+    }
+    return entries;
+  }
+
+  static (String, String) _splitTitleDesc(String text, String fallbackTitle) {
+    final idx = text.indexOf(':');
+    if (idx > 0 && idx < 48) {
+      final t = text.substring(0, idx).trim();
+      final d = text.substring(idx + 1).trim();
+      if (t.isNotEmpty && d.isNotEmpty) return (t, d);
+    }
+    return (fallbackTitle, text.trim());
+  }
 }
 
 /// Linguistic analysis evidence extracted from real conversation transcripts.

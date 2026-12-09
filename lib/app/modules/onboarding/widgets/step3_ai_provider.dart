@@ -650,67 +650,6 @@ class _OllamaGuidedWizard extends GetView<OnboardingController> {
           ],
         ),
 
-        const SizedBox(height: 12),
-
-        // Custom Model Download Input
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller.customModelController,
-                style: TextStyle(fontSize: 12.5, color: primaryTextColor),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Enter model tag (e.g. qwen3.5:4b, llama3.2, deepseek-r1)...',
-                  hintStyle: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? AppColors.darkTextMuted
-                        : AppColors.lightTextMuted,
-                  ),
-                  prefixIcon:
-                      const Icon(Icons.file_download_outlined, size: 16),
-                  filled: true,
-                  fillColor:
-                      isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                    borderSide: BorderSide(
-                      color: isDark
-                          ? AppColors.darkBorder
-                          : AppColors.lightBorder,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: () {
-                final text = controller.customModelController.text.trim();
-                if (text.isNotEmpty) {
-                  controller.downloadOllamaModel(text);
-                }
-              },
-              icon: const Icon(Icons.download_rounded, size: 16),
-              label: const Text('Download'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isDark
-                    ? AppColors.darkActiveItemBg
-                    : AppColors.primary,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-              ),
-            ),
-          ],
-        ),
-
         // Download Progress / Status Bar
         Obx(() {
           if (!controller.isDownloadingModel.value &&
@@ -1092,12 +1031,12 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 3: Configure API Key & Model Name
+          // Step 3: Configure OpenRouter API Key
           _buildWizardStepHeader(
             stepNumber: '3',
-            title: 'Configure API Key & Model Name',
+            title: 'Configure OpenRouter API Key',
             subtitle:
-                'Both OpenRouter API key and model identifier are required.',
+                'Enter your OpenRouter API key to connect DuTalk to cloud AI models.',
             isDark: isDark,
           ),
           AppSpacing.h12,
@@ -1107,40 +1046,24 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           const Divider(height: 1),
           AppSpacing.h20,
 
-          // Step 4: Browse Model Catalog (Optional)
+          // Step 4: Test Live Cloud Inference
           _buildWizardStepHeader(
             stepNumber: '4',
-            title: 'Browse Model Catalog (Optional)',
-            subtitle:
-                'Filter and select from live models fetched via your OpenRouter account.',
-            isDark: isDark,
-          ),
-          AppSpacing.h12,
-          _buildOpenRouterModelSelector(context),
-
-          AppSpacing.h24,
-          const Divider(height: 1),
-          AppSpacing.h20,
-
-          // Step 5: Test Selected Model Inference
-          _buildWizardStepHeader(
-            stepNumber: '5',
             title: 'Test Live Cloud Inference',
             subtitle:
-                'Sends a test completion request to verify that your OpenRouter account has credits and model access.',
+                'Sends a test completion request to verify that your OpenRouter account is connected and ready.',
             isDark: isDark,
           ),
           AppSpacing.h12,
           _buildOpenRouterInferenceTestSection(context),
 
-          // Step 5: Setup Summary Banner
+          // Step 4: Setup Summary Banner
           if (controller.isAiSetupComplete) ...[
             AppSpacing.h20,
             _buildSetupSummaryBanner(
               providerName: 'OpenRouter (Cloud AI)',
               details: [
                 'API Key: ${_maskKey(controller.openRouterApiKeyController.text.trim())}',
-                'Selected Model: ${controller.openRouterModelController.text.trim()}',
                 'Inference: Verified (${controller.inferenceLatencyMs.value ?? 0}ms)',
                 'Status: Cloud Connected',
               ],
@@ -1340,43 +1263,6 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
             ),
           );
 
-          final modelField = TextField(
-            controller: controller.openRouterModelController,
-            style: TextStyle(fontSize: 13, color: primaryTextColor),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'e.g. google/gemma-4-26b-a4b-it:free',
-              hintStyle: TextStyle(
-                fontSize: 12.5,
-                color: isDark
-                    ? AppColors.darkTextMuted
-                    : AppColors.lightTextMuted,
-              ),
-              prefixIcon: const Icon(Icons.psychology_outlined, size: 16),
-              suffixIcon: controller.openRouterModelController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () {
-                        controller.openRouterModelController.clear();
-                        controller.selectedModel.value = null;
-                      },
-                      tooltip: 'Clear Model',
-                    )
-                  : null,
-              filled: true,
-              fillColor:
-                  isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                borderSide: BorderSide(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
-              ),
-            ),
-          );
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1418,261 +1304,11 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
                   style: TextStyle(fontSize: 11, color: Colors.amber),
                 ),
               ],
-
-              AppSpacing.h16,
-
-              // Model Name Field Label
-              Text(
-                'Model Name *',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: primaryTextColor,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Required. Enter model identifier (e.g. google/gemma-4-26b-a4b-it:free) or select from below.',
-                style: TextStyle(fontSize: 11, color: secondaryTextColor),
-              ),
-              const SizedBox(height: 6),
-              modelField,
-
-              const SizedBox(height: 10),
-
-              // Quick-Pick Recommended Cloud Models
-              Text(
-                'Recommended Cloud Models:',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: secondaryTextColor,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _OpenRouterQuickPickChip(
-                    modelId: 'google/gemma-4-26b-a4b-it:free',
-                    label: 'Google: Gemma 4 26B A4B (free)',
-                    tag: 'Recommended',
-                    tagColor: Colors.blue,
-                    isDark: isDark,
-                    isSelected: controller.openRouterModelController.text.trim() ==
-                        'google/gemma-4-26b-a4b-it:free',
-                    onTap: () => controller.setOpenRouterModel(
-                        'google/gemma-4-26b-a4b-it:free'),
-                  ),
-                  _OpenRouterQuickPickChip(
-                    modelId: 'google/gemma-4-31b-it:free',
-                    label: 'Google: Gemma 4 31B (free)',
-                    tag: 'Free Tier',
-                    tagColor: Colors.green,
-                    isDark: isDark,
-                    isSelected: controller.openRouterModelController.text.trim() ==
-                        'google/gemma-4-31b-it:free',
-                    onTap: () => controller.setOpenRouterModel(
-                        'google/gemma-4-31b-it:free'),
-                  ),
-                ],
-              ),
             ],
           );
         },
       );
     });
-  }
-
-  Widget _buildOpenRouterModelSelector(BuildContext context) {
-    return Obx(() {
-      final models = controller.discoveredModels;
-
-      if (models.isEmpty) {
-        return Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            border: Border.all(
-              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded,
-                  size: 18, color: Colors.blue),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Configured model: ${controller.openRouterModelController.text.isNotEmpty ? controller.openRouterModelController.text : "google/gemma-4-26b-a4b-it:free"}. Optionally click "Validate & Fetch" above to browse all 300+ models from OpenRouter.',
-                  style: TextStyle(fontSize: 12.5, color: secondaryTextColor),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Search & Filter Box
-          TextField(
-            controller: controller.openRouterSearchController,
-            style: TextStyle(fontSize: 12.5, color: primaryTextColor),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Filter models by name (e.g. llama, claude, deepseek, free)...',
-              hintStyle: TextStyle(
-                fontSize: 12,
-                color: isDark
-                    ? AppColors.darkTextMuted
-                    : AppColors.lightTextMuted,
-              ),
-              prefixIcon: const Icon(Icons.search_rounded, size: 16),
-              filled: true,
-              fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                borderSide: BorderSide(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // Dropdown with filtered models
-          _buildDropdownMenu(context),
-        ],
-      );
-    });
-  }
-
-  Widget _buildDropdownMenu(BuildContext context) {
-    final filtered = controller.filteredModels;
-    final selected = controller.selectedModel.value;
-
-    if (filtered.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-        child: Text(
-          'No models matching "${controller.modelSearchQuery.value}"',
-          style: TextStyle(fontSize: 12, color: secondaryTextColor),
-        ),
-      );
-    }
-
-    final hasValid = selected != null && filtered.contains(selected);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: hasValid ? selected : filtered.first,
-          dropdownColor:
-              isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 20,
-            color: secondaryTextColor,
-          ),
-          items: filtered.map((m) {
-            final detailed = controller.detailedOpenRouterModels
-                .firstWhereOrNull((d) => d.id == m);
-            final ctx = detailed?.formattedContext ?? '';
-            final pricing = detailed?.formattedPricing ?? '';
-
-            return DropdownMenuItem<String>(
-              value: m,
-              child: Row(
-                children: [
-                  const Icon(Icons.psychology_outlined, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      m,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: primaryTextColor,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (ctx.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        ctx,
-                        style: TextStyle(
-                            fontSize: 10.5, color: secondaryTextColor),
-                      ),
-                    ),
-                  ],
-                  if (pricing.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: pricing == 'Free'
-                            ? Colors.green.withValues(alpha: 0.15)
-                            : Colors.blue.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        pricing,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              pricing == 'Free' ? Colors.green : Colors.blue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }).toList(),
-          onChanged: (val) {
-            if (val != null) {
-              controller.setOpenRouterModel(val);
-            }
-          },
-        ),
-      ),
-    );
   }
 
   Widget _buildOpenRouterInferenceTestSection(BuildContext context) {
@@ -1683,7 +1319,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
       final response = controller.inferenceResponse.value;
       final latency = controller.inferenceLatencyMs.value;
       final error = controller.inferenceError.value;
-      final hasModel = controller.selectedModel.value != null;
+      final hasKey = controller.openRouterApiKeyController.text.trim().isNotEmpty;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1691,7 +1327,7 @@ class _OpenRouterGuidedWizard extends GetView<OnboardingController> {
           Row(
             children: [
               ElevatedButton.icon(
-                onPressed: (!hasModel || isTesting)
+                onPressed: (!hasKey || isTesting)
                     ? null
                     : () => controller.runModelInferenceTest(),
                 icon: isTesting
@@ -2249,83 +1885,6 @@ class _ProviderOptionCard extends StatelessWidget {
                 ),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _OpenRouterQuickPickChip extends StatelessWidget {
-  final String modelId;
-  final String label;
-  final String tag;
-  final Color tagColor;
-  final bool isDark;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _OpenRouterQuickPickChip({
-    required this.modelId,
-    required this.label,
-    required this.tag,
-    required this.tagColor,
-    required this.isDark,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Select $label ($modelId)',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (isDark
-                    ? tagColor.withValues(alpha: 0.2)
-                    : tagColor.withValues(alpha: 0.12))
-                : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            border: Border.all(
-              color: isSelected
-                  ? tagColor
-                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tagColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  tag,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: tagColor,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  color: isSelected ? tagColor : null,
-                ),
               ),
             ],
           ),

@@ -13,6 +13,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/app_database_service.dart';
 import '../../../data/database/daos/session_metrics_dao.dart';
 import '../../../data/models/chat_session_item.dart';
+import '../../../data/models/session_tracking_models.dart';
 import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
@@ -20,6 +21,7 @@ import '../../profile/controllers/profile_controller.dart';
 import '../../progress/controllers/progress_controller.dart';
 import '../../session/controllers/session_controller.dart';
 import '../../../services/ai_service.dart';
+import '../../../services/ollama_prompt_builder.dart';
 import '../../../services/transcript_evaluator.dart';
 import '../../../services/tts_service.dart';
 import '../../../services/whisper_stt_service.dart';
@@ -65,10 +67,25 @@ class InterviewSessionController extends GetxController {
   AiService? get ai => Get.isRegistered<AiService>() ? AiService.to : null;
   final RxBool isAiGenerating = false.obs;
 
+  // --- Live Persistence & Response Timing State ---
+  String _activeSessionId = '';
+  String? _currentQuestionId;
+  int _persistedQuestionSeq = 0;
+  DateTime? _lastTtsEndedAt;
+  DateTime? _ttsInterruptedAt;
+  DateTime? _questionPresentedAt;
+  Worker? _ttsCompletionWorker;
+
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  bool get _canPersistToDb => !_isTestEnv || AppDatabase.instance.isInitialized;
+
   @override
   void onInit() {
     super.onInit();
     _syncLanguageWithSessionSettings();
+    _bindTtsCompletionTracker();
 
     final args = Get.arguments;
     if (args is Map && args['isNewSession'] == true) {
@@ -81,6 +98,19 @@ class InterviewSessionController extends GetxController {
         _initRoleAndQuestionDefaults();
         startSession();
       }
+    }
+  }
+
+  void _bindTtsCompletionTracker() {
+    if (Get.isRegistered<TtsService>()) {
+      _ttsCompletionWorker = ever<DateTime?>(
+        TtsService.to.lastPlaybackCompletedAt,
+        (completedAt) {
+          if (completedAt != null) {
+            _lastTtsEndedAt = completedAt;
+          }
+        },
+      );
     }
   }
 
@@ -117,7 +147,15 @@ class InterviewSessionController extends GetxController {
     transcriptMessages.clear();
     currentQuestionText.value = '';
     questionErrorMessage.value = '';
+    _persistedQuestionSeq = 0;
+    _currentQuestionId = null;
+    _lastTtsEndedAt = null;
+    _ttsInterruptedAt = null;
+    _questionPresentedAt = null;
     startSession();
+
+    _activeSessionId = 'chat_${sessionStartTime.value.millisecondsSinceEpoch}';
+    await _persistActiveSessionStart();
 
     await _generateInitialQuestion();
   }
@@ -131,6 +169,8 @@ class InterviewSessionController extends GetxController {
 
     isAiGenerating.value = true;
     questionErrorMessage.value = '';
+    _lastTtsEndedAt = null;
+    _ttsInterruptedAt = null;
 
     try {
       final aiService = ai;
@@ -138,10 +178,17 @@ class InterviewSessionController extends GetxController {
         throw StateError('AI service is not configured. Configure an AI provider in Settings.');
       }
 
+      final utteranceId = 'ai_${DateTime.now().millisecondsSinceEpoch}';
+      final streamedBuffer = StringBuffer();
+
       final openingQuestion = await aiService.generateInitialQuestion(
         module: sessionCtrl?.selectedModule.value ?? PracticeModule.mockInterview,
         role: sessionCtrl?.targetJobRole.value,
-        topic: sessionCtrl?.selectedTopic.value,
+        topic: sessionCtrl != null &&
+                sessionCtrl.isCustomTopic &&
+                sessionCtrl.customTopicController.text.trim().isNotEmpty
+            ? sessionCtrl.customTopicController.text.trim()
+            : sessionCtrl?.selectedTopic.value,
         difficulty: isEnglish
             ? (sessionCtrl?.englishDifficulty.value ?? DifficultyLevel.intermediate)
             : (sessionCtrl?.mockDifficulty.value ?? DifficultyLevel.intermediate),
@@ -152,22 +199,35 @@ class InterviewSessionController extends GetxController {
         education: sessionCtrl?.selectedEducation.value,
         personality: sessionCtrl?.selectedPersonality.value.label,
         dialect: sessionCtrl?.selectedDialect.value.label,
+        conversationStyle: sessionCtrl?.selectedConversationStyle.value.label,
+        correctionMode: sessionCtrl?.selectedCorrectionMode.value.label,
+        responseStyle: sessionCtrl?.selectedResponseStyle.value.label,
+        onSentence: (sentence) {
+          if (streamedBuffer.isNotEmpty) streamedBuffer.write(' ');
+          streamedBuffer.write(sentence);
+          currentQuestionText.value =
+              OllamaPromptBuilder.sanitizeModelReply(streamedBuffer.toString());
+          enqueueAiSentence(sentence, utteranceId: utteranceId);
+        },
       );
 
-      if (openingQuestion.trim().isEmpty) {
+      final sanitizedOpening =
+          OllamaPromptBuilder.sanitizeModelReply(openingQuestion);
+      if (sanitizedOpening.trim().isEmpty) {
         throw Exception('Received empty question from AI.');
       }
 
-      currentQuestionText.value = openingQuestion;
+      currentQuestionText.value = sanitizedOpening;
+      _questionPresentedAt = DateTime.now();
       final initialMsg = TranscriptMessage(
-        id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
+        id: utteranceId,
         isAi: true,
         senderName: 'DuTalk AI',
-        text: openingQuestion,
-        timestamp: DateTimeUtils.formatTime(DateTime.now()),
+        text: sanitizedOpening,
+        timestamp: DateTimeUtils.formatTime(_questionPresentedAt),
       );
       transcriptMessages.add(initialMsg);
-      playAiResponse(openingQuestion, utteranceId: initialMsg.id);
+      await _persistAiTurn(initialMsg);
     } catch (e) {
       debugPrint('[InterviewSessionController] Note generating initial question: $e');
       questionErrorMessage.value =
@@ -366,10 +426,14 @@ class InterviewSessionController extends GetxController {
 
     isTranscribing.value = true;
     final transcribedText = await stt!.stopAndTranscribe();
+    final responseCompletedAt = DateTime.now();
     isTranscribing.value = false;
 
     if (transcribedText != null && transcribedText.trim().isNotEmpty) {
-      await sendUserMessage(transcribedText);
+      await sendUserMessage(
+        transcribedText,
+        responseCompletedAt: responseCompletedAt,
+      );
     } else {
       final error = stt!.errorMessage.value;
       if (error != null && error.isNotEmpty) {
@@ -384,7 +448,10 @@ class InterviewSessionController extends GetxController {
   }
 
   /// Submits a user message (from voice or text input) and triggers AI response
-  Future<void> sendUserMessage(String text) async {
+  Future<void> sendUserMessage(
+    String text, {
+    DateTime? responseCompletedAt,
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isAiGenerating.value) return;
 
@@ -393,7 +460,8 @@ class InterviewSessionController extends GetxController {
     }
     stopSpeech();
 
-    final now = DateTime.now();
+    final now = responseCompletedAt ?? DateTime.now();
+    final responseTimeSeconds = _calculateResponseTimeSeconds(now);
     final timeStr = DateTimeUtils.formatTime(now);
 
     final userMessage = TranscriptMessage(
@@ -404,29 +472,54 @@ class InterviewSessionController extends GetxController {
       timestamp: timeStr,
     );
     transcriptMessages.add(userMessage);
+    await _persistUserTurn(
+      userMessage,
+      responseTimeSeconds: responseTimeSeconds,
+      answeredAt: now,
+    );
 
     isAiGenerating.value = true;
     questionErrorMessage.value = '';
+    _lastTtsEndedAt = null;
+    _ttsInterruptedAt = null;
+
     try {
-      final aiReplyText = await _generateAiResponseWithFallback(trimmed);
-      if (aiReplyText.trim().isEmpty) {
+      final aiMsgId = 'ai_${DateTime.now().millisecondsSinceEpoch}';
+      final streamedBuffer = StringBuffer();
+
+      final aiReplyText = await _generateAiResponseWithFallback(
+        trimmed,
+        onResetStream: () {
+          streamedBuffer.clear();
+          stopSpeech();
+        },
+        onSentence: (sentence) {
+          if (streamedBuffer.isNotEmpty) streamedBuffer.write(' ');
+          streamedBuffer.write(sentence);
+          currentQuestionText.value =
+              OllamaPromptBuilder.sanitizeModelReply(streamedBuffer.toString());
+          enqueueAiSentence(sentence, utteranceId: aiMsgId);
+        },
+      );
+      final sanitizedReply = OllamaPromptBuilder.sanitizeModelReply(aiReplyText);
+      if (sanitizedReply.trim().isEmpty) {
         throw Exception('AI returned empty response.');
       }
+      _questionPresentedAt = DateTime.now();
       final aiMessage = TranscriptMessage(
-        id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
+        id: aiMsgId,
         isAi: true,
         senderName: 'DuTalk AI',
-        text: aiReplyText,
-        timestamp: DateTimeUtils.formatTime(DateTime.now()),
+        text: sanitizedReply,
+        timestamp: DateTimeUtils.formatTime(_questionPresentedAt),
       );
       transcriptMessages.add(aiMessage);
-      currentQuestionText.value = aiReplyText;
+      currentQuestionText.value = sanitizedReply;
       questionNumber.value = math.min(
         totalQuestions.value,
         questionNumber.value + 1,
       );
-
-      playAiResponse(aiReplyText, utteranceId: aiMessage.id);
+      await _persistAiTurn(aiMessage);
     } catch (e) {
       debugPrint('[InterviewSessionController] Error generating AI question: $e');
       _lastFailedUserMessage = trimmed;
@@ -435,6 +528,14 @@ class InterviewSessionController extends GetxController {
     } finally {
       isAiGenerating.value = false;
     }
+  }
+
+  double _calculateResponseTimeSeconds(DateTime userCompletedAt) {
+    final anchor = _lastTtsEndedAt ?? _ttsInterruptedAt ?? _questionPresentedAt;
+    if (anchor == null) return 0.0;
+    final diffMs = userCompletedAt.difference(anchor).inMilliseconds;
+    if (diffMs <= 0) return 0.0;
+    return double.parse((diffMs / 1000.0).toStringAsFixed(2));
   }
 
   void setSttLanguage(WhisperLanguage language) {
@@ -553,7 +654,11 @@ class InterviewSessionController extends GetxController {
     );
   }
 
-  Future<String> _generateAiResponseWithFallback(String transcribedText) async {
+  Future<String> _generateAiResponseWithFallback(
+    String transcribedText, {
+    void Function(String sentence)? onSentence,
+    void Function()? onResetStream,
+  }) async {
     final aiService = ai;
     if (aiService == null || !aiService.isConfigured) {
       throw StateError(
@@ -569,6 +674,8 @@ class InterviewSessionController extends GetxController {
             ? Get.find<SessionController>()
             : null,
         detectedLanguageCode: stt?.detectedLanguage.value.code,
+        onSentence: onSentence,
+        onResetStream: onResetStream,
       );
       if (reply.trim().isEmpty) {
         throw StateError('AI provider returned an empty response.');
@@ -589,8 +696,20 @@ class InterviewSessionController extends GetxController {
     }
   }
 
+  void enqueueAiSentence(String sentence, {String? utteranceId}) {
+    if (isEndingSession.value || sessionEndTime.value != null || isClosed) {
+      return;
+    }
+    if (Get.isRegistered<TtsService>()) {
+      TtsService.to.enqueueSentence(sentence, utteranceId: utteranceId);
+    }
+  }
+
   void stopSpeech() {
     if (Get.isRegistered<TtsService>()) {
+      if (TtsService.to.isPlaying.value && _lastTtsEndedAt == null) {
+        _ttsInterruptedAt ??= DateTime.now();
+      }
       TtsService.to.stop();
     }
   }
@@ -614,6 +733,7 @@ class InterviewSessionController extends GetxController {
     if (stt != null && stt!.sttState.value.isRecording) {
       stt!.cancelRecording();
     }
+    _markSessionCancelled();
     if (navigateToTab != null) {
       if (Get.isRegistered<HomeController>()) {
         HomeController.to.selectedTab.value = navigateToTab;
@@ -721,7 +841,11 @@ class InterviewSessionController extends GetxController {
             transcriptHistory: transcriptMessages,
             module: module,
             role: sessionCtrl?.targetJobRole.value,
-            topic: sessionCtrl?.selectedTopic.value,
+            topic: sessionCtrl != null &&
+                    sessionCtrl.isCustomTopic &&
+                    sessionCtrl.customTopicController.text.trim().isNotEmpty
+                ? sessionCtrl.customTopicController.text.trim()
+                : sessionCtrl?.selectedTopic.value,
             difficulty: isEnglish
                 ? (sessionCtrl?.englishDifficulty.value ??
                 DifficultyLevel.intermediate)
@@ -733,6 +857,10 @@ class InterviewSessionController extends GetxController {
             softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
             targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
             education: sessionCtrl?.selectedEducation.value,
+            personality: sessionCtrl?.selectedPersonality.value.label,
+            conversationStyle: sessionCtrl?.selectedConversationStyle.value.label,
+            goal: 'Fluency & Confidence',
+            dialect: sessionCtrl?.selectedDialect.value.label,
           );
         } catch (e) {
           debugPrint('[InterviewSessionController] AI evaluation error: $e');
@@ -770,8 +898,11 @@ class InterviewSessionController extends GetxController {
         stageIndex: 2,
       );
 
+      final sessionId = _activeSessionId.isNotEmpty
+          ? _activeSessionId
+          : 'chat_${now.millisecondsSinceEpoch}';
       final sessionItem = ChatSessionItem(
-        id: 'chat_${now.millisecondsSinceEpoch}',
+        id: sessionId,
         title: title,
         module: module,
         updatedAt: now,
@@ -845,6 +976,7 @@ class InterviewSessionController extends GetxController {
       ChatSessionItem session,
       SessionEvaluationResult evaluation,
       ) async {
+    if (!_canPersistToDb) return;
     try {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
@@ -875,6 +1007,37 @@ class InterviewSessionController extends GetxController {
           metricItems,
         );
       }
+
+      // Persist completion, 11 decimal scores, and categorized review_feedback
+      final durationSec = math.max(
+        elapsedDuration.value.inSeconds,
+        session.duration.inSeconds,
+      );
+      await AppDatabase.instance.practiceTrackingDao.completeSession(
+        session.id,
+        endedAt: session.endTime ?? DateTime.now(),
+        durationSeconds: durationSec,
+        status: 'completed',
+      );
+
+      final reviewId = 'rev_${session.id}';
+      final decimalScores = evaluation.resolvedDecimalScores(session.module);
+      final review = SessionReviewRecord(
+        id: reviewId,
+        sessionId: session.id,
+        module: session.module,
+        summary: evaluation.summary,
+        scores: decimalScores,
+        createdAt: session.endTime ?? DateTime.now(),
+      );
+      final feedbackEntries = evaluation.resolvedFeedbackItems(
+        reviewId: reviewId,
+        sessionId: session.id,
+      );
+      await AppDatabase.instance.practiceTrackingDao.saveReviewAndFeedback(
+        review: review,
+        feedbackItems: feedbackEntries,
+      );
     } catch (e) {
       debugPrint(
         '[InterviewSessionController] Error persisting complete session: $e',
@@ -882,7 +1045,210 @@ class InterviewSessionController extends GetxController {
     }
   }
 
+  Future<void> _persistActiveSessionStart() async {
+    if (!_canPersistToDb || _activeSessionId.isEmpty) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final sessionCtrl = Get.isRegistered<SessionController>()
+          ? Get.find<SessionController>()
+          : null;
+      final isEnglish = sessionCtrl?.selectedModule.value ==
+          PracticeModule.englishConversation;
+      final module = isEnglish
+          ? PracticeModule.englishConversation
+          : PracticeModule.mockInterview;
+      final title = isEnglish
+          ? (sessionCtrl?.selectedTopic.value ?? 'Daily English Practice')
+          : '${sessionCtrl?.targetJobRole.value ?? "Software Engineer"} Mock';
+
+      final profile = await AppDatabase.instance.userProfileDao.getProfile();
+      final enrollmentNo = profile?.enrollmentNo ?? 'Not Set';
+
+      // Ensure parent chat_sessions row exists for live transcript_messages FK
+      await AppDatabase.instance.chatSessionDao.insertSession(
+        ChatSessionItem(
+          id: _activeSessionId,
+          title: title,
+          module: module,
+          updatedAt: sessionStartTime.value,
+          startTime: sessionStartTime.value,
+          score: null,
+          messageCount: 0,
+        ),
+      );
+
+      await AppDatabase.instance.practiceTrackingDao.upsertSession(
+        SessionRecord(
+          id: _activeSessionId,
+          userId: 1,
+          enrollmentNo: enrollmentNo,
+          module: module,
+          title: title,
+          status: 'active',
+          durationSeconds: 0,
+          startedAt: sessionStartTime.value,
+          typeOrTopic: isEnglish
+              ? sessionCtrl?.selectedTopic.value
+              : sessionCtrl?.selectedInterviewType.value.label,
+          roleOrPersonality: isEnglish
+              ? sessionCtrl?.selectedPersonality.value.label
+              : sessionCtrl?.targetJobRole.value,
+          companyOrStyle: isEnglish
+              ? sessionCtrl?.selectedConversationStyle.value.label
+              : sessionCtrl?.targetCompanyController.text.trim(),
+          difficulty: isEnglish
+              ? sessionCtrl?.englishDifficulty.value.label
+              : sessionCtrl?.mockDifficulty.value.label,
+          language: isEnglish
+              ? sessionCtrl?.selectedDialect.value.label
+              : _resolveActiveLanguageLabel(),
+          educationOrGoal: isEnglish
+              ? 'Fluency & Confidence'
+              : sessionCtrl?.selectedEducation.value,
+        ),
+      );
+
+      final skills = <SessionSkillRecord>[
+        if (sessionCtrl != null) ...[
+          for (final s in sessionCtrl.selectedTechnicalSkills)
+            SessionSkillRecord(
+              sessionId: _activeSessionId,
+              skillName: s,
+              skillCategory: 'technical',
+            ),
+          for (final s in sessionCtrl.selectedSoftSkills)
+            SessionSkillRecord(
+              sessionId: _activeSessionId,
+              skillName: s,
+              skillCategory: 'soft',
+            ),
+        ],
+      ];
+      await AppDatabase.instance.practiceTrackingDao
+          .insertSkills(_activeSessionId, skills);
+    } catch (e) {
+      debugPrint(
+          '[InterviewSessionController] Note persisting live session start: $e');
+    }
+  }
+
+  String _resolveActiveLanguageLabel() {
+    switch (stt?.detectedLanguage.value.code.toLowerCase().trim()) {
+      case 'hi':
+        return 'Hindi';
+      case 'gu':
+        return 'Gujarati';
+      default:
+        return 'English';
+    }
+  }
+
+  Future<void> _persistAiTurn(TranscriptMessage aiMessage) async {
+    if (!_canPersistToDb || _activeSessionId.isEmpty) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      final now = DateTime.now();
+      _persistedQuestionSeq++;
+      final questionId = 'q_${_activeSessionId}_$_persistedQuestionSeq';
+      _currentQuestionId = questionId;
+
+      await AppDatabase.instance.transcriptMessageDao.insertMessage(
+        _activeSessionId,
+        aiMessage,
+        createdAt: now.millisecondsSinceEpoch,
+      );
+      await AppDatabase.instance.practiceTrackingDao.insertMessage(
+        SessionMessageRecord(
+          id: aiMessage.id,
+          sessionId: _activeSessionId,
+          role: 'assistant',
+          content: aiMessage.text,
+          createdAt: now,
+        ),
+      );
+      await AppDatabase.instance.practiceTrackingDao.insertQuestion(
+        SessionQuestionRecord(
+          id: questionId,
+          sessionId: _activeSessionId,
+          questionIndex: _persistedQuestionSeq,
+          questionText: aiMessage.text,
+          askedAt: now,
+        ),
+      );
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Note persisting AI turn: $e');
+    }
+  }
+
+  Future<void> _persistUserTurn(
+    TranscriptMessage userMessage, {
+    required double responseTimeSeconds,
+    required DateTime answeredAt,
+  }) async {
+    if (!_canPersistToDb || _activeSessionId.isEmpty) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.transcriptMessageDao.insertMessage(
+        _activeSessionId,
+        userMessage,
+        createdAt: answeredAt.millisecondsSinceEpoch,
+      );
+      await AppDatabase.instance.practiceTrackingDao.insertMessage(
+        SessionMessageRecord(
+          id: userMessage.id,
+          sessionId: _activeSessionId,
+          role: 'user',
+          content: userMessage.text,
+          createdAt: answeredAt,
+        ),
+      );
+      await AppDatabase.instance.practiceTrackingDao.insertAnswer(
+        SessionAnswerRecord(
+          id: 'ans_${userMessage.id}',
+          sessionId: _activeSessionId,
+          questionId: _currentQuestionId,
+          answerText: userMessage.text,
+          responseTimeSeconds: responseTimeSeconds,
+          answeredAt: answeredAt,
+        ),
+      );
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Note persisting user turn: $e');
+    }
+  }
+
+  Future<void> _markSessionCancelled() async {
+    if (!_canPersistToDb || _activeSessionId.isEmpty) return;
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      await AppDatabase.instance.practiceTrackingDao.completeSession(
+        _activeSessionId,
+        endedAt: DateTime.now(),
+        durationSeconds: elapsedDuration.value.inSeconds,
+        status: 'cancelled',
+      );
+      final existing = await AppDatabase.instance.chatSessionDao
+          .getSessionById(_activeSessionId);
+      if (existing != null && existing.score == null) {
+        await AppDatabase.instance.chatSessionDao
+            .deleteSession(_activeSessionId);
+      }
+    } catch (e) {
+      debugPrint(
+          '[InterviewSessionController] Note marking session cancelled: $e');
+    }
+  }
+
   Future<void> _persistTranscripts(String sessionId) async {
+    if (!_canPersistToDb) return;
     try {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
@@ -900,6 +1266,7 @@ class InterviewSessionController extends GetxController {
 
   @override
   void onClose() {
+    _ttsCompletionWorker?.dispose();
     stopSpeech();
     _timer?.cancel();
     if (stt != null && stt!.sttState.value.isRecording) {

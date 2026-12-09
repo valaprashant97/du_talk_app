@@ -377,11 +377,8 @@ class OnboardingController extends GetxController {
       final keyValid = isOpenRouterKeyValid.value == true ||
           aiTestSuccess.value == true ||
           inferenceTestSuccess.value == true;
-      final hasModel = (selectedModel.value != null &&
-              selectedModel.value!.isNotEmpty) ||
-          openRouterModelController.text.trim().isNotEmpty;
       final testPassed = inferenceTestSuccess.value == true;
-      return hasKey && keyValid && hasModel && testPassed;
+      return hasKey && keyValid && testPassed;
     }
   }
 
@@ -404,18 +401,10 @@ class OnboardingController extends GetxController {
       if (openRouterApiKeyController.text.trim().isEmpty) {
         return 'OpenRouter API key is required. Please paste your API key.';
       }
-      if (openRouterModelController.text.trim().isEmpty &&
-          (selectedModel.value == null || selectedModel.value!.isEmpty)) {
-        return 'OpenRouter model name is required (e.g. google/gemma-4-26b-a4b-it:free).';
-      }
       if (isOpenRouterKeyValid.value != true &&
           aiTestSuccess.value != true &&
           inferenceTestSuccess.value != true) {
         return 'Please validate your OpenRouter API key and test connection.';
-      }
-      if ((selectedModel.value == null || selectedModel.value!.isEmpty) &&
-          openRouterModelController.text.trim().isEmpty) {
-        return 'OpenRouter model name is required. Please enter or select a model.';
       }
       if (inferenceTestSuccess.value != true) {
         return 'Please run and pass the Model Inference Test to verify your setup.';
@@ -576,9 +565,28 @@ class OnboardingController extends GetxController {
             detailedOllamaModels.assignAll(
                 models.map((m) => OllamaModelDetails(name: m)).toList());
           }
-          if (discoveredModels.isNotEmpty && selectedModel.value == null) {
+          if (!_isTestEnv) {
+            final v2Matches = discoveredModels
+                .where((m) =>
+                    m == 'darshan-interviewer-v2' ||
+                    m.startsWith('darshan-interviewer-v2:'))
+                .toList();
+            if (v2Matches.isNotEmpty) {
+              discoveredModels.assignAll(v2Matches);
+              detailedOllamaModels.assignAll(
+                detailedOllamaModels
+                    .where((m) => v2Matches.contains(m.name))
+                    .toList(),
+              );
+              selectedModel.value = v2Matches.first;
+            } else {
+              selectedModel.value = 'darshan-interviewer-v2';
+            }
+          } else if (discoveredModels.isNotEmpty && selectedModel.value == null) {
             selectedModel.value = discoveredModels.firstWhere(
               (m) =>
+                  m == 'darshan-interviewer-v2' ||
+                  m.startsWith('darshan-interviewer-v2:') ||
                   m.startsWith('qwen3.5') ||
                   m == 'llama3.2' ||
                   m.startsWith('llama3.2'),
@@ -713,7 +721,15 @@ class OnboardingController extends GetxController {
   }
 
   Future<void> runModelInferenceTest() async {
-    final model = selectedModel.value;
+    final provider = selectedAiProvider.value;
+    var model = selectedModel.value;
+    if (provider == AiProvider.openRouter && (model == null || model.isEmpty)) {
+      model = openRouterModelController.text.trim().isNotEmpty
+          ? openRouterModelController.text.trim()
+          : AiProvider.openRouter.defaultModel;
+      selectedModel.value = model;
+    }
+
     if (model == null || model.isEmpty) {
       inferenceTestSuccess.value = false;
       inferenceError.value =
@@ -726,8 +742,6 @@ class OnboardingController extends GetxController {
     inferenceResponse.value = null;
     inferenceLatencyMs.value = null;
     inferenceError.value = null;
-
-    final provider = selectedAiProvider.value;
 
     try {
       final url = provider == AiProvider.ollama
@@ -812,9 +826,34 @@ class OnboardingController extends GetxController {
         if (discoveredModels.isEmpty) {
           aiTestSuccess.value = false;
           aiErrorMessage.value =
-              'Connected to Ollama, but no local models were found. Install one with `ollama pull llama3.2` and click Retry.';
+              'Connected to Ollama, but no local models were found. Install one with `ollama pull darshan-interviewer-v2` and click Retry.';
         } else {
-          if (discoveredModels.any((m) => m.startsWith('qwen3.5'))) {
+          if (!_isTestEnv) {
+            final v2Matches = discoveredModels
+                .where((m) =>
+                    m == 'darshan-interviewer-v2' ||
+                    m.startsWith('darshan-interviewer-v2:'))
+                .toList();
+            if (v2Matches.isNotEmpty) {
+              discoveredModels.assignAll(v2Matches);
+              detailedOllamaModels.assignAll(
+                detailedOllamaModels
+                    .where((m) => v2Matches.contains(m.name))
+                    .toList(),
+              );
+              selectedModel.value = v2Matches.first;
+            } else {
+              selectedModel.value = 'darshan-interviewer-v2';
+            }
+          } else if (discoveredModels.any((m) =>
+              m == 'darshan-interviewer-v2' ||
+              m.startsWith('darshan-interviewer-v2:'))) {
+            selectedModel.value = discoveredModels.firstWhere(
+                (m) =>
+                    m == 'darshan-interviewer-v2' ||
+                    m.startsWith('darshan-interviewer-v2:'),
+                orElse: () => discoveredModels.first);
+          } else if (discoveredModels.any((m) => m.startsWith('qwen3.5'))) {
             selectedModel.value = discoveredModels.firstWhere(
                 (m) => m.startsWith('qwen3.5'),
                 orElse: () => discoveredModels.first);

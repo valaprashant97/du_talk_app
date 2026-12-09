@@ -52,9 +52,9 @@ void main() {
     test('AiProvider has correct defaults for Ollama and OpenRouter', () {
       expect(AiProvider.ollama.displayName, equals('Ollama'));
       expect(AiProvider.ollama.defaultBaseUrl, equals('http://localhost:11434'));
-      expect(AiProvider.ollama.defaultModel, equals('llama3.2'));
+      expect(AiProvider.ollama.defaultModel, equals('darshan-interviewer-v2'));
       expect(AiProvider.ollama.requiresApiKey, isFalse);
-      expect(AiProvider.ollama.recommendedModels, contains('llama3.2'));
+      expect(AiProvider.ollama.recommendedModels, equals(const ['darshan-interviewer-v2']));
 
       expect(AiProvider.openRouter.displayName, equals('OpenRouter'));
       expect(AiProvider.openRouter.defaultBaseUrl, equals('https://openrouter.ai/api/v1'));
@@ -73,7 +73,7 @@ void main() {
 
       expect(ai.activeProvider.value, equals(AiProvider.ollama));
       expect(ai.currentBaseUrl, equals('http://localhost:11434'));
-      expect(ai.currentModel, equals('llama3.2'));
+      expect(ai.currentModel, equals('darshan-interviewer-v2'));
       expect(ai.isConfigured, isTrue);
     });
 
@@ -166,7 +166,7 @@ void main() {
 
       expect(settingsCtrl.activeAiProvider.value, equals(AiProvider.ollama));
       expect(settingsCtrl.ollamaBaseUrlController.text, equals('http://localhost:11434'));
-      expect(settingsCtrl.ollamaModelController.text, equals('llama3.2'));
+      expect(settingsCtrl.ollamaModelController.text, equals('darshan-interviewer-v2'));
 
       // Switch to OpenRouter
       settingsCtrl.setAiProvider(AiProvider.openRouter);

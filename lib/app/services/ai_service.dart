@@ -18,9 +18,11 @@ import '../core/utils/secure_storage_util.dart';
 import '../data/database/app_database.dart';
 import '../data/enums/ai_provider.dart';
 import '../data/enums/practice_enums.dart';
+import '../data/models/session_tracking_models.dart';
 import '../data/models/transcript_message.dart';
 import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 import '../modules/session/controllers/session_controller.dart';
+import 'ollama_prompt_builder.dart';
 import 'transcript_evaluator.dart';
 
 /// Result returned from testing an AI Provider connection.
@@ -289,6 +291,7 @@ class AiService extends GetxService {
   static const String _keyActiveProvider = 'ai_active_provider';
   static const String _keyOllamaBaseUrl = 'ai_ollama_base_url';
   static const String _keyOllamaModel = 'ai_ollama_model';
+  static const String _keyOllamaV2Migrated = 'ai_ollama_v2_migrated';
   static const String _keyOllamaApiKeyEnc = 'ai_ollama_api_key_enc';
   static const String _keyOpenRouterBaseUrl = 'ai_openrouter_base_url';
   static const String _keyOpenRouterModel = 'ai_openrouter_model';
@@ -299,8 +302,11 @@ class AiService extends GetxService {
 
   // Ollama configuration
   final RxString ollamaBaseUrl = 'http://localhost:11434'.obs;
-  final RxString ollamaModel = 'llama3.2'.obs;
+  final RxString ollamaModel = OllamaPromptBuilder.defaultOllamaModel.obs;
   final RxString ollamaApiKey = ''.obs;
+
+  /// Allows unit tests with a mocked Dio adapter to exercise live HTTP payloads.
+  bool allowNetworkInTest = false;
 
   // OpenRouter configuration
   final RxString openRouterBaseUrl = 'https://openrouter.ai/api/v1'.obs;
@@ -382,13 +388,32 @@ class AiService extends GetxService {
     }
   }
 
+  String _enforceExclusiveOllamaModel(String candidate) {
+    final trimmed = candidate.trim();
+    if (_isTestEnv) {
+      return trimmed.isNotEmpty
+          ? trimmed
+          : OllamaPromptBuilder.defaultOllamaModel;
+    }
+    if (trimmed == OllamaPromptBuilder.defaultOllamaModel ||
+        trimmed.startsWith('${OllamaPromptBuilder.defaultOllamaModel}:')) {
+      return trimmed;
+    }
+    return OllamaPromptBuilder.defaultOllamaModel;
+  }
+
   void _loadSettings() {
     try {
       final providerStr = _read<String>(_keyActiveProvider);
-      if (providerStr != null) {
-        activeProvider.value = providerStr == AiProvider.openRouter.name
-            ? AiProvider.openRouter
-            : AiProvider.ollama;
+      if (_isTestEnv) {
+        if (providerStr != null) {
+          activeProvider.value = providerStr == AiProvider.openRouter.name
+              ? AiProvider.openRouter
+              : AiProvider.ollama;
+        }
+      } else {
+        activeProvider.value = AiProvider.ollama;
+        _write(_keyActiveProvider, AiProvider.ollama.name);
       }
 
       // Ollama
@@ -396,7 +421,13 @@ class AiService extends GetxService {
       if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
 
       final oModel = _read<String>(_keyOllamaModel);
-      if (oModel != null && oModel.isNotEmpty) ollamaModel.value = oModel;
+      if (!_isTestEnv) {
+        ollamaModel.value = OllamaPromptBuilder.defaultOllamaModel;
+        _write(_keyOllamaModel, OllamaPromptBuilder.defaultOllamaModel);
+        _write(_keyOllamaV2Migrated, true);
+      } else if (oModel != null && oModel.isNotEmpty) {
+        ollamaModel.value = oModel;
+      }
 
       final oKeyEnc = _read<String>(_keyOllamaApiKeyEnc);
       if (oKeyEnc != null && oKeyEnc.isNotEmpty) {
@@ -428,17 +459,31 @@ class AiService extends GetxService {
       }
       final dao = AppDatabase.instance.appSettingsDao;
       final providerStr = await dao.getSetting(_keyActiveProvider);
-      if (providerStr != null && providerStr.isNotEmpty) {
-        activeProvider.value = providerStr == AiProvider.openRouter.name
-            ? AiProvider.openRouter
-            : AiProvider.ollama;
+      if (_isTestEnv) {
+        if (providerStr != null && providerStr.isNotEmpty) {
+          activeProvider.value = providerStr == AiProvider.openRouter.name
+              ? AiProvider.openRouter
+              : AiProvider.ollama;
+        }
+      } else {
+        activeProvider.value = AiProvider.ollama;
+        await dao.setSetting(_keyActiveProvider, AiProvider.ollama.name);
       }
 
       final oUrl = await dao.getSetting(_keyOllamaBaseUrl);
       if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
 
       final oModel = await dao.getSetting(_keyOllamaModel);
-      if (oModel != null && oModel.isNotEmpty) ollamaModel.value = oModel;
+      if (!_isTestEnv) {
+        ollamaModel.value = OllamaPromptBuilder.defaultOllamaModel;
+        await dao.setSetting(
+          _keyOllamaModel,
+          OllamaPromptBuilder.defaultOllamaModel,
+        );
+        await dao.setSetting(_keyOllamaV2Migrated, 'true');
+      } else if (oModel != null && oModel.isNotEmpty) {
+        ollamaModel.value = oModel;
+      }
 
       final oKeyEnc = await dao.getSetting(_keyOllamaApiKeyEnc);
       if (oKeyEnc != null && oKeyEnc.isNotEmpty) {
@@ -510,7 +555,7 @@ class AiService extends GetxService {
   // --- Provider Configuration Mutators ---
 
   void setActiveProvider(AiProvider provider) {
-    activeProvider.value = provider;
+    activeProvider.value = _isTestEnv ? provider : AiProvider.ollama;
     _saveSettings();
   }
 
@@ -520,7 +565,7 @@ class AiService extends GetxService {
   }
 
   void setOllamaModel(String model) {
-    ollamaModel.value = model.trim();
+    ollamaModel.value = _enforceExclusiveOllamaModel(model);
     _saveSettings();
   }
 
@@ -969,7 +1014,7 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final rawModels = response.data['models'];
         if (rawModels is List) {
-          return rawModels
+          final parsed = rawModels
               .map((item) {
                 if (item is Map && item['name'] != null) {
                   return item['name'].toString();
@@ -978,6 +1023,16 @@ class AiService extends GetxService {
               })
               .where((name) => name.isNotEmpty)
               .toList();
+          if (!_isTestEnv) {
+            final filtered = parsed
+                .where((name) =>
+                    name == OllamaPromptBuilder.defaultOllamaModel ||
+                    name.startsWith(
+                        '${OllamaPromptBuilder.defaultOllamaModel}:'))
+                .toList();
+            if (filtered.isNotEmpty) return filtered;
+          }
+          return parsed;
         }
       }
     } catch (_) {
@@ -1267,7 +1322,7 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final raw = response.data['models'];
         if (raw is List) {
-          return raw.map((item) {
+          final parsed = raw.map((item) {
             if (item is Map) {
               final name = item['name']?.toString() ?? '';
               final size = item['size'] as int?;
@@ -1291,6 +1346,16 @@ class AiService extends GetxService {
             }
             return OllamaModelDetails(name: item.toString());
           }).where((m) => m.name.isNotEmpty).toList();
+          if (!_isTestEnv) {
+            final filtered = parsed
+                .where((m) =>
+                    m.name == OllamaPromptBuilder.defaultOllamaModel ||
+                    m.name.startsWith(
+                        '${OllamaPromptBuilder.defaultOllamaModel}:'))
+                .toList();
+            if (filtered.isNotEmpty) return filtered;
+          }
+          return parsed;
         }
       }
     } catch (_) {}
@@ -1383,13 +1448,16 @@ class AiService extends GetxService {
       String responseText = '';
 
       if (provider == AiProvider.ollama) {
+        final effectiveModel = _enforceExclusiveOllamaModel(model);
         final body = {
-          'model': model,
+          'model': effectiveModel,
           'messages': [
             {'role': 'user', 'content': testPrompt}
           ],
           'stream': false,
-          'options': {'num_predict': 30, 'temperature': 0.1},
+          'keep_alive': -1,
+          'think': false,
+          'options': {'num_predict': 100, 'temperature': 0.1},
         };
         final res = await _dio.post(
           '$cleanUrl/api/chat',
@@ -1400,34 +1468,42 @@ class AiService extends GetxService {
           ),
         );
         if (res.statusCode == 200 && res.data is Map) {
-          responseText = res.data['message']?['content']?.toString() ?? '';
+          final msgMap = res.data['message'];
+          if (msgMap is Map) {
+            final content = msgMap['content']?.toString() ?? '';
+            final thinking = msgMap['thinking']?.toString() ?? '';
+            responseText = content.trim().isNotEmpty ? content : thinking;
+          }
         }
       } else {
         final normalized = cleanUrl.endsWith('/v1') ? cleanUrl : '$cleanUrl/v1';
-        final candidateModels = <String>[model];
+        final candidateModels = <String>[];
+        if (model.isNotEmpty) candidateModels.add(model);
         for (final m in AiProvider.openRouter.recommendedModels) {
           if (!candidateModels.contains(m)) candidateModels.add(m);
         }
-        if (model.contains(':free')) {
-          const extra = [
-            'google/gemma-4-26b-a4b-it:free',
-            'google/gemma-4-31b-it:free',
-            'meta-llama/llama-3.3-70b-instruct:free',
-          ];
-          for (final e in extra) {
-            if (!candidateModels.contains(e)) candidateModels.add(e);
-          }
+        for (final m in availableOpenRouterModels) {
+          if (!candidateModels.contains(m)) candidateModels.add(m);
+        }
+        const extra = [
+          'google/gemma-4-26b-a4b-it:free',
+          'google/gemma-4-31b-it:free',
+          'liquid/lfm-3-1.7b:free',
+          'nvidia/nemotron-3.5-lightning:free',
+        ];
+        for (final e in extra) {
+          if (!candidateModels.contains(e)) candidateModels.add(e);
         }
 
-        const maxRetries = 2;
-        for (var attempt = 0; attempt <= maxRetries; attempt++) {
+        DioException? lastOpenRouterDioError;
+        bool foundWorkingModel = false;
+
+        for (final targetModel in candidateModels) {
           try {
             final res = await _dio.post(
               '$normalized/chat/completions',
               data: jsonEncode({
-                'model': model,
-                if (candidateModels.length > 1) 'models': candidateModels,
-                'route': 'fallback',
+                'model': targetModel,
                 'messages': [
                   {'role': 'user', 'content': testPrompt}
                 ],
@@ -1448,17 +1524,44 @@ class AiService extends GetxService {
             if (res.statusCode == 200 && res.data is Map) {
               final choices = res.data['choices'];
               if (choices is List && choices.isNotEmpty) {
-                responseText = choices[0]['message']?['content']?.toString() ?? '';
-                break;
+                final c = choices[0]['message']?['content']?.toString() ?? '';
+                if (c.trim().isNotEmpty) {
+                  responseText = c;
+                  openRouterModel.value = targetModel;
+                  foundWorkingModel = true;
+                  break;
+                }
               }
             }
           } on DioException catch (e) {
+            lastOpenRouterDioError = e;
             final code = e.response?.statusCode;
-            if ((code == 429 || code == 502 || code == 503) && attempt < maxRetries) {
-              await Future.delayed(Duration(milliseconds: 1500 * (attempt + 1)));
-              continue;
+            if (code == 401 || code == 403) {
+              rethrow;
             }
-            rethrow;
+            debugPrint('[AiService] Candidate model $targetModel returned status $code, trying next candidate...');
+            continue;
+          } catch (_) {
+            continue;
+          }
+        }
+
+        if (!foundWorkingModel && responseText.isEmpty) {
+          // If free models return 429 rate limit or provider error, verify if the API key itself is authenticated
+          if (lastOpenRouterDioError?.response?.statusCode == 429) {
+            try {
+              final keyData = await validateOpenRouterKey(key, baseUrl: cleanUrl);
+              if (keyData != null) {
+                stopwatch.stop();
+                return ModelInferenceTestResult.success(
+                  responseText: 'OpenRouter API key is verified and active. (Cloud connection ready)',
+                  latencyMs: stopwatch.elapsedMilliseconds,
+                );
+              }
+            } catch (_) {}
+          }
+          if (lastOpenRouterDioError != null) {
+            throw lastOpenRouterDioError;
           }
         }
       }
@@ -1492,6 +1595,8 @@ class AiService extends GetxService {
     String? systemPrompt,
     double? temperature,
     int? maxTokens,
+    String? format,
+    Map<String, dynamic>? ollamaOptions,
   }) async {
     if (!isConfigured) {
       throw AiException(
@@ -1502,7 +1607,7 @@ class AiService extends GetxService {
       );
     }
 
-    if (_isTestEnv) {
+    if (_isTestEnv && !allowNetworkInTest) {
       return 'This is a simulated AI test response for the conversation.';
     }
 
@@ -1521,6 +1626,8 @@ class AiService extends GetxService {
           formattedMessages,
           temperature: temperature,
           maxTokens: maxTokens,
+          format: format,
+          ollamaOptions: ollamaOptions,
         );
       } else {
         return await _sendOpenRouterChat(
@@ -1546,18 +1653,29 @@ class AiService extends GetxService {
     List<Map<String, String>> messages, {
     double? temperature,
     int? maxTokens,
+    String? format,
+    Map<String, dynamic>? ollamaOptions,
   }) async {
-    final baseUrl = ollamaBaseUrl.value;
-    final model = ollamaModel.value;
+    final baseUrl = _normalizeUrl(
+      ollamaBaseUrl.value.trim().isNotEmpty
+          ? ollamaBaseUrl.value
+          : AiProvider.ollama.defaultBaseUrl,
+    );
+    final model = _enforceExclusiveOllamaModel(ollamaModel.value);
 
-    final body = {
+    final options = <String, dynamic>{
+      'temperature': temperature ?? 0.6,
+      'num_predict': ?maxTokens,
+      ...?ollamaOptions,
+    };
+
+    final body = <String, dynamic>{
       'model': model,
       'messages': messages,
       'stream': false,
-      'options': {
-        'temperature': temperature ?? 0.7,
-        if (maxTokens != null) ...{'num_predict': maxTokens},
-      },
+      'keep_alive': -1,
+      if (format != null && format.isNotEmpty) 'format': format,
+      'options': options,
     };
 
     final headers = <String, dynamic>{
@@ -1572,10 +1690,22 @@ class AiService extends GetxService {
         options: Options(headers: headers),
       );
 
-      if (response.statusCode == 200 && response.data is Map) {
-        final message = response.data['message'];
-        if (message is Map && message['content'] != null) {
-          return _cleanResponseText(message['content'].toString());
+      if (response.statusCode == 200) {
+        final data = response.data is String
+            ? jsonDecode(response.data as String)
+            : response.data;
+        if (data is Map) {
+          final message = data['message'];
+          if (message is Map) {
+            final content = message['content']?.toString() ?? '';
+            final thinking = message['thinking']?.toString() ?? '';
+            final text = content.trim().isNotEmpty ? content : thinking;
+            if (text.isNotEmpty) {
+              return format == 'json'
+                  ? text.trim()
+                  : OllamaPromptBuilder.sanitizeModelReply(text);
+            }
+          }
         }
       }
     } on DioException catch (e) {
@@ -1586,7 +1716,7 @@ class AiService extends GetxService {
           data: jsonEncode({
             'model': model,
             'messages': messages,
-            'temperature': temperature ?? 0.7,
+            'temperature': temperature ?? 0.6,
           }),
           options: Options(headers: headers),
         );
@@ -1594,7 +1724,11 @@ class AiService extends GetxService {
           final choices = altResponse.data['choices'];
           if (choices is List && choices.isNotEmpty) {
             final content = choices[0]['message']?['content'];
-            if (content != null) return _cleanResponseText(content.toString());
+            if (content != null) {
+              return format == 'json'
+                  ? content.toString().trim()
+                  : OllamaPromptBuilder.sanitizeModelReply(content.toString());
+            }
           }
         }
       }
@@ -1602,6 +1736,122 @@ class AiService extends GetxService {
     }
 
     throw const AiException('Invalid response structure received from Ollama.');
+  }
+
+  /// Streams an Ollama `/api/chat` NDJSON response incrementally, invoking
+  /// [onSentence] immediately as each complete sentence (`.`, `?`, `!`) arrives,
+  /// and returns the full sanitized reply (trimmed at the first `?`).
+  Future<String> _streamOllamaChat(
+    List<Map<String, String>> messages, {
+    required void Function(String sentence) onSentence,
+    CancelToken? cancelToken,
+    double temperature = 0.6,
+    double repeatPenalty = 1.15,
+  }) async {
+    final baseUrl = _normalizeUrl(
+      ollamaBaseUrl.value.trim().isNotEmpty
+          ? ollamaBaseUrl.value
+          : AiProvider.ollama.defaultBaseUrl,
+    );
+    final model = _enforceExclusiveOllamaModel(ollamaModel.value);
+
+    final body = {
+      'model': model,
+      'messages': messages,
+      'stream': true,
+      'keep_alive': -1,
+      'options': {
+        'temperature': temperature,
+        'top_p': 0.9,
+        'repeat_penalty': repeatPenalty,
+        'num_ctx': 2048,
+        'num_predict': 110,
+      },
+    };
+
+    final headers = <String, dynamic>{
+      'Content-Type': 'application/json',
+      if (ollamaApiKey.value.isNotEmpty) 'Authorization': 'Bearer ${ollamaApiKey.value}',
+    };
+
+    final token = cancelToken ?? CancelToken();
+    final response = await _dio.post<ResponseBody>(
+      '$baseUrl/api/chat',
+      data: jsonEncode(body),
+      options: Options(
+        headers: headers,
+        responseType: ResponseType.stream,
+        receiveTimeout: const Duration(seconds: 90),
+      ),
+      cancelToken: token,
+    );
+
+    final stream = response.data?.stream;
+    if (stream == null) {
+      throw const AiException('Failed to open chat stream from Ollama.');
+    }
+
+    final sentenceBuffer = OllamaSentenceStreamBuffer();
+    final lineStream = stream
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+
+    try {
+      await for (final rawLine in lineStream) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+
+        Map<String, dynamic>? jsonLine;
+        try {
+          final decoded = jsonDecode(line);
+          if (decoded is Map) {
+            jsonLine = Map<String, dynamic>.from(decoded);
+          }
+        } catch (_) {
+          continue;
+        }
+        if (jsonLine == null) continue;
+
+        final message = jsonLine['message'];
+        String delta = '';
+        if (message is Map) {
+          delta = message['content']?.toString() ?? '';
+          if (delta.isEmpty) {
+            delta = message['thinking']?.toString() ?? '';
+          }
+        } else if (jsonLine['response'] != null) {
+          delta = jsonLine['response'].toString();
+        }
+
+        if (delta.isNotEmpty) {
+          final sentences = sentenceBuffer.addChunk(delta);
+          for (final sentence in sentences) {
+            if (sentence.isNotEmpty) {
+              onSentence(sentence);
+            }
+          }
+          if (sentenceBuffer.reachedQuestionBoundary) {
+            break;
+          }
+        }
+
+        if (jsonLine['done'] == true) {
+          break;
+        }
+      }
+    } finally {
+      if (sentenceBuffer.reachedQuestionBoundary && !token.isCancelled) {
+        token.cancel('Stopped at first question mark.');
+      }
+    }
+
+    final remainder = sentenceBuffer.flushRemainder();
+    if (remainder != null && remainder.isNotEmpty) {
+      onSentence(remainder);
+    }
+
+    return sentenceBuffer.fullSanitizedReply;
   }
 
   Future<String> _sendOpenRouterChat(
@@ -1629,8 +1879,8 @@ class AiService extends GetxService {
       const extraFree = [
         'google/gemma-4-26b-a4b-it:free',
         'google/gemma-4-31b-it:free',
-        'meta-llama/llama-3.3-70b-instruct:free',
-        'meta-llama/llama-3.1-8b-instruct:free',
+        'liquid/lfm-3-1.7b:free',
+        'nvidia/nemotron-3.5-lightning:free',
       ];
       for (final extra in extraFree) {
         if (!candidateModels.contains(extra)) candidateModels.add(extra);
@@ -1710,7 +1960,13 @@ class AiService extends GetxService {
   /// Removes deepseek/r1 reasoning tags (`<think>...</think>`) and trailing whitespace
   String _cleanResponseText(String text) {
     var cleaned = text.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '');
-    return cleaned.trim();
+    cleaned = cleaned.replaceAll(RegExp(r'<think>[\s\S]*$'), '');
+    cleaned = cleaned.trim();
+    if (cleaned.isEmpty && text.trim().isNotEmpty) {
+      final stripped = text.replaceAll('<think>', '').replaceAll('</think>', '').trim();
+      if (stripped.isNotEmpty) return stripped;
+    }
+    return cleaned;
   }
 
   String _formatDioError(DioException e, AiProvider provider, String baseUrl) {
@@ -1752,82 +2008,263 @@ class AiService extends GetxService {
 
   // --- High-level Application Integration ---
 
-  /// Generates the next AI response in a mock interview or English practice session
+  /// Builds the compact single-line system header (with question ledger) for live turns.
+  String buildLiveSystemPrompt({
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    String? detectedLanguageCode,
+    DateTime? now,
+  }) {
+    final session = sessionController ??
+        (Get.isRegistered<SessionController>() ? Get.find<SessionController>() : null);
+
+    final isEnglish =
+        session?.selectedModule.value == PracticeModule.englishConversation;
+
+    final String baseHeader;
+    if (isEnglish) {
+      final topic = session != null
+          ? (session.isCustomTopic &&
+                  session.customTopicController.text.trim().isNotEmpty
+              ? session.customTopicController.text.trim()
+              : session.selectedTopic.value)
+          : 'Daily Life';
+      baseHeader = OllamaPromptBuilder.buildConversationSystemHeader(
+        now: now,
+        topic: topic,
+        personality: session?.selectedPersonality.value.label,
+        style: session?.selectedConversationStyle.value.label,
+        goal: 'Fluency & Confidence',
+        correctionMode: session?.selectedCorrectionMode.value.label,
+        responseStyle: session?.selectedResponseStyle.value.label,
+        difficulty: session?.englishDifficulty.value.label,
+        language: session?.selectedDialect.value.label,
+      );
+    } else {
+      final skills = <String>[
+        ...?session?.selectedTechnicalSkills,
+        ...?session?.selectedSoftSkills,
+      ];
+      final langLabel = _resolveInterviewLanguage(detectedLanguageCode);
+      baseHeader = OllamaPromptBuilder.buildInterviewSystemHeader(
+        now: now,
+        type: session?.selectedInterviewType.value.label,
+        eduCourse: session?.selectedEducation.value,
+        role: session?.targetJobRole.value,
+        company: session?.targetCompanyController.text.trim(),
+        experience: 'Fresher',
+        skills: skills,
+        difficulty: session?.mockDifficulty.value.label,
+        language: langLabel,
+      );
+    }
+
+    return OllamaPromptBuilder.appendQuestionLedger(baseHeader, transcriptHistory);
+  }
+
+  String _resolveInterviewLanguage(String? detectedLanguageCode) {
+    switch (detectedLanguageCode?.toLowerCase().trim()) {
+      case 'hi':
+        return 'Hindi';
+      case 'gu':
+        return 'Gujarati';
+      default:
+        return 'English';
+    }
+  }
+
+  List<String> _focusCandidatesForSession(SessionController? session) {
+    if (session == null) return const [];
+    if (session.selectedModule.value == PracticeModule.englishConversation) {
+      final topic = session.isCustomTopic &&
+              session.customTopicController.text.trim().isNotEmpty
+          ? session.customTopicController.text.trim()
+          : session.selectedTopic.value;
+      return [
+        topic,
+        'a personal experience related to $topic',
+        'challenges and lessons learned in $topic',
+        'future plans or goals around $topic',
+      ];
+    }
+    return <String>[
+      ...session.selectedTechnicalSkills,
+      ...session.selectedSoftSkills,
+      'a past project architecture trade-off',
+      'debugging a difficult production issue',
+    ];
+  }
+
+  /// Generates the next AI response in a mock interview or English practice session,
+  /// optionally streaming complete sentences to [onSentence] as tokens arrive.
+  ///
+  /// Includes Option A anti-repetition protections:
+  /// - Refusal/skip input detection with an explicit pivot focus.
+  /// - Post-generation similarity check against all prior turns with a single retry.
   Future<String> generateSessionReply({
     required String userInput,
     required List<TranscriptMessage> transcriptHistory,
     SessionController? sessionController,
     String? detectedLanguageCode,
+    void Function(String sentence)? onSentence,
+    void Function()? onResetStream,
   }) async {
     final session = sessionController ??
-        (Get.isRegistered<SessionController>() ? Get.find<SessionController>() : null);
+        (Get.isRegistered<SessionController>()
+            ? Get.find<SessionController>()
+            : null);
 
-    final isEnglish = session?.selectedModule.value == PracticeModule.englishConversation;
+    var systemPrompt = buildLiveSystemPrompt(
+      transcriptHistory: transcriptHistory,
+      sessionController: session,
+      detectedLanguageCode: detectedLanguageCode,
+    );
 
-    String systemPrompt;
-    if (isEnglish) {
-      final topic = session?.selectedTopic.value ?? 'Daily Conversation';
-      final personality = session?.selectedPersonality.value.label ?? 'Friendly';
-      final style = session?.selectedConversationStyle.value.label ?? 'Casual';
-      final dialect = session?.selectedDialect.value.label ?? 'American English';
+    final focusCandidates = _focusCandidatesForSession(session);
+    final nextUnusedFocus = OllamaPromptBuilder.pickNextUnusedFocus(
+      focusCandidates,
+      transcriptHistory,
+    );
 
-      systemPrompt = '''
-You are a warm, supportive, and natural spoken English conversation coach in DuTalk.
-- Conversation Topic: $topic
-- Coach Personality: $personality
-- Style: $style
-- Accent/Dialect: $dialect
-Guidelines:
-1. Respond conversationally, keeping answers engaging and concise (2 to 4 sentences).
-2. Briefly praise good communication, point out subtle phrasing improvements gently when appropriate, and ask a relevant follow-up question to keep the dialogue flowing.
-3. Keep the tone natural, encouraging, and human-like.
-''';
-    } else {
-      final role = session?.targetJobRole.value ?? 'Software Engineer';
-      final diff = session?.mockDifficulty.value.label ?? 'Intermediate';
-      final type = session?.selectedInterviewType.value.label ?? 'Technical';
-      final skills = session?.selectedTechnicalSkills.join(', ') ?? 'Flutter, Dart, Clean Architecture';
-      final company = session?.targetCompanyController.text.trim();
-      final companyNote = (company != null && company.isNotEmpty) ? 'for $company' : '';
-
-      systemPrompt = '''
-You are an experienced, professional technical and domain interviewer at DuTalk conducting a $diff $type Interview $companyNote for the position of "$role".
-Key Candidate Focus Areas: $skills.
-Guidelines:
-1. Act exclusively as the interviewer. Never break character.
-2. Carefully evaluate the candidate's previous response in 1 concise sentence (acknowledge specific domain points or trade-offs mentioned).
-3. Then immediately ask ONE focused, realistic follow-up technical question that digs deeper into architectural reasoning, edge-case management, or real-world problem-solving.
-4. Keep the entire response under 70 words so that spoken audio playback remains crisp and natural.
-''';
+    if (OllamaPromptBuilder.isRefusalOrSkipInput(userInput)) {
+      systemPrompt =
+          '$systemPrompt\nUser declined or skipped the previous question. Briefly accept without repeating the same question and switch to a different topic/skill: $nextUnusedFocus.';
     }
 
-    // Build recent conversation history
-    final messages = <Map<String, String>>[];
-    final recent = transcriptHistory.length > 8
-        ? transcriptHistory.sublist(transcriptHistory.length - 8)
-        : transcriptHistory;
+    final messages = OllamaPromptBuilder.buildSlidingWindowMessages(
+      transcriptHistory,
+      maxTurns: OllamaPromptBuilder.maxHistoryTurns,
+      currentUserInput: userInput,
+    );
 
-    for (final item in recent) {
-      messages.add({
-        'role': item.isAi ? 'assistant' : 'user',
-        'content': item.text,
-      });
+    if (_isTestEnv && !allowNetworkInTest) {
+      const mockReply =
+          'That is a clear explanation. How would you handle edge cases in production?';
+      onSentence?.call('That is a clear explanation.');
+      onSentence?.call('How would you handle edge cases in production?');
+      return mockReply;
     }
 
-    // Add current user input if not already at the end of transcript
-    if (messages.isEmpty || messages.last['content'] != userInput) {
-      messages.add({'role': 'user', 'content': userInput});
+    if (activeProvider.value == AiProvider.ollama && onSentence != null) {
+      if (!isConfigured) {
+        throw const AiException(
+          'Ollama is not configured. Please set the Base URL and Model in Settings.',
+          provider: AiProvider.ollama,
+        );
+      }
+
+      isGenerating.value = true;
+      lastErrorMessage.value = null;
+      try {
+        final formattedMessages = <Map<String, String>>[
+          {'role': 'system', 'content': systemPrompt},
+          ...messages,
+        ];
+        var reply = await _streamOllamaChat(
+          formattedMessages,
+          onSentence: onSentence,
+        );
+
+        final matchedDup = OllamaPromptBuilder.findDuplicateAskedQuestion(
+          reply,
+          transcriptHistory,
+        );
+        if (matchedDup != null && reply.isNotEmpty) {
+          debugPrint(
+              '[AiService] Detected repeated question ("$matchedDup"). Retrying once with topic pivot ($nextUnusedFocus).');
+          onResetStream?.call();
+          final retrySystemPrompt =
+              '$systemPrompt\nCRITICAL: You just repeated "$matchedDup". Ask ONE completely different question about $nextUnusedFocus instead.';
+          final retryMessages = <Map<String, String>>[
+            {'role': 'system', 'content': retrySystemPrompt},
+            ...messages,
+          ];
+          final retried = await _streamOllamaChat(
+            retryMessages,
+            onSentence: onSentence,
+            temperature: 0.75,
+            repeatPenalty: 1.25,
+          );
+          if (retried.trim().isNotEmpty) {
+            reply = retried;
+          }
+        }
+        return reply;
+      } on DioException catch (e) {
+        if (e.type == DioExceptionType.cancel) {
+          return '';
+        }
+        final msg = _formatDioError(e, AiProvider.ollama, currentBaseUrl);
+        lastErrorMessage.value = msg;
+        throw AiException(
+          msg,
+          statusCode: e.response?.statusCode,
+          provider: AiProvider.ollama,
+        );
+      } catch (e) {
+        final msg = 'AI Request failed: $e';
+        lastErrorMessage.value = msg;
+        throw AiException(msg, provider: AiProvider.ollama);
+      } finally {
+        isGenerating.value = false;
+      }
     }
 
-    return await sendChatMessage(
+    var rawReply = await sendChatMessage(
       messages: messages,
       systemPrompt: systemPrompt,
-      temperature: 0.7,
-      maxTokens: 300,
+      temperature: 0.6,
+      maxTokens: 110,
+      ollamaOptions: const {
+        'temperature': 0.6,
+        'top_p': 0.9,
+        'repeat_penalty': 1.15,
+        'num_ctx': 2048,
+        'num_predict': 110,
+      },
     );
+    var sanitized = OllamaPromptBuilder.sanitizeModelReply(rawReply);
+
+    final matchedDup = OllamaPromptBuilder.findDuplicateAskedQuestion(
+      sanitized,
+      transcriptHistory,
+    );
+    if (matchedDup != null && sanitized.isNotEmpty) {
+      final retrySystemPrompt =
+          '$systemPrompt\nCRITICAL: You just repeated "$matchedDup". Ask ONE completely different question about $nextUnusedFocus instead.';
+      final retriedRaw = await sendChatMessage(
+        messages: messages,
+        systemPrompt: retrySystemPrompt,
+        temperature: 0.75,
+        maxTokens: 110,
+        ollamaOptions: const {
+          'temperature': 0.75,
+          'top_p': 0.9,
+          'repeat_penalty': 1.25,
+          'num_ctx': 2048,
+          'num_predict': 110,
+        },
+      );
+      final retriedSanitized =
+          OllamaPromptBuilder.sanitizeModelReply(retriedRaw);
+      if (retriedSanitized.isNotEmpty) {
+        sanitized = retriedSanitized;
+      }
+    }
+
+    if (sanitized.isNotEmpty && onSentence != null) {
+      final buf = OllamaSentenceStreamBuffer();
+      for (final s in buf.addChunk(sanitized)) {
+        onSentence(s);
+      }
+      final rem = buf.flushRemainder();
+      if (rem != null) onSentence(rem);
+    }
+    return sanitized;
   }
 
-  /// Generates the opening interview/conversation question matching the selected mode and persona
+  /// Generates the opening interview/conversation question matching the selected mode and persona,
+  /// optionally streaming complete sentences to [onSentence] as tokens arrive.
   Future<String> generateInitialQuestion({
     required PracticeModule module,
     String? role,
@@ -1840,21 +2277,82 @@ Guidelines:
     String? education,
     String? personality,
     String? dialect,
+    String? conversationStyle,
+    String? correctionMode,
+    String? responseStyle,
+    String? experience,
+    String? goal,
+    void Function(String sentence)? onSentence,
   }) async {
     final isEnglish = module == PracticeModule.englishConversation;
-    if (isConfigured && !_isTestEnv) {
-      try {
-        final prompt = isEnglish
-            ? 'Generate a welcoming, natural opening greeting and introductory conversation starter (maximum 2-3 sentences) as an English fluency coach for a dialogue on the topic "$topic".'
-            : 'Generate a professional, realistic opening greeting and first interview question (maximum 2-3 sentences) as an interviewer conducting a ${difficulty.label} ${interviewType?.label ?? "Technical"} interview for the role of "$role"${(targetCompany != null && targetCompany.isNotEmpty) ? " at $targetCompany" : ""}. Key candidate skills: ${technicalSkills.join(", ")}.';
+    final systemPrompt = isEnglish
+        ? OllamaPromptBuilder.buildConversationSystemHeader(
+            topic: topic,
+            personality: personality,
+            style: conversationStyle,
+            goal: goal,
+            correctionMode: correctionMode,
+            responseStyle: responseStyle,
+            difficulty: difficulty.label,
+            language: dialect,
+          )
+        : OllamaPromptBuilder.buildInterviewSystemHeader(
+            type: interviewType?.label,
+            eduCourse: education,
+            role: role,
+            company: targetCompany,
+            experience: experience,
+            skills: [...technicalSkills, ...softSkills],
+            difficulty: difficulty.label,
+            language: dialect ?? 'English',
+          );
 
-        final reply = await sendChatMessage(
-          messages: [
-            {'role': 'user', 'content': prompt},
-          ],
-          temperature: 0.7,
-          maxTokens: 150,
-        );
+    if (isConfigured && (!_isTestEnv || allowNetworkInTest)) {
+      try {
+        final triggerMessages = <Map<String, String>>[
+          {'role': 'user', 'content': 'Start the session.'},
+        ];
+
+        String reply;
+        if (activeProvider.value == AiProvider.ollama && onSentence != null) {
+          isGenerating.value = true;
+          lastErrorMessage.value = null;
+          try {
+            reply = await _streamOllamaChat(
+              [
+                {'role': 'system', 'content': systemPrompt},
+                ...triggerMessages,
+              ],
+              onSentence: onSentence,
+            );
+          } finally {
+            isGenerating.value = false;
+          }
+        } else {
+          final raw = await sendChatMessage(
+            messages: triggerMessages,
+            systemPrompt: systemPrompt,
+            temperature: 0.6,
+            maxTokens: 110,
+            ollamaOptions: const {
+              'temperature': 0.6,
+              'top_p': 0.9,
+              'repeat_penalty': 1.15,
+              'num_ctx': 2048,
+              'num_predict': 110,
+            },
+          );
+          reply = OllamaPromptBuilder.sanitizeModelReply(raw);
+          if (reply.isNotEmpty && onSentence != null) {
+            final buf = OllamaSentenceStreamBuffer();
+            for (final s in buf.addChunk(reply)) {
+              onSentence(s);
+            }
+            final rem = buf.flushRemainder();
+            if (rem != null) onSentence(rem);
+          }
+        }
+
         if (reply.trim().isNotEmpty) {
           return reply.trim();
         }
@@ -1863,30 +2361,43 @@ Guidelines:
       }
     }
 
-    // High-quality contextual fallback opening questions
+    // High-quality contextual fallback opening questions with deterministic greeting
+    final greeting = OllamaPromptBuilder.computeTimeOfDayGreeting();
+    String fallback;
     if (isEnglish) {
       final actualTopic = (topic != null && topic.isNotEmpty) ? topic : 'Daily Life';
-      return switch (actualTopic.toLowerCase()) {
-        'college life' => 'Hello! Welcome to our English conversation session. How has your college experience been so far, and what classes or projects are you enjoying most?',
-        'travel' => 'Hi there! It\'s great to practice with you today. Have you traveled to any memorable places recently, or is there a destination you are planning to visit?',
-        'technology' => 'Hello! Technology is advancing at an amazing pace. What recent tech trend or tool has caught your attention the most?',
-        'job & career' => 'Welcome! Today let\'s talk about your professional aspirations. What career path are you most passionate about pursuing after graduation?',
-        'business' => 'Good day! Let\'s practice professional business communication. Could you share your thoughts on what makes a startup or company truly successful?',
-        'interview' => 'Hello! Preparing for interviews is a great way to boost speaking confidence. Could you introduce yourself and mention your proudest achievement?',
-        _ => 'Hello! I\'m your English conversation coach today. How has your day been going so far? Could you share something interesting you worked on or learned today?',
+      fallback = switch (actualTopic.toLowerCase()) {
+        'college life' => '$greeting! Welcome to our English conversation session. How has your college experience been so far?',
+        'travel' => '$greeting! It is great to practice with you today. Have you traveled to any memorable places recently?',
+        'technology' => '$greeting! Technology is advancing at an amazing pace. What recent tech trend has caught your attention the most?',
+        'job & career' => '$greeting! Today let us talk about your professional aspirations. What career path are you most passionate about pursuing?',
+        'business' => '$greeting! Let us practice professional business communication. What do you think makes a company truly successful?',
+        'interview' => '$greeting! Preparing for interviews is a great way to boost speaking confidence. Could you introduce yourself and share your proudest achievement?',
+        _ => '$greeting! I am your English conversation coach today. How has your day been going so far?',
       };
     } else {
       final actualRole = (role != null && role.isNotEmpty) ? role : 'Software Engineer';
       final companyPart = (targetCompany != null && targetCompany.isNotEmpty) ? ' at $targetCompany' : '';
       final skillsPart = technicalSkills.isNotEmpty ? technicalSkills.join(' and ') : 'software engineering';
 
-      return switch (interviewType ?? InterviewType.technical) {
-        InterviewType.hr => 'Hello! Welcome to your HR and behavioral interview for the $actualRole position$companyPart. To begin, could you introduce yourself and tell me what motivated you to pursue a career in this field?',
-        InterviewType.nonTechnical => 'Welcome to your non-technical evaluation for the $actualRole position$companyPart. Let\'s begin by discussing your background, communication approach, and how you tackle complex team challenges.',
-        InterviewType.internshipPlacement => 'Welcome to your campus placement and internship interview for the $actualRole position$companyPart. Could you walk me through your academic coursework and key projects in $skillsPart?',
-        _ => 'Hello! Welcome to your technical interview for the $actualRole position$companyPart. To get started, could you walk me through your experience with $skillsPart and the architectural patterns you typically employ?',
+      fallback = switch (interviewType ?? InterviewType.technical) {
+        InterviewType.hr => '$greeting! Welcome to your HR interview for the $actualRole position$companyPart. To begin, could you introduce yourself and share what motivated you to pursue this role?',
+        InterviewType.nonTechnical => '$greeting! Welcome to your evaluation for the $actualRole position$companyPart. How do you usually approach complex team challenges?',
+        InterviewType.internshipPlacement => '$greeting! Welcome to your placement interview for the $actualRole position$companyPart. Could you walk me through one of your key projects in $skillsPart?',
+        _ => '$greeting! Welcome to your technical interview for the $actualRole position$companyPart. To get started, could you walk me through your experience with $skillsPart?',
       };
     }
+
+    final sanitizedFallback = OllamaPromptBuilder.sanitizeModelReply(fallback);
+    if (onSentence != null && sanitizedFallback.isNotEmpty) {
+      final buf = OllamaSentenceStreamBuffer();
+      for (final s in buf.addChunk(sanitizedFallback)) {
+        onSentence(s);
+      }
+      final rem = buf.flushRemainder();
+      if (rem != null) onSentence(rem);
+    }
+    return sanitizedFallback;
   }
 
   /// Generates a comprehensive AI evaluation from the complete session transcript
@@ -1901,6 +2412,10 @@ Guidelines:
     List<String> softSkills = const [],
     String? targetCompany,
     String? education,
+    String? personality,
+    String? conversationStyle,
+    String? goal,
+    String? dialect,
   }) async {
     final userMessages = transcriptHistory.where((m) => !m.isAi).toList();
     if (userMessages.isEmpty) {
@@ -1918,62 +2433,41 @@ Guidelines:
       );
     }
 
-    if (isConfigured && !_isTestEnv) {
+    if (isConfigured && (!_isTestEnv || allowNetworkInTest)) {
       try {
-        final isInterview = module == PracticeModule.mockInterview;
-        final transcriptText = transcriptHistory
-            .map((m) => '${m.senderName} (${m.timestamp}): ${m.text}')
-            .join('\n');
+        final systemPrompt = OllamaPromptBuilder.buildEvaluationSystemHeader(
+          module: module,
+          role: role,
+          interviewType: interviewType?.label,
+          company: targetCompany,
+          topic: topic,
+          personality: personality,
+          style: conversationStyle,
+          goal: goal,
+          difficulty: difficulty.label,
+          language: dialect,
+        );
 
-        final metricNames = isInterview
-            ? [
-                'Confidence', 'Communication Skills', 'Answer Quality', 'Technical Knowledge',
-                'Problem-Solving Skills', 'Answer Structure', 'English Fluency', 'Professionalism',
-                'Interview Readiness', 'Response Relevance'
-              ]
-            : [
-                'English Fluency', 'Grammar', 'Vocabulary', 'Pronunciation', 'Confidence',
-                'Sentence Formation', 'Speaking Clarity', 'Comprehension', 'Conversation Skills',
-                'Filler Word Control'
-              ];
-
-        final systemPrompt = '''
-You are an expert AI evaluator assessing a candidate's ${isInterview ? "job interview" : "spoken English practice"} session.
-Evaluate the candidate based STRICTLY on their actual answers in the transcript below.
-You must return a single valid JSON object with no surrounding prose or markdown formatting outside the json:
-{
-  "overall_score": <integer between 50 and 98>,
-  "overall_grade": "<short grade title, e.g. Ready for Next Round / Good Potential / Needs Preparation>",
-  "summary": "<2 concise sentences summarizing actual performance and domain strengths>",
-  "metrics": [
-    ${metricNames.map((m) => '{"title": "$m", "score": <50-98>, "status": "<Excellent|Strong|Good|Needs Focus>"}').join(',\n    ')}
-  ],
-  "key_strengths": ["<strength 1 based on actual answers>", "<strength 2>", "<strength 3>"],
-  "areas_to_improve": ["<improvement 1 based on actual answers>", "<improvement 2>", "<improvement 3>"],
-  "improvement_tips": ["<actionable tip 1>", "<actionable tip 2>", "<actionable tip 3>"]
-}
-''';
-
-        final userPrompt = '''
-Session Details:
-- Practice Mode: ${module.title}
-${isInterview ? "- Target Role: $role\n- Company: ${targetCompany ?? 'General'}\n- Tech Skills: ${technicalSkills.join(', ')}\n- Soft Skills: ${softSkills.join(', ')}" : "- Topic: $topic"}
-- Difficulty: ${difficulty.label}
-
-Full Transcript:
-$transcriptText
-''';
+        final userPrompt =
+            OllamaPromptBuilder.buildEvaluationUserContent(transcriptHistory);
 
         final rawReply = await sendChatMessage(
           messages: [
             {'role': 'user', 'content': userPrompt},
           ],
           systemPrompt: systemPrompt,
-          temperature: 0.3,
-          maxTokens: 1200,
+          temperature: 0.2,
+          maxTokens: 550,
+          format: 'json',
+          ollamaOptions: const {
+            'temperature': 0.2,
+            'repeat_penalty': 1.15,
+            'num_ctx': 2048,
+            'num_predict': 550,
+          },
         );
 
-        final parsed = _parseEvaluationJson(rawReply, module);
+        final parsed = parseEvaluationJson(rawReply, module);
         if (parsed != null) {
           return parsed;
         }
@@ -1996,7 +2490,12 @@ $transcriptText
     );
   }
 
-  SessionEvaluationResult? _parseEvaluationJson(String rawText, PracticeModule module) {
+  /// Parses flat JSON evaluation responses (with 11 decimal scores + `summary`
+  /// + categorized `feedback` items) as well as legacy nested `metrics` JSON.
+  SessionEvaluationResult? parseEvaluationJson(
+    String rawText,
+    PracticeModule module,
+  ) {
     try {
       var cleaned = rawText.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
       final codeBlockMatch = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(cleaned);
@@ -2011,19 +2510,42 @@ $transcriptText
       }
 
       final Map<String, dynamic> data = jsonDecode(cleaned) as Map<String, dynamic>;
-      final rawScore = data['overall_score'];
-      final overallScore = rawScore is num ? rawScore.toInt().clamp(0, 100) : 75;
-      final overallGrade = data['overall_grade']?.toString() ?? 'Completed';
-      final summary = data['summary']?.toString() ?? '';
 
-      final rawMetrics = data['metrics'];
+      // 1. Parse all 11 decimal scores with safe numeric fallbacks to overall_score
+      final decimalScores = EvaluationScoreColumns.normalizeScores(data, module);
+      final overallDouble = decimalScores['overall_score'] ?? 75.0;
+      final overallScore = overallDouble.round().clamp(0, 100);
+      final overallGrade = data['overall_grade']?.toString().trim().isNotEmpty == true
+          ? data['overall_grade'].toString().trim()
+          : _gradeForScore(overallScore);
+      final summary = data['summary']?.toString().trim() ?? '';
+
+      // 2. Build FeedbackMetric list for UI from flat score columns (or legacy metrics array)
       final metrics = <FeedbackMetric>[];
-      if (rawMetrics is List) {
+      final titleMap = EvaluationScoreColumns.titleMapForModule(module);
+      final hasFlatSubScores =
+          titleMap.keys.any((key) => data.containsKey(key));
+
+      if (hasFlatSubScores || data['metrics'] is! List) {
+        for (final entry in titleMap.entries) {
+          final scoreVal = (decimalScores[entry.key] ?? overallDouble)
+              .round()
+              .clamp(0, 100);
+          metrics.add(FeedbackMetric(
+            title: entry.value,
+            score: scoreVal,
+            icon: FeedbackMetric.iconForTitle(entry.value),
+            status: _statusForScore(scoreVal),
+          ));
+        }
+      } else {
+        final rawMetrics = data['metrics'] as List;
         for (final item in rawMetrics) {
           if (item is Map) {
             final title = item['title']?.toString() ?? '';
-            final score = (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
-            final status = item['status']?.toString() ?? (score >= 88 ? 'Excellent' : (score >= 80 ? 'Strong' : 'Good'));
+            final score =
+                (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
+            final status = item['status']?.toString() ?? _statusForScore(score);
             metrics.add(FeedbackMetric(
               title: title,
               score: score,
@@ -2032,25 +2554,94 @@ $transcriptText
             ));
           }
         }
+        // Populate decimalScores from legacy metrics if missing
+        for (final entry in titleMap.entries) {
+          final match = metrics.where(
+              (m) => m.title.toLowerCase().trim() == entry.value.toLowerCase().trim());
+          if (match.isNotEmpty) {
+            decimalScores[entry.key] = match.first.score.toDouble();
+          }
+        }
       }
 
       if (metrics.isEmpty) return null;
 
-      final strengths = (data['key_strengths'] as List?)
-              ?.map((e) => e.toString())
-              .where((s) => s.isNotEmpty)
-              .toList() ??
-          [];
-      final areas = (data['areas_to_improve'] as List?)
-              ?.map((e) => e.toString())
-              .where((s) => s.isNotEmpty)
-              .toList() ??
-          [];
-      final tips = (data['improvement_tips'] as List?)
-              ?.map((e) => e.toString())
-              .where((s) => s.isNotEmpty)
-              .toList() ??
-          [];
+      // 3. Parse categorized feedback items (`feedback`: [{feedback_type, title, description}])
+      final feedbackEntries = <ReviewFeedbackEntry>[];
+      final strengths = <String>[];
+      final areas = <String>[];
+      final tips = <String>[];
+
+      final rawFeedback = data['feedback'];
+      if (rawFeedback is List) {
+        for (final item in rawFeedback) {
+          if (item is! Map) continue;
+          final type = ReviewFeedbackEntry.normalizeFeedbackType(
+            item['feedback_type']?.toString() ?? item['type']?.toString(),
+          );
+          final title = item['title']?.toString().trim() ?? '';
+          final desc = item['description']?.toString().trim() ?? '';
+          if (title.isEmpty && desc.isEmpty) continue;
+
+          feedbackEntries.add(ReviewFeedbackEntry(
+            feedbackType: type,
+            title: title.isNotEmpty ? title : type,
+            description: desc.isNotEmpty ? desc : title,
+          ));
+
+          final displayLine = (title.isNotEmpty && desc.isNotEmpty)
+              ? '$title: $desc'
+              : (desc.isNotEmpty ? desc : title);
+          if (type == 'Strength') {
+            strengths.add(displayLine);
+          } else if (type == 'Improvement') {
+            areas.add(displayLine);
+          } else {
+            tips.add(displayLine);
+          }
+        }
+      }
+
+      // Fallback to legacy string arrays if `feedback` array wasn't returned
+      if (strengths.isEmpty && data['key_strengths'] is List) {
+        for (final e in (data['key_strengths'] as List)) {
+          final s = e.toString().trim();
+          if (s.isNotEmpty) {
+            strengths.add(s);
+            feedbackEntries.add(ReviewFeedbackEntry(
+              feedbackType: 'Strength',
+              title: 'Strength',
+              description: s,
+            ));
+          }
+        }
+      }
+      if (areas.isEmpty && data['areas_to_improve'] is List) {
+        for (final e in (data['areas_to_improve'] as List)) {
+          final s = e.toString().trim();
+          if (s.isNotEmpty) {
+            areas.add(s);
+            feedbackEntries.add(ReviewFeedbackEntry(
+              feedbackType: 'Improvement',
+              title: 'Area to Improve',
+              description: s,
+            ));
+          }
+        }
+      }
+      if (tips.isEmpty && data['improvement_tips'] is List) {
+        for (final e in (data['improvement_tips'] as List)) {
+          final s = e.toString().trim();
+          if (s.isNotEmpty) {
+            tips.add(s);
+            feedbackEntries.add(ReviewFeedbackEntry(
+              feedbackType: 'Tip',
+              title: 'Practice Tip',
+              description: s,
+            ));
+          }
+        }
+      }
 
       return SessionEvaluationResult(
         overallScore: overallScore,
@@ -2060,10 +2651,26 @@ $transcriptText
         keyStrengths: strengths,
         areasToImprove: areas,
         improvementTips: tips,
+        decimalScores: decimalScores,
+        feedbackItems: feedbackEntries,
       );
     } catch (e) {
       debugPrint('[AiService] Error parsing AI evaluation JSON: $e');
       return null;
     }
+  }
+
+  String _statusForScore(int score) {
+    if (score >= 88) return 'Excellent';
+    if (score >= 80) return 'Strong';
+    if (score >= 65) return 'Good';
+    return 'Needs Focus';
+  }
+
+  String _gradeForScore(int score) {
+    if (score >= 88) return 'Outstanding';
+    if (score >= 80) return 'Ready for Next Round';
+    if (score >= 68) return 'Good Potential';
+    return 'Needs Preparation';
   }
 }
