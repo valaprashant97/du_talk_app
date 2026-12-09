@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io' show Platform, Process;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import '../core/utils/karaoke_word_mapper.dart';
 import '../core/utils/tts_text_cleaner.dart';
 import '../data/enums/practice_enums.dart';
 
@@ -20,6 +22,7 @@ class TtsSpeechPreprocessor {
 
 class _QueuedUtterance {
   final String speechText;
+  final String displayText;
   final String? utteranceId;
   final CoachVoiceGender? gender;
   final double? volume;
@@ -27,6 +30,7 @@ class _QueuedUtterance {
 
   const _QueuedUtterance({
     required this.speechText,
+    required this.displayText,
     this.utteranceId,
     this.gender,
     this.volume,
@@ -173,14 +177,25 @@ class _LinuxSpeechEngine {
 class TtsService extends GetxService {
   static TtsService get to => Get.find<TtsService>();
 
+  static const MethodChannel _windowsTtsChannel =
+      MethodChannel('du_talk/windows_tts');
+
   final FlutterTts _flutterTts = FlutterTts();
   final _LinuxSpeechEngine _linuxSpeechEngine = _LinuxSpeechEngine();
   GetStorage? _storage;
   final Map<String, dynamic> _inMemoryStorage = {};
+  bool _useWindowsNativeChannel = false;
 
   final RxBool isPlaying = false.obs;
   final RxBool isPaused = false.obs;
   final RxnString currentlySpeakingId = RxnString();
+
+  // Real-time karaoke word-highlighting state
+  final RxInt currentWordIndex = (-1).obs;
+  final RxString activeSpokenDisplayText = ''.obs;
+  final RxnString activeProgressUtteranceId = RxnString();
+  final RxBool isUtteranceCompleted = false.obs;
+  KaraokeWordMapper? _activeWordMapper;
 
   final Rx<CoachVoiceGender> selectedVoiceGender = CoachVoiceGender.male.obs;
   final RxDouble voiceVolume = 0.80.obs;
@@ -307,10 +322,24 @@ class TtsService extends GetxService {
     }
     _loadSettings();
     if (!_isTestEnv && (!Platform.isLinux)) {
+      if (Platform.isWindows) {
+        _useWindowsNativeChannel = true;
+        _windowsTtsChannel.setMethodCallHandler(_handleWindowsTtsCallback);
+      }
       _flutterTts.setStartHandler(() {
         isPlaying.value = true;
         isPaused.value = false;
       });
+      _flutterTts.setProgressHandler(
+        (String text, int start, int end, String word) {
+          _handleSpeechProgress(
+            text: text,
+            start: start,
+            end: end,
+            word: word,
+          );
+        },
+      );
       _flutterTts.setCompletionHandler(() {
         _completeActiveUtterance(naturalCompletion: true);
       });
@@ -370,6 +399,83 @@ class TtsService extends GetxService {
     } catch (e) {
       debugPrint('[TtsService] Error saving settings to storage: $e');
     }
+  }
+
+  Future<void> _handleWindowsTtsCallback(MethodCall call) async {
+    switch (call.method) {
+      case 'onStart':
+        isPlaying.value = true;
+        isPaused.value = false;
+        break;
+      case 'onPause':
+        isPaused.value = true;
+        break;
+      case 'onContinue':
+        isPaused.value = false;
+        break;
+      case 'onProgress':
+        final args = call.arguments;
+        if (args is Map) {
+          final text = args['text']?.toString() ?? '';
+          final start = (args['start'] as num?)?.toInt() ?? 0;
+          final end = (args['end'] as num?)?.toInt() ?? 0;
+          final word = args['word']?.toString() ?? '';
+          _handleSpeechProgress(
+            text: text,
+            start: start,
+            end: end,
+            word: word,
+          );
+        }
+        break;
+      case 'onComplete':
+        _completeActiveUtterance(naturalCompletion: true);
+        break;
+      case 'onCancel':
+        _completeActiveUtterance(naturalCompletion: false);
+        break;
+      case 'onError':
+        debugPrint('[TtsService] Windows native TTS error: ${call.arguments}');
+        _completeActiveUtterance(naturalCompletion: false);
+        break;
+    }
+  }
+
+  void _handleSpeechProgress({
+    required String text,
+    required int start,
+    required int end,
+    required String word,
+  }) {
+    final mapper = _activeWordMapper;
+    if (mapper == null) return;
+    final nextIndex = mapper.resolveNextWordIndex(
+      currentWordIndex: currentWordIndex.value,
+      speechText: text,
+      start: start,
+      end: end,
+      word: word,
+    );
+    if (nextIndex != currentWordIndex.value) {
+      currentWordIndex.value = nextIndex;
+    }
+  }
+
+  /// Exposes speech progress handling for unit/widget tests simulating native callbacks.
+  @visibleForTesting
+  void handleSpeechProgressForTest({
+    required String text,
+    required int start,
+    required int end,
+    required String word,
+  }) {
+    _handleSpeechProgress(text: text, start: start, end: end, word: word);
+  }
+
+  /// Exposes utterance completion for unit/widget tests.
+  @visibleForTesting
+  void completeUtteranceForTest({bool naturalCompletion = true}) {
+    _completeActiveUtterance(naturalCompletion: naturalCompletion);
   }
 
   void _resetPlaybackState() {
@@ -665,6 +771,7 @@ class TtsService extends GetxService {
     _speechQueue.add(
       _QueuedUtterance(
         speechText: speechText,
+        displayText: sentence.trim(),
         utteranceId: utteranceId,
         gender: gender,
         volume: volume,
@@ -704,6 +811,7 @@ class TtsService extends GetxService {
 
         await _dispatchSpeak(
           speechText: next.speechText,
+          displayText: next.displayText,
           utteranceId: next.utteranceId,
           gender: next.gender,
           volume: next.volume,
@@ -726,6 +834,7 @@ class TtsService extends GetxService {
 
   Future<void> speak(
     String text, {
+    String? displayText,
     String? utteranceId,
     CoachVoiceGender? gender,
     double? volume,
@@ -751,6 +860,7 @@ class TtsService extends GetxService {
 
     await _dispatchSpeak(
       speechText: speechText,
+      displayText: displayText ?? cleanText,
       utteranceId: utteranceId,
       gender: gender,
       volume: volume,
@@ -761,6 +871,7 @@ class TtsService extends GetxService {
 
   Future<void> _dispatchSpeak({
     required String speechText,
+    required String displayText,
     required String? utteranceId,
     required CoachVoiceGender? gender,
     required double? volume,
@@ -772,6 +883,14 @@ class TtsService extends GetxService {
     final targetGender = gender ?? selectedVoiceGender.value;
     final effectiveVolume = isMuted.value ? 0.0 : (volume ?? voiceVolume.value);
     final effectiveSpeed = speed ?? speechSpeed.value;
+
+    final effectiveDisplayText =
+        displayText.trim().isNotEmpty ? displayText.trim() : speechText;
+    _activeWordMapper = KaraokeWordMapper(effectiveDisplayText);
+    activeSpokenDisplayText.value = effectiveDisplayText;
+    activeProgressUtteranceId.value = utteranceId;
+    currentWordIndex.value = -1;
+    isUtteranceCompleted.value = false;
 
     currentlySpeakingId.value = utteranceId;
     isPlaying.value = true;
@@ -810,16 +929,38 @@ class TtsService extends GetxService {
 
     try {
       final rate = _resolveSpeechRate(effectiveSpeed);
+      final voice = targetGender == CoachVoiceGender.male
+          ? _bestMaleVoice
+          : _bestFemaleVoice;
+      final targetLocale = voice?['locale'] ?? 'en-US';
+      final voiceName = voice?['name'];
+      final naturalPitch = _resolveNaturalPitch(voice, targetGender);
+
+      if (_useWindowsNativeChannel) {
+        try {
+          if (generation != _speechGeneration) return;
+          await _windowsTtsChannel.invokeMethod('speak', <String, dynamic>{
+            'text': speechText,
+            'voiceName': voiceName ?? '',
+            'locale': targetLocale,
+            'volume': effectiveVolume.clamp(0.0, 1.0),
+            'rate': rate,
+            'pitch': naturalPitch,
+          });
+          if (generation != _speechGeneration) {
+            await _windowsTtsChannel.invokeMethod('stop');
+          }
+          return;
+        } on MissingPluginException {
+          _useWindowsNativeChannel = false;
+        }
+      }
+
       if (generation != _speechGeneration) return;
       await _flutterTts.setSpeechRate(rate);
 
       if (generation != _speechGeneration) return;
       await _flutterTts.setVolume(effectiveVolume.clamp(0.0, 1.0));
-
-      final voice = targetGender == CoachVoiceGender.male
-          ? _bestMaleVoice
-          : _bestFemaleVoice;
-      final targetLocale = voice?['locale'] ?? 'en-US';
 
       try {
         if (generation != _speechGeneration) return;
@@ -828,7 +969,6 @@ class TtsService extends GetxService {
         debugPrint('[TtsService] setLanguage note: $e');
       }
 
-      final voiceName = voice?['name'];
       if (voiceName != null && voiceName.isNotEmpty) {
         try {
           final voiceMap = <String, String>{
@@ -846,7 +986,6 @@ class TtsService extends GetxService {
         }
       }
 
-      final naturalPitch = _resolveNaturalPitch(voice, targetGender);
       if (generation != _speechGeneration) return;
       await _flutterTts.setPitch(naturalPitch);
 
@@ -864,6 +1003,11 @@ class TtsService extends GetxService {
   }
 
   void _completeActiveUtterance({required bool naturalCompletion}) {
+    if (naturalCompletion && _activeWordMapper != null) {
+      currentWordIndex.value = _activeWordMapper!.wordCount;
+      isUtteranceCompleted.value = true;
+    }
+
     final completer = _activeUtteranceCompleter;
     _activeUtteranceCompleter = null;
     if (completer != null && !completer.isCompleted) {
@@ -920,6 +1064,13 @@ class TtsService extends GetxService {
 
     if (!kIsWeb && Platform.isLinux) {
       await _linuxSpeechEngine.stop();
+    }
+    if (_useWindowsNativeChannel) {
+      try {
+        await _windowsTtsChannel.invokeMethod('stop');
+      } catch (e) {
+        debugPrint('[TtsService] Windows native stop error: $e');
+      }
     }
     if (!_isTestEnv) {
       try {
