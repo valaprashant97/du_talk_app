@@ -66,26 +66,26 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
     if (isDark) {
       switch (level) {
         case 1:
-          return const Color(0xFF384358); // Subtle slate blue
+          return AppColors.heatmapDarkLevel1;
         case 2:
-          return const Color(0xFF5A6B88); // Medium slate blue
+          return AppColors.heatmapDarkLevel2;
         case 3:
-          return const Color(0xFF8E9EB8); // Bright slate
+          return AppColors.heatmapDarkLevel3;
         case 4:
         default:
-          return AppColors.primaryLight; // Color(0xFFD4D4D8) - Maximum intensity
+          return AppColors.primaryLight;
       }
     } else {
       switch (level) {
         case 1:
-          return const Color(0xFFCBD5E1); // Light slate
+          return AppColors.lightBorderHover;
         case 2:
-          return const Color(0xFF94A3B8); // Medium slate
+          return AppColors.lightTextMuted;
         case 3:
-          return const Color(0xFF475569); // Dark slate
+          return AppColors.lightTextSecondary;
         case 4:
         default:
-          return AppColors.primary; // Color(0xFF242936) - Maximum intensity
+          return AppColors.primary;
       }
     }
   }
@@ -435,10 +435,8 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(0xFF1E2433)
-                                        : AppColors.primaryDark,
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: AppColors.primaryDark,
+                                    borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                                     border: Border.all(
                                       color: isDark
                                           ? AppColors.darkBorder

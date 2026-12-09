@@ -3,6 +3,26 @@ import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
 import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 
+class SpeakingMetricsSummary {
+  final double wordsPerMinute;
+  final int fillerCount;
+  final int answerCount;
+  final double avgAnswerWords;
+  final int minAnswerWords;
+  final int maxAnswerWords;
+  final String weakestAnswer;
+
+  const SpeakingMetricsSummary({
+    required this.wordsPerMinute,
+    required this.fillerCount,
+    required this.answerCount,
+    required this.avgAnswerWords,
+    required this.minAnswerWords,
+    required this.maxAnswerWords,
+    required this.weakestAnswer,
+  });
+}
+
 class SessionEvaluationResult {
   final int overallScore;
   final String overallGrade;
@@ -11,6 +31,8 @@ class SessionEvaluationResult {
   final List<String> keyStrengths;
   final List<String> areasToImprove;
   final List<String> improvementTips;
+  final String? improvedSampleAnswer;
+  final List<String> nextSteps;
 
   const SessionEvaluationResult({
     required this.overallScore,
@@ -20,6 +42,8 @@ class SessionEvaluationResult {
     required this.keyStrengths,
     required this.areasToImprove,
     required this.improvementTips,
+    this.improvedSampleAnswer,
+    this.nextSteps = const [],
   });
 }
 
@@ -960,6 +984,139 @@ class TranscriptEvaluator {
       areasToImprove: areasToImprove,
       improvementTips: tips,
     );
+  }
+
+  /// Computes speaking metrics deterministically in code (WPM, filler count,
+  /// answer lengths, and weakest user answer) for prompt injection and scoring.
+  static SpeakingMetricsSummary computeSpeakingMetrics(
+    List<TranscriptMessage> transcriptHistory, {
+    Duration? sessionDuration,
+  }) {
+    final userMessages = transcriptHistory
+        .where((m) => !m.isAi && m.text.trim().isNotEmpty)
+        .toList();
+
+    if (userMessages.isEmpty) {
+      return const SpeakingMetricsSummary(
+        wordsPerMinute: 0,
+        fillerCount: 0,
+        answerCount: 0,
+        avgAnswerWords: 0,
+        minAnswerWords: 0,
+        maxAnswerWords: 0,
+        weakestAnswer: '',
+      );
+    }
+
+    int totalWords = 0;
+    int fillerCount = 0;
+    int minWords = 1 << 20;
+    int maxWords = 0;
+    String weakest = userMessages.first.text.trim();
+    int weakestScore = 1 << 20;
+
+    for (final msg in userMessages) {
+      final text = msg.text.trim();
+      final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      final count = words.length;
+      totalWords += count;
+      if (count < minWords) minWords = count;
+      if (count > maxWords) maxWords = count;
+
+      int msgFillers = 0;
+      for (final filler in _fillerWords) {
+        final hits = RegExp(
+          r'\b' + RegExp.escape(filler) + r'\b',
+          caseSensitive: false,
+        ).allMatches(text).length;
+        msgFillers += hits;
+      }
+      fillerCount += msgFillers;
+
+      // Identify the weakest answer (shortest + most fillers relative to length)
+      final qualityHeuristic = count - (msgFillers * 3);
+      if (qualityHeuristic < weakestScore) {
+        weakestScore = qualityHeuristic;
+        weakest = text;
+      }
+    }
+
+    // Estimate candidate speaking time (~55% of active session duration, min 15s)
+    final durationSecs = (sessionDuration != null && sessionDuration.inSeconds >= 10)
+        ? sessionDuration.inSeconds * 0.6
+        : math.max(20.0, userMessages.length * 15.0);
+    final wpm = durationSecs > 0 ? (totalWords / (durationSecs / 60.0)) : 0.0;
+
+    return SpeakingMetricsSummary(
+      wordsPerMinute: wpm,
+      fillerCount: fillerCount,
+      answerCount: userMessages.length,
+      avgAnswerWords: totalWords / userMessages.length,
+      minAnswerWords: minWords == (1 << 20) ? 0 : minWords,
+      maxAnswerWords: maxWords,
+      weakestAnswer: weakest,
+    );
+  }
+
+  /// Expands compact AI core scores into the 10 module-specific FeedbackMetric cards.
+  static List<FeedbackMetric> buildMetricsFromCoreScores({
+    required PracticeModule module,
+    required int overallScore,
+    required int communication,
+    required int fluency,
+    required int grammar,
+    required int confidence,
+    required int technicalRelevance,
+    required SpeakingMetricsSummary speakingMetrics,
+  }) {
+    String statusFor(int s) {
+      if (s >= 90) return 'Excellent';
+      if (s >= 75) return 'Strong';
+      if (s >= 60) return 'Good';
+      return 'Needs Improvement';
+    }
+
+    FeedbackMetric metric(String title, int rawScore) {
+      final score = rawScore.clamp(0, 100);
+      return FeedbackMetric(
+        title: title,
+        score: score,
+        icon: FeedbackMetric.iconForTitle(title),
+        status: statusFor(score),
+      );
+    }
+
+    final fillerPenalty = (speakingMetrics.fillerCount * 5).clamp(0, 40);
+    final fillerControl = (96 - fillerPenalty).clamp(45, 98);
+    final depthBonus = speakingMetrics.avgAnswerWords >= 15 ? 4 : -4;
+
+    if (module == PracticeModule.mockInterview) {
+      return [
+        metric('Confidence', confidence),
+        metric('Communication Skills', communication),
+        metric('Answer Quality', ((technicalRelevance + communication) / 2).round() + depthBonus),
+        metric('Technical Knowledge', technicalRelevance),
+        metric('Problem-Solving Skills', ((technicalRelevance + overallScore) / 2).round()),
+        metric('Answer Structure', ((communication + grammar) / 2).round()),
+        metric('English Fluency', fluency),
+        metric('Professionalism', ((communication + confidence) / 2).round()),
+        metric('Interview Readiness', overallScore),
+        metric('Response Relevance', technicalRelevance),
+      ];
+    }
+
+    return [
+      metric('English Fluency', fluency),
+      metric('Grammar', grammar),
+      metric('Vocabulary', ((communication + fluency) / 2).round()),
+      metric('Pronunciation', ((fluency + confidence) / 2).round()),
+      metric('Confidence', confidence),
+      metric('Sentence Formation', ((grammar + communication) / 2).round()),
+      metric('Speaking Clarity', ((fluency + communication) / 2).round()),
+      metric('Comprehension', technicalRelevance),
+      metric('Conversation Skills', communication),
+      metric('Filler Word Control', fillerControl),
+    ];
   }
 
   static List<FeedbackMetric> _emptyInterviewMetrics() {

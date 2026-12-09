@@ -136,7 +136,12 @@ class AppDatabaseService extends GetxService {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
 
-      if (messages != null && messages.isNotEmpty) {
+      if (messages != null) {
+        await txn.delete(
+          'transcript_messages',
+          where: 'session_id = ?',
+          whereArgs: [session.id],
+        );
         final now = DateTime.now().millisecondsSinceEpoch;
         int idx = 0;
         for (final msg in messages) {

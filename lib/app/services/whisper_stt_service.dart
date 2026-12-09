@@ -14,15 +14,33 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:whisper_ggml/whisper_ggml.dart';
+import '../core/constants/stt_constants.dart';
+import '../core/utils/audio_vad_analyzer.dart';
+import '../core/utils/transcript_validator.dart';
 import '../data/database/app_database.dart';
 
-/// Supported offline Whisper.cpp English models
+/// Supported offline Whisper.cpp English models mapped to Low / Medium / High quality.
 enum WhisperSttModel {
+  tinyEn(
+    id: 'tiny.en',
+    quality: VoiceRecognitionQuality.low,
+    label: 'Tiny (tiny.en)',
+    shortLabel: 'Tiny',
+    description:
+        'Fastest offline English transcription with minimal memory usage',
+    whisperModel: WhisperModel.tinyEn,
+    fileName: 'ggml-tiny.en.bin',
+    sizeLabel: '~75 MB',
+    minValidSizeBytes: 50 * 1024 * 1024,
+    downloadUrl:
+        'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin',
+  ),
   baseEn(
     id: 'base.en',
+    quality: VoiceRecognitionQuality.medium,
     label: 'Base (base.en)',
     shortLabel: 'Base',
-    description: 'Fastest offline English transcription with low memory usage',
+    description: 'Balanced speed and accuracy for offline English transcription',
     whisperModel: WhisperModel.baseEn,
     fileName: 'ggml-base.en.bin',
     sizeLabel: '~142 MB',
@@ -32,9 +50,11 @@ enum WhisperSttModel {
   ),
   smallEn(
     id: 'small.en',
+    quality: VoiceRecognitionQuality.high,
     label: 'Small (small.en)',
     shortLabel: 'Small',
-    description: 'Higher accuracy offline English transcription for complex speech',
+    description:
+        'Higher accuracy offline English transcription for complex speech',
     whisperModel: WhisperModel.smallEn,
     fileName: 'ggml-small.en.bin',
     sizeLabel: '~466 MB',
@@ -44,6 +64,7 @@ enum WhisperSttModel {
   );
 
   final String id;
+  final VoiceRecognitionQuality quality;
   final String label;
   final String shortLabel;
   final String description;
@@ -53,8 +74,11 @@ enum WhisperSttModel {
   final int minValidSizeBytes;
   final String downloadUrl;
 
+  String get qualityLabel => quality.label;
+
   const WhisperSttModel({
     required this.id,
+    required this.quality,
     required this.label,
     required this.shortLabel,
     required this.description,
@@ -111,6 +135,12 @@ enum SttState {
 class WhisperSttService extends GetxService {
   static WhisperSttService get to => Get.find<WhisperSttService>();
 
+  WhisperSttService({
+    AudioRecorder? customRecorder,
+    WhisperController? customWhisperController,
+  })  : _audioRecorderInstance = customRecorder,
+        _whisperControllerInstance = customWhisperController;
+
   WhisperController? _whisperControllerInstance;
   AudioRecorder? _audioRecorderInstance;
 
@@ -126,8 +156,7 @@ class WhisperSttService extends GetxService {
   // --- Observables ---
   final Rx<WhisperSttModel> selectedModel = WhisperSttModel.baseEn.obs;
   final RxMap<WhisperSttModel, bool> downloadedModels = <WhisperSttModel, bool>{
-    WhisperSttModel.baseEn: false,
-    WhisperSttModel.smallEn: false,
+    for (final m in WhisperSttModel.values) m: false,
   }.obs;
   final Rx<SttState> sttState = SttState.idle.obs;
   final RxBool isModelReady = false.obs;
@@ -136,12 +165,47 @@ class WhisperSttService extends GetxService {
   final RxDouble downloadProgress = 0.0.obs; // 0.0 to 1.0
   final RxString statusMessage = ''.obs;
   final RxnString errorMessage = RxnString();
+  final RxnString lastRejectionReason = RxnString();
   final RxString lastTranscribedText = ''.obs;
   final Rx<Duration> recordingDuration = Duration.zero.obs;
 
-  // Local file tracking
+  // Local capture, VAD, and job cancellation state
   String? _currentRecordingPath;
   Timer? _recordingTimer;
+  Timer? _silenceMonitorTimer;
+  LiveVadRecorderBuffer? _liveVadBuffer;
+  StreamSubscription<Uint8List>? _pcmStreamSubscription;
+  DateTime? _recordingStartedAt;
+  bool _isStreamRecording = false;
+  int _recordingGeneration = 0;
+  VadAudioMetrics? _lastVadMetrics;
+  VadConfig? _vadConfigOverride;
+  bool _expectLatinScriptNext = true;
+
+  /// Invoked when the microphone stays active continuously without any speech
+  /// for [SttConstants.silenceAutoStopMs] (default 9 seconds).
+  VoidCallback? onSilenceAutoStop;
+
+  /// Invoked in Auto Mode once real speech has been detected and followed by
+  /// [SttConstants.autoEndOfSpeechSilenceMs] of trailing silence.
+  VoidCallback? onSpeechEndDetected;
+
+  bool _autoEndOnSpeechSilence = false;
+
+  void setAutoEndOnSpeechSilence(bool enabled) {
+    _autoEndOnSpeechSilence = enabled;
+  }
+
+  VadAudioMetrics? get lastVadMetrics => _lastVadMetrics;
+
+  /// Sensitivity configuration resolved from Voice Recognition quality (Low/Medium/High)
+  /// or an explicit test override.
+  VadConfig get activeVadConfig =>
+      _vadConfigOverride ??
+      VadConfig.forRecognitionQuality(quality: selectedModel.value.quality);
+
+  set vadConfigOverride(VadConfig? config) => _vadConfigOverride = config;
+
   CancelToken? _downloadCancelToken;
   Completer<bool>? _modelCheckCompleter;
   WhisperSttModel? _checkedModel;
@@ -233,7 +297,7 @@ class WhisperSttService extends GetxService {
     }
   }
 
-  /// Switch between Whisper Base (base.en) and Small (small.en) models.
+  /// Switch between Whisper Tiny (tiny.en), Base (base.en), and Small (small.en) models.
   Future<bool> selectModel(WhisperSttModel model) async {
     if (sttState.value.isBusy) {
       errorMessage.value =
@@ -689,14 +753,39 @@ class WhisperSttService extends GetxService {
     }
   }
 
-  /// Start recording voice input (16 kHz mono WAV).
-  Future<bool> startRecording() async {
+  /// Sets script validation preference for the upcoming session transcription.
+  void configureScriptExpectation({required bool expectLatinScript}) {
+    _expectLatinScriptNext = expectLatinScript;
+  }
+
+  /// Cancels any in-flight STT inference so its result will be ignored cleanly.
+  void cancelActiveTranscription() {
+    _recordingGeneration++;
+    _cleanupCurrentRecording();
+    if (sttState.value == SttState.transcribing) {
+      sttState.value = SttState.idle;
+      errorMessage.value = null;
+      statusMessage.value = isModelReady.value
+          ? '${selectedModel.value.label} ready (Offline)'
+          : '${selectedModel.value.label} not downloaded';
+    }
+  }
+
+  /// Start recording voice input (16 kHz mono PCM16 stream with WAV fallback).
+  Future<bool> startRecording({bool? autoEndOnSilence}) async {
+    if (autoEndOnSilence != null) {
+      _autoEndOnSpeechSilence = autoEndOnSilence;
+    }
     if (sttState.value.isBusy) {
       errorMessage.value = sttState.value.isTranscribing
           ? 'Please wait, transcription is still in progress.'
           : 'Microphone is already recording.';
       return false;
     }
+
+    _recordingGeneration++;
+    _lastVadMetrics = null;
+    lastRejectionReason.value = null;
 
     final model = selectedModel.value;
     if (!isModelReady.value) {
@@ -719,22 +808,58 @@ class WhisperSttService extends GetxService {
       if (await _audioRecorder.isRecording()) {
         await _audioRecorder.stop();
       }
+      await _pcmStreamSubscription?.cancel();
+      _pcmStreamSubscription = null;
+      _liveVadBuffer?.clear();
+      _currentRecordingPath = null;
 
-      final tempDir = await getTemporaryDirectory();
-      await tempDir.create(recursive: true);
-      _currentRecordingPath = p.join(
-        tempDir.path,
-        'whisper_record_${DateTime.now().millisecondsSinceEpoch}.wav',
-      );
+      final liveBuffer = LiveVadRecorderBuffer(config: activeVadConfig);
+      _liveVadBuffer = liveBuffer;
+      _recordingStartedAt = DateTime.now();
 
-      await _audioRecorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.wav,
-          sampleRate: 16000,
-          numChannels: 1,
-        ),
-        path: _currentRecordingPath!,
-      );
+      bool startedStream = false;
+      try {
+        final pcmStream = await _audioRecorder.startStream(
+          const RecordConfig(
+            encoder: AudioEncoder.pcm16bits,
+            sampleRate: SttConstants.sampleRateHz,
+            numChannels: SttConstants.numChannels,
+            echoCancel: true,
+            noiseSuppress: true,
+            autoGain: true,
+          ),
+        );
+        _pcmStreamSubscription = pcmStream.listen(
+          liveBuffer.addChunk,
+          onError: (Object err) {
+            debugPrint('[WhisperSttService] PCM stream note: $err');
+          },
+        );
+        startedStream = true;
+      } catch (streamErr) {
+        debugPrint(
+          '[WhisperSttService] startStream fallback to WAV file: $streamErr',
+        );
+        _liveVadBuffer = null;
+        final tempDir = await getTemporaryDirectory();
+        await tempDir.create(recursive: true);
+        _currentRecordingPath = p.join(
+          tempDir.path,
+          'whisper_record_${DateTime.now().millisecondsSinceEpoch}.wav',
+        );
+        await _audioRecorder.start(
+          const RecordConfig(
+            encoder: AudioEncoder.wav,
+            sampleRate: SttConstants.sampleRateHz,
+            numChannels: SttConstants.numChannels,
+            echoCancel: true,
+            noiseSuppress: true,
+            autoGain: true,
+          ),
+          path: _currentRecordingPath!,
+        );
+      }
+      _isStreamRecording = startedStream;
 
       sttState.value = SttState.recording;
       errorMessage.value = null;
@@ -746,78 +871,205 @@ class WhisperSttService extends GetxService {
         recordingDuration.value += const Duration(seconds: 1);
       });
 
+      _silenceMonitorTimer?.cancel();
+      if (startedStream) {
+        _silenceMonitorTimer = Timer.periodic(
+          const Duration(milliseconds: 250),
+          (timer) {
+            if (sttState.value != SttState.recording ||
+                !_isStreamRecording ||
+                _liveVadBuffer == null) {
+              timer.cancel();
+              return;
+            }
+            if (_liveVadBuffer!.hasDetectedSpeech) {
+              if (_autoEndOnSpeechSilence &&
+                  _liveVadBuffer!.isEndOfSpeechDetected()) {
+                timer.cancel();
+                onSpeechEndDetected?.call();
+              }
+              return;
+            }
+            final start = _recordingStartedAt;
+            if (start != null &&
+                DateTime.now().difference(start).inMilliseconds >=
+                    SttConstants.silenceAutoStopMs) {
+              timer.cancel();
+              onSilenceAutoStop?.call();
+            }
+          },
+        );
+      }
+
       return true;
     } catch (e) {
       debugPrint('[WhisperSttService] startRecording error: $e');
       errorMessage.value = 'Failed to start recording: $e';
       sttState.value = SttState.error;
+      _liveVadBuffer?.clear();
+      _liveVadBuffer = null;
+      _isStreamRecording = false;
+      await _pcmStreamSubscription?.cancel();
+      _pcmStreamSubscription = null;
       _cleanupCurrentRecording();
       return false;
     }
   }
 
-  /// Stop recording and transcribe offline using the selected Whisper model.
+  /// Session-facing convenience wrapper allowing script expectation configuration.
+  Future<String?> stopAndTranscribeForSession({
+    bool expectLatinScript = true,
+  }) {
+    _expectLatinScriptNext = expectLatinScript;
+    return stopAndTranscribe();
+  }
+
+  /// Stops recording, runs Gate 1 (VAD + silence trimming) BEFORE Whisper,
+  /// transcribes speech with anti-hallucination parameters, and validates
+  /// the text through Gate 2 ([TranscriptValidator]).
   Future<String?> stopAndTranscribe() async {
     if (sttState.value != SttState.recording) return null;
 
-    _recordingTimer?.cancel();
-    String? audioPath;
+    final int generation = _recordingGeneration;
+    final model = selectedModel.value;
+    final startedAt = _recordingStartedAt;
+    final elapsedMs = startedAt != null
+        ? DateTime.now().difference(startedAt).inMilliseconds
+        : SttConstants.minTapDurationMs + 1;
 
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+    _silenceMonitorTimer?.cancel();
+    _silenceMonitorTimer = null;
+
+    final liveBuffer = _liveVadBuffer;
+    final wasStreamRecording = _isStreamRecording;
+    _liveVadBuffer = null;
+    _isStreamRecording = false;
+    _recordingStartedAt = null;
+
+    String? stoppedPath;
     try {
-      audioPath = await _audioRecorder.stop();
+      stoppedPath = await _audioRecorder.stop();
     } catch (e) {
       debugPrint('[WhisperSttService] Recorder stop error: $e');
     }
+    try {
+      await _pcmStreamSubscription?.cancel();
+    } catch (_) {}
+    _pcmStreamSubscription = null;
 
-    audioPath ??= _currentRecordingPath;
-    final model = selectedModel.value;
-    sttState.value = SttState.transcribing;
-    statusMessage.value = 'Transcribing offline with ${model.label}...';
-
-    if (audioPath == null || !File(audioPath).existsSync()) {
-      errorMessage.value = 'No audio recorded.';
-      sttState.value = SttState.error;
+    if (generation != _recordingGeneration) {
+      liveBuffer?.clear();
       _cleanupCurrentRecording();
       return null;
     }
 
-    final recordedFile = File(audioPath);
-    if (await recordedFile.length() < 1024) {
-      errorMessage.value = 'Audio clip was too short.';
+    // Accidental rapid tap (< 300 ms): silent discard without calling Whisper
+    if (elapsedMs < SttConstants.minTapDurationMs) {
+      liveBuffer?.clear();
+      _cleanupCurrentRecording();
+      _lastVadMetrics = const VadAudioMetrics.empty('rapid_tap_cancelled');
+      lastRejectionReason.value = 'rapid_tap_cancelled';
+      errorMessage.value = null;
+      sttState.value = SttState.idle;
+      statusMessage.value = '${model.label} ready (Offline)';
+      debugPrint('[WhisperSttService] Silent cancel: tap duration ${elapsedMs}ms');
+      return null;
+    }
+
+    // --- Gate 1: Voice Activity Detection & Silence Trimming ---
+    VadAnalysisResult vadResult;
+    if (wasStreamRecording && liveBuffer != null) {
+      vadResult = liveBuffer.finalizeAndAnalyze();
+    } else {
+      final rawWavPath = stoppedPath ?? _currentRecordingPath;
+      if (rawWavPath == null || !File(rawWavPath).existsSync()) {
+        _lastVadMetrics = const VadAudioMetrics.empty('no_audio_file');
+        lastRejectionReason.value = 'no_audio_file';
+        errorMessage.value = null;
+        sttState.value = SttState.idle;
+        statusMessage.value = '${model.label} ready (Offline)';
+        _cleanupCurrentRecording();
+        return null;
+      }
+      final rawBytes = await File(rawWavPath).readAsBytes();
+      final pcmSamples = AudioVadAnalyzer.extractPcm16FromWav(rawBytes);
+      vadResult = pcmSamples != null
+          ? AudioVadAnalyzer.analyzePcm16(pcmSamples, config: activeVadConfig)
+          : const VadAnalysisResult(metrics: VadAudioMetrics.empty('invalid_wav'));
+    }
+
+    _lastVadMetrics = vadResult.metrics;
+    if (!vadResult.hasSpeech || vadResult.trimmedWavBytes == null) {
+      final reason = vadResult.metrics.rejectionReason ?? 'vad_no_speech';
+      lastRejectionReason.value = reason;
+      errorMessage.value = null;
       sttState.value = SttState.idle;
       statusMessage.value = '${model.label} ready (Offline)';
       _cleanupCurrentRecording();
+      debugPrint(
+        '[WhisperSttService] Gate 1 discarded audio ($reason, voiced=${vadResult.metrics.speechDurationMs}ms, peak=${vadResult.metrics.peakRms.toStringAsFixed(4)}, floor=${vadResult.metrics.noiseFloorRms.toStringAsFixed(4)})',
+      );
       return null;
     }
 
+    // Write only trimmed speech audio to temp WAV for Whisper inference
+    String? trimmedWavPath;
     try {
+      final tempDir = await getTemporaryDirectory();
+      await tempDir.create(recursive: true);
+      trimmedWavPath = p.join(
+        tempDir.path,
+        'whisper_trimmed_${DateTime.now().millisecondsSinceEpoch}.wav',
+      );
+      await File(trimmedWavPath).writeAsBytes(
+        vadResult.trimmedWavBytes!,
+        flush: true,
+      );
+      // Clean original raw file if WAV fallback wrote a separate file
+      if (_currentRecordingPath != null && _currentRecordingPath != trimmedWavPath) {
+        _cleanupCurrentRecording();
+      }
+      _currentRecordingPath = trimmedWavPath;
+
+      if (generation != _recordingGeneration) {
+        _cleanupCurrentRecording();
+        return null;
+      }
+
+      sttState.value = SttState.transcribing;
+      statusMessage.value = 'Transcribing offline with ${model.label}...';
+
       if (_activeLoadedModel != null && _activeLoadedModel != model) {
         await _releaseNativeModel();
       }
       _activeLoadedModel = model;
 
       String transcription;
+      double? noSpeechProb;
+      double? avgLogProb;
+
       if (!kIsWeb && Platform.isWindows) {
         final modelPath = await getModelPath(model);
         final response = await _callWindowsWhisperNative({
           '@type': 'getTextFromWavFile',
-          'audio': audioPath,
+          'audio': trimmedWavPath,
           'model': modelPath,
           'is_translate': false,
           'threads': 4,
           'is_verbose': false,
           'language': 'en',
           'is_special_tokens': false,
-          'is_no_timestamps': true,
+          'is_no_timestamps': false,
           'n_processors': 1,
           'split_on_word': false,
           'no_fallback': false,
           'is_realtime': false,
           'diarize': false,
           'speed_up': false,
-          'initial_prompt':
-              'Hello, technical interview and English conversation practice. Please transcribe clearly in English.',
-          'no_context': false,
+          'no_context': true,
+          'max_context': 0,
           'suppress_non_speech_tokens': true,
           'keep_model_loaded': true,
         });
@@ -825,13 +1077,16 @@ class WhisperSttService extends GetxService {
           throw Exception(response['message']);
         }
         transcription = (response['text'] as String? ?? '').trim();
+        noSpeechProb = (response['no_speech_prob'] as num?)?.toDouble();
+        avgLogProb = (response['avg_logprob'] as num?)?.toDouble();
       } else {
         final result = await _whisperController.transcribe(
           model: model.whisperModel,
-          audioPath: audioPath,
+          audioPath: trimmedWavPath,
           lang: 'en',
-          initialPrompt:
-              'Hello, technical interview and English conversation practice. Please transcribe clearly in English.',
+          noContext: true,
+          maxContext: 0,
+          withSegments: true,
           keepModelLoaded: true,
           suppressNonSpeechTokens: true,
           splitOnWord: false,
@@ -841,35 +1096,85 @@ class WhisperSttService extends GetxService {
 
       _cleanupCurrentRecording();
 
-      if (transcription.isNotEmpty) {
-        lastTranscribedText.value = transcription;
+      if (generation != _recordingGeneration) {
+        return null;
+      }
+
+      // --- Gate 2: Hallucination & Confidence Transcript Validation ---
+      final validation = TranscriptValidator.validate(
+        transcription,
+        vadMetrics: vadResult.metrics,
+        noSpeechProb: noSpeechProb,
+        avgLogProb: avgLogProb,
+        expectLatinScript: _expectLatinScriptNext,
+      );
+
+      if (validation.isValid) {
+        lastRejectionReason.value = null;
+        lastTranscribedText.value = validation.cleanedText;
         sttState.value = SttState.success;
         errorMessage.value = null;
         statusMessage.value = '${model.label} ready (Offline)';
-        return transcription;
+        return validation.cleanedText;
       } else {
+        lastRejectionReason.value = validation.rejectionReason;
+        errorMessage.value = null;
         sttState.value = SttState.idle;
-        statusMessage.value = 'No speech detected (${model.shortLabel})';
+        statusMessage.value = '${model.label} ready (Offline)';
+        debugPrint(
+          '[WhisperSttService] Gate 2 rejected transcript (${validation.rejectionReason}): raw="$transcription"',
+        );
         return null;
       }
     } catch (e) {
       debugPrint('[WhisperSttService] Transcription error: $e');
+      _cleanupCurrentRecording();
+      if (generation != _recordingGeneration) {
+        return null;
+      }
       errorMessage.value = 'Offline transcription error: $e';
       sttState.value = SttState.error;
       statusMessage.value = '${model.label} transcription error';
-      _cleanupCurrentRecording();
       return null;
     }
   }
 
-  /// Cancel current recording without transcribing.
+  /// Validates [rawText] through [TranscriptValidator], returning sanitized
+  /// text or `null` when rejected.
+  static String? cleanAndValidateTranscript(
+    String rawText, {
+    VadAudioMetrics? vadMetrics,
+    bool expectLatinScript = true,
+  }) {
+    final result = TranscriptValidator.validate(
+      rawText,
+      vadMetrics: vadMetrics,
+      expectLatinScript: expectLatinScript,
+    );
+    return result.isValid ? result.cleanedText : null;
+  }
+
+  /// Cancel current recording or in-flight STT without submitting anything.
   Future<void> cancelRecording() async {
+    _recordingGeneration++;
     _recordingTimer?.cancel();
+    _recordingTimer = null;
+    _silenceMonitorTimer?.cancel();
+    _silenceMonitorTimer = null;
+    _liveVadBuffer?.clear();
+    _liveVadBuffer = null;
+    _isStreamRecording = false;
+    _recordingStartedAt = null;
     try {
       await _audioRecorder.stop();
     } catch (_) {}
+    try {
+      await _pcmStreamSubscription?.cancel();
+    } catch (_) {}
+    _pcmStreamSubscription = null;
     _cleanupCurrentRecording();
     sttState.value = SttState.idle;
+    errorMessage.value = null;
     recordingDuration.value = Duration.zero;
     statusMessage.value = isModelReady.value
         ? '${selectedModel.value.label} ready (Offline)'
@@ -892,8 +1197,14 @@ class WhisperSttService extends GetxService {
 
   @override
   void onClose() {
+    _recordingGeneration++;
     _recordingTimer?.cancel();
+    _silenceMonitorTimer?.cancel();
     _downloadCancelToken?.cancel();
+    _liveVadBuffer?.clear();
+    _liveVadBuffer = null;
+    unawaited(_pcmStreamSubscription?.cancel());
+    _pcmStreamSubscription = null;
     if (sttState.value.isRecording) {
       try {
         _audioRecorderInstance?.stop();

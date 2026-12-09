@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io'
     show
         Platform,
@@ -16,13 +17,17 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:path/path.dart' as p;
 import '../core/utils/secure_storage_util.dart';
+import '../core/utils/text_sanitizer.dart';
 import '../data/database/app_database.dart';
 import '../data/enums/ai_provider.dart';
 import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
+import '../modules/profile/controllers/profile_controller.dart';
 import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 import '../modules/session/controllers/session_controller.dart';
-import 'transcript_evaluator.dart' show SessionEvaluationResult;
+import 'prompt_templates.dart';
+import 'transcript_evaluator.dart'
+    show SessionEvaluationResult, SpeakingMetricsSummary, TranscriptEvaluator;
 
 /// Result returned from testing an AI Provider connection.
 class AiConnectionResult {
@@ -1410,6 +1415,30 @@ class AiService extends GetxService {
     return [];
   }
 
+  /// Builds the ordered OpenRouter model fallback list.
+  /// For `:free` models, a 429 or transient error rotates through [PromptTemplates.openRouterFreeFallbacks].
+  @visibleForTesting
+  List<String> buildOpenRouterCandidateModels(String primaryModel) {
+    final trimmed = primaryModel.trim();
+    final candidates = <String>[];
+    if (trimmed.isNotEmpty) {
+      candidates.add(trimmed);
+    }
+    if (trimmed.isEmpty || trimmed.contains(':free')) {
+      for (final fallback in PromptTemplates.openRouterFreeFallbacks) {
+        if (!candidates.contains(fallback)) {
+          candidates.add(fallback);
+        }
+      }
+      for (final rec in AiProvider.openRouter.recommendedModels) {
+        if (rec.contains(':free') && !candidates.contains(rec)) {
+          candidates.add(rec);
+        }
+      }
+    }
+    return candidates;
+  }
+
   /// Executes a real lightweight inference test with the chosen model.
   Future<ModelInferenceTestResult> testModelInference({
     required AiProvider provider,
@@ -1425,8 +1454,7 @@ class AiService extends GetxService {
     }
 
     final stopwatch = Stopwatch()..start();
-    const testPrompt =
-        'Hello! Reply with "DuTalk is ready." in 5 words or less.';
+    const testPrompt = PromptTemplates.connectionTestPrompt;
 
     try {
       final cleanUrl = _normalizeUrl(
@@ -1450,7 +1478,12 @@ class AiService extends GetxService {
             {'role': 'user', 'content': testPrompt},
           ],
           'stream': false,
-          'options': {'num_predict': 30, 'temperature': 0.1},
+          'keep_alive': PromptTemplates.ollamaKeepAlive,
+          'options': {
+            'num_predict': 30,
+            'num_ctx': PromptTemplates.ollamaNumCtx,
+            'temperature': 0.1,
+          },
         };
         final res = await _dio.post(
           '$cleanUrl/api/chat',
@@ -1473,14 +1506,18 @@ class AiService extends GetxService {
         }
 
         final normalized = cleanUrl.endsWith('/v1') ? cleanUrl : '$cleanUrl/v1';
+        final candidates = buildOpenRouterCandidateModels(cleanModel);
+        final totalAttempts = candidates.length > 1 ? candidates.length : 3;
 
-        const maxRetries = 2;
-        for (var attempt = 0; attempt <= maxRetries; attempt++) {
+        for (var attempt = 0; attempt < totalAttempts; attempt++) {
+          final modelForAttempt = candidates.length > 1
+              ? candidates[attempt]
+              : candidates.first;
           try {
             final res = await _dio.post(
               '$normalized/chat/completions',
               data: jsonEncode({
-                'model': cleanModel,
+                'model': modelForAttempt,
                 'messages': [
                   {'role': 'user', 'content': testPrompt},
                 ],
@@ -1508,10 +1545,12 @@ class AiService extends GetxService {
             }
           } on DioException catch (e) {
             final code = e.response?.statusCode;
-            if ((code == 429 || code == 502 || code == 503) &&
-                attempt < maxRetries) {
+            final canFailover = candidates.length > 1 &&
+                (code == 429 || code == 404 || code == 502 || code == 503 || code == 504);
+            final isRetryable = code == 429 || code == 502 || code == 503;
+            if ((canFailover || isRetryable) && attempt < totalAttempts - 1) {
               await Future.delayed(
-                Duration(milliseconds: 1500 * (attempt + 1)),
+                Duration(milliseconds: _isTestEnv ? 10 : 800 * (attempt + 1)),
               );
               continue;
             }
@@ -1521,7 +1560,10 @@ class AiService extends GetxService {
       }
       stopwatch.stop();
 
-      final cleaned = _cleanResponseText(responseText);
+      final cleaned = TextSanitizer.sanitize(
+        responseText,
+        enforceSentenceLimit: false,
+      );
       if (cleaned.isEmpty) {
         return ModelInferenceTestResult.failure(
           'Model "$cleanModel" returned an empty response. It might still be loading into memory.',
@@ -1549,6 +1591,9 @@ class AiService extends GetxService {
     String? systemPrompt,
     double? temperature,
     int? maxTokens,
+    List<String>? stop,
+    bool sanitizeOutput = true,
+    bool enforceSentenceLimit = true,
   }) async {
     if (!isConfigured) {
       throw AiException(
@@ -1576,37 +1621,54 @@ class AiService extends GetxService {
     lastErrorMessage.value = null;
 
     try {
-      final formattedMessages = <Map<String, String>>[];
-      if (systemPrompt != null && systemPrompt.trim().isNotEmpty) {
-        formattedMessages.add({
-          'role': 'system',
-          'content': systemPrompt.trim(),
-        });
-      }
-      formattedMessages.addAll(messages);
+      final formattedMessages = _prependSystemPrompt(messages, systemPrompt);
+      var rawResult = await _dispatchChatRequest(
+        formattedMessages,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        stop: stop,
+      );
 
-      final String result;
-      if (activeProvider.value == AiProvider.ollama) {
-        result = await _sendOllamaChat(
-          formattedMessages,
-          temperature: temperature,
-          maxTokens: maxTokens,
+      // Silent single retry if the model emitted unresolved template placeholders
+      if (sanitizeOutput && TextSanitizer.hasPlaceholderPattern(rawResult)) {
+        debugPrint(
+          '[AiService] Detected placeholder pattern in raw response; retrying once silently.',
         );
-      } else {
-        result = await _sendOpenRouterChat(
-          formattedMessages,
-          temperature: temperature,
-          maxTokens: maxTokens,
-        );
+        try {
+          final retryMessages = <Map<String, String>>[
+            ...formattedMessages,
+            {'role': 'assistant', 'content': rawResult},
+            {
+              'role': 'user',
+              'content': PromptTemplates.placeholderRetryInstruction,
+            },
+          ];
+          final retriedRaw = await _dispatchChatRequest(
+            retryMessages,
+            temperature: temperature,
+            maxTokens: maxTokens,
+            stop: stop,
+          );
+          if (retriedRaw.trim().isNotEmpty) {
+            rawResult = retriedRaw;
+          }
+        } catch (e) {
+          debugPrint('[AiService] Placeholder retry note: $e');
+        }
       }
 
-      final cleaned = _cleanResponseText(result);
+      final cleaned = sanitizeOutput
+          ? TextSanitizer.sanitize(
+              rawResult,
+              enforceSentenceLimit: enforceSentenceLimit,
+            )
+          : _cleanResponseText(rawResult);
       if (cleaned.isEmpty) {
         throw AiException('AI model "$model" returned an empty response.');
       }
       return cleaned;
     } on DioException catch (e) {
-      final msg = _formatDioError(e, activeProvider.value, currentBaseUrl);
+      final msg = await _formatDioErrorAsync(e, activeProvider.value, currentBaseUrl);
       lastErrorMessage.value = msg;
       throw AiException(
         msg,
@@ -1625,12 +1687,116 @@ class AiService extends GetxService {
     }
   }
 
+  /// Streams raw AI text deltas from Ollama or OpenRouter.
+  Stream<String> streamChatMessage({
+    required List<Map<String, String>> messages,
+    String? systemPrompt,
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) async* {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter is not configured. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+    if (messages.isEmpty) {
+      throw const AiException(
+        'No conversation messages provided for AI generation.',
+      );
+    }
+    final model = currentModel.trim();
+    if (model.isEmpty) {
+      throw const AiException(
+        'No AI model selected. Please select a model in Settings.',
+      );
+    }
+
+    isGenerating.value = true;
+    lastErrorMessage.value = null;
+
+    try {
+      final formattedMessages = _prependSystemPrompt(messages, systemPrompt);
+      final sourceStream = activeProvider.value == AiProvider.ollama
+          ? _streamOllamaChat(
+              formattedMessages,
+              temperature: temperature,
+              maxTokens: maxTokens,
+              stop: stop,
+            )
+          : _streamOpenRouterChat(
+              formattedMessages,
+              temperature: temperature,
+              maxTokens: maxTokens,
+              stop: stop,
+            );
+      await for (final chunk in sourceStream) {
+        yield chunk;
+      }
+    } on DioException catch (e) {
+      final msg = await _formatDioErrorAsync(e, activeProvider.value, currentBaseUrl);
+      lastErrorMessage.value = msg;
+      throw AiException(
+        msg,
+        statusCode: e.response?.statusCode,
+        provider: activeProvider.value,
+      );
+    } on AiException catch (e) {
+      lastErrorMessage.value = e.message;
+      rethrow;
+    } catch (e) {
+      final msg = 'AI Stream failed: $e';
+      lastErrorMessage.value = msg;
+      throw AiException(msg, provider: activeProvider.value);
+    } finally {
+      isGenerating.value = false;
+    }
+  }
+
+  List<Map<String, String>> _prependSystemPrompt(
+    List<Map<String, String>> messages,
+    String? systemPrompt,
+  ) {
+    final formatted = <Map<String, String>>[];
+    if (systemPrompt != null && systemPrompt.trim().isNotEmpty) {
+      formatted.add({'role': 'system', 'content': systemPrompt.trim()});
+    }
+    formatted.addAll(messages);
+    return formatted;
+  }
+
+  Future<String> _dispatchChatRequest(
+    List<Map<String, String>> formattedMessages, {
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) {
+    if (activeProvider.value == AiProvider.ollama) {
+      return _sendOllamaChat(
+        formattedMessages,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        stop: stop,
+      );
+    }
+    return _sendOpenRouterChat(
+      formattedMessages,
+      temperature: temperature,
+      maxTokens: maxTokens,
+      stop: stop,
+    );
+  }
+
   Future<String> _sendOllamaChat(
     List<Map<String, String>> messages, {
     double? temperature,
     int? maxTokens,
+    List<String>? stop,
   }) async {
-    final baseUrl = ollamaBaseUrl.value.trim();
+    final baseUrl = _normalizeUrl(ollamaBaseUrl.value);
     final model = ollamaModel.value.trim();
 
     if (baseUrl.isEmpty) {
@@ -1646,13 +1812,21 @@ class AiService extends GetxService {
       );
     }
 
+    final effectiveMaxTokens =
+        maxTokens ?? PromptTemplates.conversationMaxTokens;
+    final effectiveTemp =
+        temperature ?? PromptTemplates.conversationTemperature;
+
     final body = {
       'model': model,
       'messages': messages,
       'stream': false,
+      'keep_alive': PromptTemplates.ollamaKeepAlive,
       'options': {
-        'temperature': temperature ?? 0.7,
-        if (maxTokens != null) ...{'num_predict': maxTokens},
+        'temperature': effectiveTemp,
+        'num_predict': effectiveMaxTokens,
+        'num_ctx': PromptTemplates.ollamaNumCtx,
+        if (stop != null && stop.isNotEmpty) 'stop': stop,
       },
     };
 
@@ -1683,8 +1857,9 @@ class AiService extends GetxService {
           data: jsonEncode({
             'model': model,
             'messages': messages,
-            'temperature': temperature ?? 0.7,
-            'max_tokens': ?maxTokens,
+            'temperature': effectiveTemp,
+            'max_tokens': effectiveMaxTokens,
+            if (stop != null && stop.isNotEmpty) 'stop': stop,
           }),
           options: Options(headers: headers),
         );
@@ -1702,10 +1877,168 @@ class AiService extends GetxService {
     throw const AiException('Invalid response structure received from Ollama.');
   }
 
+  Stream<String> _streamOllamaChat(
+    List<Map<String, String>> messages, {
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) async* {
+    final baseUrl = _normalizeUrl(ollamaBaseUrl.value);
+    final model = ollamaModel.value.trim();
+
+    if (baseUrl.isEmpty) {
+      throw const AiException(
+        'Ollama Base URL is not configured. Please set the Base URL in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
+    if (model.isEmpty) {
+      throw const AiException(
+        'Ollama model is not selected. Please select an installed model in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
+
+    final effectiveMaxTokens =
+        maxTokens ?? PromptTemplates.conversationMaxTokens;
+    final effectiveTemp =
+        temperature ?? PromptTemplates.conversationTemperature;
+
+    final headers = <String, dynamic>{
+      'Content-Type': 'application/json',
+      if (ollamaApiKey.value.isNotEmpty)
+        'Authorization': 'Bearer ${ollamaApiKey.value}',
+    };
+
+    final body = {
+      'model': model,
+      'messages': messages,
+      'stream': true,
+      'keep_alive': PromptTemplates.ollamaKeepAlive,
+      'options': {
+        'temperature': effectiveTemp,
+        'num_predict': effectiveMaxTokens,
+        'num_ctx': PromptTemplates.ollamaNumCtx,
+        if (stop != null && stop.isNotEmpty) 'stop': stop,
+      },
+    };
+
+    try {
+      final response = await _dio.post<ResponseBody>(
+        '$baseUrl/api/chat',
+        data: jsonEncode(body),
+        options: Options(headers: headers, responseType: ResponseType.stream),
+      );
+
+      final stream = response.data?.stream;
+      if (stream == null) {
+        throw const AiException('Failed to open stream from Ollama.');
+      }
+
+      await for (final delta in _parseNdjsonOrSseStream(stream)) {
+        if (delta.isNotEmpty) yield delta;
+      }
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        final altResponse = await _dio.post<ResponseBody>(
+          '$baseUrl/v1/chat/completions',
+          data: jsonEncode({
+            'model': model,
+            'messages': messages,
+            'stream': true,
+            'temperature': effectiveTemp,
+            'max_tokens': effectiveMaxTokens,
+            if (stop != null && stop.isNotEmpty) 'stop': stop,
+          }),
+          options: Options(headers: headers, responseType: ResponseType.stream),
+        );
+        final altStream = altResponse.data?.stream;
+        if (altStream != null) {
+          await for (final delta in _parseNdjsonOrSseStream(altStream)) {
+            if (delta.isNotEmpty) yield delta;
+          }
+          return;
+        }
+      }
+      rethrow;
+    }
+  }
+
+  List<String> _buildOpenRouterAttemptModels(String primaryModel) {
+    final candidates = buildOpenRouterCandidateModels(primaryModel);
+    if (candidates.length > 1) {
+      // Give the final router fallback ('openrouter/free') one extra retry
+      // since each call can route to a different upstream provider.
+      return [...candidates, candidates.last];
+    }
+    return [candidates.first, candidates.first, candidates.first];
+  }
+
+  bool _isRetryableOpenRouterDioError(
+    DioException e, {
+    required bool hasFallbackModels,
+  }) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return true;
+      case DioExceptionType.badResponse:
+        final status = e.response?.statusCode;
+        if (status == 408 ||
+            status == 429 ||
+            status == 500 ||
+            status == 502 ||
+            status == 503 ||
+            status == 504) {
+          return true;
+        }
+        return hasFallbackModels && status == 404;
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.cancel:
+        return false;
+      default:
+        return true;
+    }
+  }
+
+  int _openRouterBackoffMs(int attempt, {String? retryAfterHeader}) {
+    if (_isTestEnv) return 10;
+    if (retryAfterHeader != null) {
+      final seconds = int.tryParse(retryAfterHeader.trim());
+      if (seconds != null && seconds > 0 && seconds <= 8) {
+        return seconds * 1000;
+      }
+    }
+    final shift = math.min(attempt, 4);
+    return math.min(6000, 400 * (1 << shift));
+  }
+
+  String _extractOpenRouterContent(dynamic rawContent) {
+    if (rawContent == null) return '';
+    if (rawContent is String) return rawContent;
+    if (rawContent is List) {
+      final buf = StringBuffer();
+      for (final part in rawContent) {
+        if (part is Map) {
+          final text = part['text'] ?? part['content'];
+          if (text != null) buf.write(text.toString());
+        } else if (part is String) {
+          buf.write(part);
+        }
+      }
+      return buf.toString();
+    }
+    return rawContent.toString();
+  }
+
   Future<String> _sendOpenRouterChat(
     List<Map<String, String>> messages, {
     double? temperature,
     int? maxTokens,
+    List<String>? stop,
   }) async {
     final baseUrl = openRouterBaseUrl.value;
     final primaryModel = openRouterModel.value.trim();
@@ -1730,18 +2063,29 @@ class AiService extends GetxService {
     final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
     final normalizedUrl = '$normalizedBase/chat/completions';
 
-    // Strictly send the user's chosen model. Never silently switch to fallbacks.
-    final body = {
-      'model': primaryModel,
-      'messages': messages,
-      'temperature': temperature ?? 0.7,
-      'max_tokens': maxTokens ?? 800,
-    };
-
-    const maxRetries = 2;
     DioException? lastDioError;
 
-    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+    final candidateModels = buildOpenRouterCandidateModels(primaryModel);
+    final attemptModels = _buildOpenRouterAttemptModels(primaryModel);
+
+    lastDioError = null;
+
+    for (var attempt = 0; attempt < attemptModels.length; attempt++) {
+      final activeModel = attemptModels[attempt];
+
+      final effectiveMaxTokens = math.max(
+        maxTokens ?? PromptTemplates.conversationMaxTokens,
+        1024,
+      );
+      final orStop = stop?.where((s) => s != '\n\n').toList();
+      final body = {
+        'model': activeModel,
+        'messages': messages,
+        'temperature': temperature ?? PromptTemplates.conversationTemperature,
+        'max_tokens': effectiveMaxTokens,
+        if (orStop != null && orStop.isNotEmpty) 'stop': orStop,
+      };
+
       try {
         final response = await _dio.post(
           normalizedUrl,
@@ -1758,36 +2102,46 @@ class AiService extends GetxService {
 
         if (response.statusCode == 200 && response.data is Map) {
           final choices = response.data['choices'];
-          if (choices is List && choices.isNotEmpty) {
-            final msg = choices[0]['message'];
-            if (msg is Map && msg['content'] != null) {
-              return _cleanResponseText(msg['content'].toString());
+          if (choices is List && choices.isNotEmpty && choices[0] is Map) {
+            final choice = choices[0] as Map;
+            final msg = choice['message'];
+            final rawContent = msg is Map
+                ? _extractOpenRouterContent(msg['content'])
+                : (choice['text']?.toString() ?? '');
+            final cleaned = _cleanResponseText(rawContent);
+            if (cleaned.isNotEmpty) {
+              return cleaned;
             }
           }
         }
-        throw const AiException(
-          'Invalid response structure received from OpenRouter.',
+        if (attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(attempt);
+          debugPrint(
+            '[AiService] OpenRouter returned empty content on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+        throw AiException(
+          'OpenRouter returned an empty response for "$activeModel". Please retry or select another model in Settings.',
+          provider: AiProvider.openRouter,
         );
       } on DioException catch (e) {
         lastDioError = e;
-        final statusCode = e.response?.statusCode;
-        final isRetryable =
-            statusCode == 429 ||
-            statusCode == 502 ||
-            statusCode == 503 ||
-            statusCode == 504;
+        final isRetryable = _isRetryableOpenRouterDioError(
+          e,
+          hasFallbackModels: candidateModels.length > 1,
+        );
 
-        if (isRetryable && attempt < maxRetries) {
-          int delayMs = 1500 * (attempt + 1);
-          final retryAfter = e.response?.headers.value('retry-after');
-          if (retryAfter != null) {
-            final seconds = int.tryParse(retryAfter);
-            if (seconds != null && seconds > 0 && seconds <= 8) {
-              delayMs = seconds * 1000;
-            }
-          }
+        if (isRetryable && attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(
+            attempt,
+            retryAfterHeader: candidateModels.length == 1
+                ? e.response?.headers.value('retry-after')
+                : null,
+          );
           debugPrint(
-            '[AiService] OpenRouter returned status $statusCode (attempt $attempt). Retrying in ${delayMs}ms...',
+            '[AiService] OpenRouter error (${e.type}, status ${e.response?.statusCode}) on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
           );
           await Future.delayed(Duration(milliseconds: delayMs));
           continue;
@@ -1800,13 +2154,319 @@ class AiService extends GetxService {
     throw const AiException('OpenRouter request failed after retries.');
   }
 
+  Stream<String> _streamOpenRouterChat(
+    List<Map<String, String>> messages, {
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) async* {
+    final baseUrl = openRouterBaseUrl.value;
+    final primaryModel = openRouterModel.value.trim();
+    final key = openRouterApiKey.value.trim();
+
+    if (primaryModel.isEmpty) {
+      throw const AiException(
+        'OpenRouter model is not selected. Please select a model in Settings.',
+        provider: AiProvider.openRouter,
+      );
+    }
+    if (key.isEmpty) {
+      throw const AiException(
+        'OpenRouter API key is missing. Please enter your API key in Settings.',
+        statusCode: 401,
+        provider: AiProvider.openRouter,
+      );
+    }
+
+    final clean = _normalizeUrl(baseUrl);
+    final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
+    final normalizedUrl = '$normalizedBase/chat/completions';
+
+    final candidateModels = buildOpenRouterCandidateModels(primaryModel);
+    final attemptModels = _buildOpenRouterAttemptModels(primaryModel);
+
+    DioException? lastStreamDioError;
+    for (var attempt = 0; attempt < attemptModels.length; attempt++) {
+      final activeModel = attemptModels[attempt];
+
+      final effectiveMaxTokens = math.max(
+        maxTokens ?? PromptTemplates.conversationMaxTokens,
+        1024,
+      );
+      final orStop = stop?.where((s) => s != '\n\n').toList();
+      final body = {
+        'model': activeModel,
+        'messages': messages,
+        'stream': true,
+        'temperature': temperature ?? PromptTemplates.conversationTemperature,
+        'max_tokens': effectiveMaxTokens,
+        if (orStop != null && orStop.isNotEmpty) 'stop': orStop,
+      };
+
+      try {
+        final response = await _dio.post<ResponseBody>(
+          normalizedUrl,
+          data: jsonEncode(body),
+          options: Options(
+            headers: {
+              'Authorization': 'Bearer $key',
+              'HTTP-Referer': 'https://dutalk.app',
+              'X-Title': 'DuTalk Interview Coach',
+              'Content-Type': 'application/json',
+            },
+            responseType: ResponseType.stream,
+          ),
+        );
+
+        final stream = response.data?.stream;
+        if (stream == null) {
+          throw const AiException(
+            'Failed to open stream from OpenRouter.',
+            provider: AiProvider.openRouter,
+          );
+        }
+
+        var hasNonWhitespaceToken = false;
+        final leadingBuffer = StringBuffer();
+        await for (final delta in _parseNdjsonOrSseStream(stream)) {
+          if (delta.isEmpty) continue;
+          if (!hasNonWhitespaceToken) {
+            leadingBuffer.write(delta);
+            if (delta.trim().isNotEmpty) {
+              hasNonWhitespaceToken = true;
+              yield leadingBuffer.toString();
+              leadingBuffer.clear();
+            }
+          } else {
+            yield delta;
+          }
+        }
+        if (hasNonWhitespaceToken) {
+          return;
+        }
+
+        if (attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(attempt);
+          debugPrint(
+            '[AiService] OpenRouter stream emitted empty content on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+
+        // Final safeguard: try non-streaming chat completion once before failing
+        debugPrint(
+          '[AiService] OpenRouter streaming attempts exhausted with empty content; trying non-streaming fallback.',
+        );
+        final fallbackReply = await _sendOpenRouterChat(
+          messages,
+          temperature: temperature,
+          maxTokens: effectiveMaxTokens,
+          stop: stop,
+        );
+        if (fallbackReply.trim().isNotEmpty) {
+          yield fallbackReply;
+          return;
+        }
+
+        throw AiException(
+          'OpenRouter returned an empty response for "$activeModel". Please retry or select another model in Settings.',
+          provider: AiProvider.openRouter,
+        );
+      } on DioException catch (e) {
+        lastStreamDioError = e;
+        final isRetryable = _isRetryableOpenRouterDioError(
+          e,
+          hasFallbackModels: candidateModels.length > 1,
+        );
+
+        if (isRetryable && attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(
+            attempt,
+            retryAfterHeader: candidateModels.length == 1
+                ? e.response?.headers.value('retry-after')
+                : null,
+          );
+          debugPrint(
+            '[AiService] OpenRouter stream error (${e.type}, status ${e.response?.statusCode}) on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    if (lastStreamDioError != null) throw lastStreamDioError;
+    throw const AiException('OpenRouter stream failed after retries.');
+  }
+
+  /// Parses both Ollama NDJSON chunks and OpenAI/OpenRouter SSE lines, as well
+  /// as single-JSON non-streaming responses (for test adapters or fallback endpoints).
+  Stream<String> _parseNdjsonOrSseStream(Stream<List<int>> byteStream) async* {
+    await for (final rawLine in byteStream
+        .cast<List<int>>()
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter())) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
+      String payload = line;
+      if (payload.startsWith('data:')) {
+        payload = payload.substring(5).trim();
+      }
+      if (payload.isEmpty) continue;
+      if (payload == '[DONE]') {
+        return;
+      }
+
+      try {
+        final decoded = jsonDecode(payload);
+        if (decoded is Map) {
+          if (decoded['error'] != null) {
+            final err = decoded['error'];
+            final errMsg = err is Map
+                ? (err['message']?.toString() ?? err.toString())
+                : err.toString();
+            throw AiException(
+              errMsg.isNotEmpty ? errMsg : 'AI stream error received.',
+              provider: activeProvider.value,
+            );
+          }
+          final isOllamaDone = decoded['done'] == true;
+          // Ollama /api/chat chunk
+          final msg = decoded['message'];
+          if (msg is Map && msg['content'] != null) {
+            final content = msg['content'].toString();
+            if (content.isNotEmpty) yield content;
+            if (isOllamaDone) return;
+            continue;
+          }
+          // Ollama /api/generate style
+          if (decoded['response'] != null) {
+            final resp = decoded['response'].toString();
+            if (resp.isNotEmpty) yield resp;
+            if (isOllamaDone) return;
+            continue;
+          }
+          if (isOllamaDone) {
+            return;
+          }
+          // OpenAI / OpenRouter SSE delta or non-streamed message
+          final choices = decoded['choices'];
+          if (choices is List && choices.isNotEmpty && choices[0] is Map) {
+            final choice = choices[0] as Map;
+            if (choice['error'] != null) {
+              final err = choice['error'];
+              final errMsg = err is Map
+                  ? (err['message']?.toString() ?? err.toString())
+                  : err.toString();
+              throw AiException(
+                errMsg.isNotEmpty ? errMsg : 'AI stream error received.',
+                provider: activeProvider.value,
+              );
+            }
+            final delta = choice['delta'];
+            if (delta is Map && delta['content'] != null) {
+              final content = _extractOpenRouterContent(delta['content']);
+              if (content.isNotEmpty) yield content;
+              continue;
+            }
+            final fullMsg = choice['message'];
+            if (fullMsg is Map && fullMsg['content'] != null) {
+              final content = _extractOpenRouterContent(fullMsg['content']);
+              if (content.isNotEmpty) yield content;
+              continue;
+            }
+            if (choice['text'] != null) {
+              final content = choice['text'].toString();
+              if (content.isNotEmpty) yield content;
+              continue;
+            }
+          }
+        }
+      } on AiException {
+        rethrow;
+      } catch (_) {
+        // Ignore malformed partial SSE/comment lines (e.g. ': OPENROUTER PROCESSING')
+      }
+    }
+  }
+
   /// Removes deepseek/r1 reasoning tags (`<think>...</think>`) and trailing whitespace
   String _cleanResponseText(String text) {
     var cleaned = text.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '');
     return cleaned.trim();
   }
 
-  String _formatDioError(DioException e, AiProvider provider, String baseUrl) {
+  String _extractServerErrorMessageSync(dynamic data) {
+    if (data == null) return '';
+    dynamic parsed = data;
+    if (parsed is String) {
+      final trimmed = parsed.trim();
+      if (trimmed.isEmpty) return '';
+      try {
+        parsed = jsonDecode(trimmed);
+      } catch (_) {
+        return trimmed;
+      }
+    }
+    if (parsed is Map) {
+      final err = parsed['error'];
+      if (err != null) {
+        if (err is Map) {
+          final msg = err['message']?.toString().trim() ?? '';
+          if (msg.isNotEmpty) return msg;
+          final raw = err['metadata']?['raw']?.toString().trim() ?? '';
+          if (raw.isNotEmpty) return raw;
+        }
+        return err.toString().trim();
+      }
+      final msg = parsed['message']?.toString().trim() ?? '';
+      if (msg.isNotEmpty) return msg;
+    }
+    return '';
+  }
+
+  Future<String> _extractServerErrorMessageAsync(dynamic data) async {
+    if (data is ResponseBody) {
+      try {
+        final bytes = <int>[];
+        await for (final chunk in data.stream) {
+          bytes.addAll(chunk);
+          if (bytes.length >= 8192) break;
+        }
+        final text = const Utf8Decoder(allowMalformed: true).convert(bytes);
+        return _extractServerErrorMessageSync(text);
+      } catch (_) {
+        return '';
+      }
+    }
+    return _extractServerErrorMessageSync(data);
+  }
+
+  Future<String> _formatDioErrorAsync(
+    DioException e,
+    AiProvider provider,
+    String baseUrl,
+  ) async {
+    final serverMsg = e.type == DioExceptionType.badResponse
+        ? await _extractServerErrorMessageAsync(e.response?.data)
+        : '';
+    return _formatDioError(
+      e,
+      provider,
+      baseUrl,
+      serverMsgOverride: serverMsg,
+    );
+  }
+
+  String _formatDioError(
+    DioException e,
+    AiProvider provider,
+    String baseUrl, {
+    String? serverMsgOverride,
+  }) {
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
@@ -1819,23 +2479,25 @@ class AiService extends GetxService {
         return 'Network connection error contacting OpenRouter ($baseUrl). Please check your internet connection.';
       case DioExceptionType.badResponse:
         final status = e.response?.statusCode;
-        final data = e.response?.data;
-        String serverMsg = '';
-        if (data is Map && data['error'] != null) {
-          serverMsg = data['error'] is Map
-              ? (data['error']['message'] ?? '').toString()
-              : data['error'].toString();
-        }
+        final serverMsg = (serverMsgOverride != null && serverMsgOverride.isNotEmpty)
+            ? serverMsgOverride
+            : _extractServerErrorMessageSync(e.response?.data);
+        final detail = serverMsg.isNotEmpty ? ': $serverMsg' : '';
 
-        if (status == 401) {
-          return 'Authentication failed (401): Invalid API Key for ${provider.displayName}.';
+        if (status == 400) {
+          return 'Bad request (400) for ${provider.displayName}$detail.';
+        } else if (status == 401) {
+          return 'Authentication failed (401) for ${provider.displayName}${serverMsg.isNotEmpty ? ': $serverMsg' : ': Invalid API Key.'}';
+        } else if (status == 402) {
+          return 'Insufficient credits or payment required (402) for ${provider.displayName}$detail.';
+        } else if (status == 403) {
+          return 'Access forbidden (403) for ${provider.displayName}$detail.';
         } else if (status == 404) {
-          return 'Endpoint or model not found (404) at $baseUrl. Check model name or Base URL.';
+          return 'Endpoint or model not found (404) at $baseUrl${serverMsg.isNotEmpty ? ': $serverMsg' : '. Check model name or Base URL.'}';
         } else if (status == 429) {
-          final detail = serverMsg.isNotEmpty ? ': $serverMsg' : '';
           return 'Rate limit reached (429) for ${provider.displayName}$detail. Please wait a moment before trying again.';
         }
-        return 'Server returned error $status${serverMsg.isNotEmpty ? ': $serverMsg' : ''}.';
+        return 'Server returned error $status$detail.';
       case DioExceptionType.cancel:
         return 'Request was cancelled.';
       default:
@@ -1845,12 +2507,104 @@ class AiService extends GetxService {
 
   // --- High-level Application Integration ---
 
-  /// Generates the next AI response in a mock interview or English practice session
+  ({
+    String systemPrompt,
+    List<Map<String, String>> messages,
+    List<String> stop,
+  }) _buildSessionRequest({
+    required String userInput,
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    int totalTarget = 8,
+  }) {
+    final session = sessionController ??
+        (Get.isRegistered<SessionController>()
+            ? Get.find<SessionController>()
+            : null);
+
+    final candidateName = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>().fullName
+        : null;
+
+    final isSmallLocal = activeProvider.value == AiProvider.ollama &&
+        PromptTemplates.isSmallLocalModel(ollamaModel.value);
+
+    final isEnglish =
+        session?.selectedModule.value == PracticeModule.englishConversation;
+
+    final String systemPrompt;
+    if (isEnglish) {
+      final topic = (session?.isCustomTopic == true &&
+              session?.customTopicController.text.trim().isNotEmpty == true)
+          ? session!.customTopicController.text.trim()
+          : (session?.selectedTopic.value ?? 'Daily Life');
+
+      systemPrompt = PromptTemplates.buildEnglishConversationSystemPrompt(
+        topic: topic,
+        difficulty:
+            session?.englishDifficulty.value ?? DifficultyLevel.intermediate,
+        personality: session?.selectedPersonality.value ?? AiPersonality.friendly,
+        dialect: session?.selectedDialect.value ?? LanguageDialect.english,
+        correctionMode:
+            session?.selectedCorrectionMode.value ?? CorrectionMode.importantMistakes,
+        conversationStyle:
+            session?.selectedConversationStyle.value ?? ConversationStyle.normal,
+        responseStyle:
+            session?.selectedResponseStyle.value ?? AiResponseStyle.natural,
+        candidateName: candidateName,
+        includeSmallModelExample: isSmallLocal,
+      );
+    } else {
+      final aiTurnCount = transcriptHistory.where((m) => m.isAi).length;
+      final interviewType =
+          session?.selectedInterviewType.value ?? InterviewType.technical;
+      final techSkills =
+          session?.selectedTechnicalSkills.toList() ?? const <String>[];
+      final softSkills =
+          session?.selectedSoftSkills.toList() ?? const <String>[];
+
+      final flowState = PromptTemplates.computeInterviewFlowState(
+        aiTurnCount: aiTurnCount,
+        totalTarget: totalTarget,
+        interviewType: interviewType,
+        technicalSkills: techSkills,
+        softSkills: softSkills,
+      );
+
+      systemPrompt = PromptTemplates.buildMockInterviewSystemPrompt(
+        role: session?.targetJobRole.value ?? 'Software Engineer',
+        education: session?.selectedEducation.value,
+        interviewType: interviewType,
+        targetCompany: session?.targetCompanyController.text.trim(),
+        technicalSkills: techSkills,
+        softSkills: softSkills,
+        difficulty:
+            session?.mockDifficulty.value ?? DifficultyLevel.intermediate,
+        candidateName: candidateName,
+        includeSmallModelExample: isSmallLocal,
+        stageDirective: flowState.stageDirective,
+      );
+    }
+
+    final messages = PromptTemplates.buildConversationMessages(
+      transcriptHistory: transcriptHistory,
+      currentUserInput: userInput,
+    );
+
+    return (
+      systemPrompt: systemPrompt,
+      messages: messages,
+      stop: PromptTemplates.conversationStopSequences,
+    );
+  }
+
+  /// Generates the next AI response in a mock interview or English practice session.
   Future<String> generateSessionReply({
     required String userInput,
     required List<TranscriptMessage> transcriptHistory,
     SessionController? sessionController,
     String? detectedLanguageCode,
+    int totalTarget = 8,
   }) async {
     if (!isConfigured) {
       throw AiException(
@@ -1865,109 +2619,147 @@ class AiService extends GetxService {
       throw const AiException('User response cannot be empty.');
     }
 
-    final session =
-        sessionController ??
-        (Get.isRegistered<SessionController>()
-            ? Get.find<SessionController>()
-            : null);
-
-    final isEnglish =
-        session?.selectedModule.value == PracticeModule.englishConversation;
-
-    final String systemPrompt;
-    if (isEnglish) {
-      final topic =
-          session?.isCustomTopic == true &&
-              session?.customTopicController.text.trim().isNotEmpty == true
-          ? session!.customTopicController.text.trim()
-          : session?.selectedTopic.value;
-      final personality = session?.selectedPersonality.value.label;
-      final style = session?.selectedConversationStyle.value.label;
-      final dialect = session?.selectedDialect.value.label;
-
-      final configBuffer = StringBuffer();
-      if (topic != null && topic.isNotEmpty) {
-        configBuffer.writeln('- Conversation Topic: $topic');
-      }
-      if (personality != null && personality.isNotEmpty) {
-        configBuffer.writeln('- Coach Personality: $personality');
-      }
-      if (style != null && style.isNotEmpty) {
-        configBuffer.writeln('- Style: $style');
-      }
-      if (dialect != null && dialect.isNotEmpty) {
-        configBuffer.writeln('- Accent/Dialect: $dialect');
-      }
-
-      systemPrompt =
-          '''
-You are a warm, supportive, and natural spoken English conversation coach in DuTalk.
-${configBuffer.toString().trim()}
-Guidelines:
-1. Respond conversationally, keeping answers engaging and concise (2 to 4 sentences).
-2. Briefly acknowledge the student's communication, point out subtle phrasing improvements gently when appropriate, and ask a relevant follow-up question to keep the dialogue flowing.
-3. Keep the tone natural, encouraging, and human-like.
-''';
-    } else {
-      final role = session?.targetJobRole.value;
-      final diff = session?.mockDifficulty.value.label;
-      final type = session?.selectedInterviewType.value.label;
-      final skills = session?.selectedTechnicalSkills.toList();
-      final company = session?.targetCompanyController.text.trim();
-
-      final roleDesc = (role != null && role.isNotEmpty)
-          ? '"$role"'
-          : 'the specified position';
-      final diffDesc = diff ?? 'Professional';
-      final typeDesc = type ?? 'Technical';
-      final companyNote = (company != null && company.isNotEmpty)
-          ? ' for $company'
-          : '';
-      final skillsNote = (skills != null && skills.isNotEmpty)
-          ? 'Key Candidate Focus Areas: ${skills.join(", ")}.'
-          : '';
-
-      systemPrompt =
-          '''
-You are an experienced, professional technical and domain interviewer at DuTalk conducting a $diffDesc $typeDesc Interview$companyNote for the position of $roleDesc.
-$skillsNote
-Guidelines:
-1. Act exclusively as the interviewer. Never break character.
-2. Carefully evaluate the candidate's previous response in 1 concise sentence (acknowledge specific domain points or trade-offs mentioned).
-3. Then immediately ask ONE focused, realistic follow-up question that digs deeper into architectural reasoning, edge-case management, or real-world problem-solving based on their actual answer.
-4. Keep the entire response under 70 words so that spoken audio playback remains crisp and natural.
-''';
-    }
-
-    // Build recent conversation history
-    final messages = <Map<String, String>>[];
-    final recent = transcriptHistory.length > 8
-        ? transcriptHistory.sublist(transcriptHistory.length - 8)
-        : transcriptHistory;
-
-    for (final item in recent) {
-      messages.add({
-        'role': item.isAi ? 'assistant' : 'user',
-        'content': item.text,
-      });
-    }
-
-    // Add current user input if not already at the end of transcript
-    if (messages.isEmpty || messages.last['content'] != userInput) {
-      messages.add({'role': 'user', 'content': userInput});
-    }
+    final req = _buildSessionRequest(
+      userInput: userInput,
+      transcriptHistory: transcriptHistory,
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
 
     return await sendChatMessage(
-      messages: messages,
-      systemPrompt: systemPrompt,
-      temperature: 0.7,
-      maxTokens: 300,
+      messages: req.messages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
     );
   }
 
-  /// Generates the opening interview/conversation question matching the selected mode and persona.
-  /// Throws AiException if the AI provider is not configured or if generation fails.
+  /// Streams the next AI response tokens in a mock interview or English practice session.
+  Stream<String> streamSessionReply({
+    required String userInput,
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    int totalTarget = 8,
+  }) async* {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+
+    if (userInput.trim().isEmpty) {
+      throw const AiException('User response cannot be empty.');
+    }
+
+    final req = _buildSessionRequest(
+      userInput: userInput,
+      transcriptHistory: transcriptHistory,
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    yield* streamChatMessage(
+      messages: req.messages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+    );
+  }
+
+  /// Performs a single silent retry when a streamed reply emitted raw
+  /// bracketed/template placeholders (`[..]`, `{{..}}`).
+  Future<String> retryReplyWithoutPlaceholders({
+    required String rawReply,
+    required String userInput,
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    int totalTarget = 8,
+  }) async {
+    final req = _buildSessionRequest(
+      userInput: userInput,
+      transcriptHistory: transcriptHistory,
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    final retryMessages = <Map<String, String>>[
+      ...req.messages,
+      {'role': 'assistant', 'content': rawReply},
+      {'role': 'user', 'content': PromptTemplates.placeholderRetryInstruction},
+    ];
+
+    return sendChatMessage(
+      messages: retryMessages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+      sanitizeOutput: true,
+      enforceSentenceLimit: true,
+    );
+  }
+
+  /// Streams the opening interview/conversation greeting and first question
+  /// directly from the configured AI provider (no static fallback messages).
+  Stream<String> streamInitialQuestion({
+    SessionController? sessionController,
+    String? candidateName,
+    int totalTarget = 8,
+  }) async* {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+
+    final resolvedName = candidateName ??
+        (Get.isRegistered<ProfileController>()
+            ? Get.find<ProfileController>().fullName
+            : null);
+
+    final topic = (sessionController?.isCustomTopic == true &&
+            sessionController?.customTopicController.text.trim().isNotEmpty ==
+                true)
+        ? sessionController!.customTopicController.text.trim()
+        : sessionController?.selectedTopic.value;
+
+    final triggerPrompt = PromptTemplates.buildInitialUserTrigger(
+      module:
+          sessionController?.selectedModule.value ?? PracticeModule.mockInterview,
+      role: sessionController?.targetJobRole.value,
+      topic: topic,
+      targetCompany: sessionController?.targetCompanyController.text.trim(),
+      candidateName: resolvedName,
+    );
+
+    final req = _buildSessionRequest(
+      userInput: triggerPrompt,
+      transcriptHistory: const [],
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    yield* streamChatMessage(
+      messages: req.messages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+    );
+  }
+
+  /// Generates the opening interview/conversation greeting and first question
+  /// from the configured AI provider (no static fallback messages).
   Future<String> generateInitialQuestion({
+    SessionController? sessionController,
     required PracticeModule module,
     String? role,
     String? topic,
@@ -1977,8 +2769,9 @@ Guidelines:
     List<String> softSkills = const [],
     String? targetCompany,
     String? education,
-    String? personality,
-    String? dialect,
+    AiPersonality? personality,
+    LanguageDialect? dialect,
+    String? candidateName,
   }) async {
     if (!isConfigured) {
       throw AiException(
@@ -1989,79 +2782,49 @@ Guidelines:
       );
     }
 
-    final isEnglish = module == PracticeModule.englishConversation;
+    final resolvedName = candidateName ??
+        (Get.isRegistered<ProfileController>()
+            ? Get.find<ProfileController>().fullName
+            : null);
 
-    if (isEnglish) {
-      final actualTopic = topic?.trim();
-      if (actualTopic == null || actualTopic.isEmpty) {
-        throw const AiException(
-          'A conversation topic is required to start an English conversation session.',
-        );
-      }
+    final triggerPrompt = PromptTemplates.buildInitialUserTrigger(
+      module: module,
+      role: role,
+      topic: topic,
+      targetCompany: targetCompany,
+      candidateName: resolvedName,
+    );
 
-      final personalityNote = (personality != null && personality.isNotEmpty)
-          ? ' with a $personality personality'
-          : '';
-      final dialectNote = (dialect != null && dialect.isNotEmpty)
-          ? ' in $dialect'
-          : '';
+    final systemPrompt = module == PracticeModule.mockInterview
+        ? PromptTemplates.buildMockInterviewSystemPrompt(
+            role: role ?? 'Software Engineer',
+            education: education,
+            interviewType: interviewType ?? InterviewType.technical,
+            targetCompany: targetCompany,
+            technicalSkills: technicalSkills,
+            softSkills: softSkills,
+            difficulty: difficulty ?? DifficultyLevel.intermediate,
+            candidateName: resolvedName,
+          )
+        : PromptTemplates.buildEnglishConversationSystemPrompt(
+            topic: topic ?? 'Daily Life',
+            difficulty: difficulty ?? DifficultyLevel.intermediate,
+            personality: personality ?? AiPersonality.friendly,
+            dialect: dialect ?? LanguageDialect.english,
+            candidateName: resolvedName,
+          );
 
-      final systemPrompt =
-          'You are an English conversation coach in DuTalk$personalityNote$dialectNote. '
-          'Generate a welcoming, natural opening greeting and introductory conversation starter (maximum 2-3 sentences) '
-          'to begin a speaking practice session on the topic "$actualTopic".';
-
-      final reply = await sendChatMessage(
-        messages: [
-          {
-            'role': 'user',
-            'content':
-                'Start our English conversation session on the topic "$actualTopic". Greet me warmly and ask an opening question.',
-          },
-        ],
-        systemPrompt: systemPrompt,
-        temperature: 0.7,
-        maxTokens: 150,
-      );
-
-      return reply;
-    } else {
-      final actualRole = role?.trim();
-      if (actualRole == null || actualRole.isEmpty) {
-        throw const AiException(
-          'A target job role is required to start a mock interview session.',
-        );
-      }
-
-      final diffLabel = difficulty?.label ?? 'professional';
-      final typeLabel = interviewType?.label ?? 'Technical';
-      final companyPart =
-          (targetCompany != null && targetCompany.trim().isNotEmpty)
-          ? ' at ${targetCompany.trim()}'
-          : '';
-      final skillsPart = technicalSkills.isNotEmpty
-          ? ' Relevant candidate skills: ${technicalSkills.join(", ")}.'
-          : '';
-
-      final systemPrompt =
-          'You are an expert interviewer conducting a $diffLabel $typeLabel interview for the position of "$actualRole"$companyPart.$skillsPart '
-          'Generate a professional, realistic opening greeting and first interview question (maximum 2-3 sentences) to begin the interview.';
-
-      final reply = await sendChatMessage(
-        messages: [
-          {
-            'role': 'user',
-            'content':
-                'Begin the $typeLabel interview for the "$actualRole" role$companyPart. Greet the candidate and ask the first interview question.',
-          },
-        ],
-        systemPrompt: systemPrompt,
-        temperature: 0.7,
-        maxTokens: 150,
-      );
-
-      return reply;
-    }
+    return sendChatMessage(
+      messages: [
+        {'role': 'user', 'content': triggerPrompt},
+      ],
+      systemPrompt: systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: PromptTemplates.conversationStopSequences,
+      sanitizeOutput: true,
+      enforceSentenceLimit: true,
+    );
   }
 
   /// Generates a comprehensive AI evaluation from the complete session transcript.
@@ -2077,6 +2840,7 @@ Guidelines:
     List<String> softSkills = const [],
     String? targetCompany,
     String? education,
+    Duration? sessionDuration,
   }) async {
     final userMessages = transcriptHistory
         .where((m) => !m.isAi && m.text.trim().isNotEmpty)
@@ -2150,100 +2914,39 @@ Guidelines:
       );
     }
 
-    final isInterview = module == PracticeModule.mockInterview;
-    final transcriptText = transcriptHistory
-        .map((m) => '${m.senderName}: ${m.text.trim()}')
-        .join('\n');
+    final speakingMetrics = TranscriptEvaluator.computeSpeakingMetrics(
+      transcriptHistory,
+      sessionDuration: sessionDuration,
+    );
 
-    final metricNames = isInterview
-        ? [
-            'Confidence',
-            'Communication Skills',
-            'Answer Quality',
-            'Technical Knowledge',
-            'Problem-Solving Skills',
-            'Answer Structure',
-            'English Fluency',
-            'Professionalism',
-            'Interview Readiness',
-            'Response Relevance',
-          ]
-        : [
-            'English Fluency',
-            'Grammar',
-            'Vocabulary',
-            'Pronunciation',
-            'Confidence',
-            'Sentence Formation',
-            'Speaking Clarity',
-            'Comprehension',
-            'Conversation Skills',
-            'Filler Word Control',
-          ];
-
-    final systemPrompt =
-        '''
-You are an expert AI evaluator assessing a student's ${isInterview ? "job interview" : "spoken English practice"} session in DuTalk.
-Analyze and evaluate the student's actual performance STRICTLY based on the transcript below.
-Base your assessment on concrete linguistic and content evidence from the student's responses (communication, grammar, vocabulary, fluency, relevance, domain knowledge, and problem-solving).
-Do NOT invent missing answers or assume unevidenced skills.
-Score each metric honestly from 0 to 100 based on the student's actual demonstrated capability in the transcript.
-Assign a status to each metric: "Needs Improvement" (0-59), "Good" (60-74), "Strong" (75-89), or "Excellent" (90-100).
-Return ONLY a single valid JSON object with no surrounding prose or markdown formatting:
-{
-  "overall_score": <integer from 0 to 100>,
-  "overall_grade": "<short grade title, e.g. Ready for Next Round / Good Potential / Needs Preparation>",
-  "summary": "<2-3 concise sentences summarizing actual demonstrated performance and strengths>",
-  "metrics": [
-    ${metricNames.map((m) => '{"title": "$m", "score": <0-100>, "status": "<Needs Improvement|Good|Strong|Excellent>"}').join(',\n    ')}
-  ],
-  "key_strengths": ["<strength 1 based on actual answers>", "<strength 2>"],
-  "areas_to_improve": ["<specific improvement 1 based on actual answers>", "<improvement 2>"],
-  "improvement_tips": ["<actionable tip 1>", "<actionable tip 2>"]
-}
-''';
-
-    final sessionDetailsBuffer = StringBuffer('Session Details:\n');
-    sessionDetailsBuffer.writeln('- Practice Mode: ${module.title}');
-    if (isInterview) {
-      if (role != null && role.isNotEmpty) {
-        sessionDetailsBuffer.writeln('- Target Role: $role');
-      }
-      if (targetCompany != null && targetCompany.isNotEmpty) {
-        sessionDetailsBuffer.writeln('- Company: $targetCompany');
-      }
-      if (technicalSkills.isNotEmpty) {
-        sessionDetailsBuffer.writeln(
-          '- Tech Skills: ${technicalSkills.join(", ")}',
-        );
-      }
-      if (softSkills.isNotEmpty) {
-        sessionDetailsBuffer.writeln('- Soft Skills: ${softSkills.join(", ")}');
-      }
-    } else {
-      if (topic != null && topic.isNotEmpty) {
-        sessionDetailsBuffer.writeln('- Topic: $topic');
-      }
-    }
-    sessionDetailsBuffer.writeln('- Difficulty: ${difficulty.label}');
-
-    final userPrompt =
-        '''
-$sessionDetailsBuffer
-Full Transcript:
-$transcriptText
-''';
+    final evalPrompts = PromptTemplates.buildEvaluationPrompts(
+      module: module,
+      transcriptHistory: transcriptHistory,
+      metrics: speakingMetrics,
+      role: role,
+      topic: topic,
+      difficulty: difficulty,
+      technicalSkills: technicalSkills,
+      softSkills: softSkills,
+      targetCompany: targetCompany,
+    );
 
     final rawReply = await sendChatMessage(
       messages: [
-        {'role': 'user', 'content': userPrompt},
+        {'role': 'user', 'content': evalPrompts.userPrompt},
       ],
-      systemPrompt: systemPrompt,
-      temperature: 0.2,
-      maxTokens: 1500,
+      systemPrompt: evalPrompts.systemPrompt,
+      temperature: PromptTemplates.evaluationTemperature,
+      maxTokens: PromptTemplates.evaluationMaxTokens,
+      sanitizeOutput: false,
+      enforceSentenceLimit: false,
     );
 
-    final evaluation = _parseEvaluationJson(rawReply, module);
+    final evaluation = _parseEvaluationJson(
+      rawReply,
+      module,
+      speakingMetrics: speakingMetrics,
+    );
     if (evaluation == null) {
       throw const AiException(
         'Failed to parse valid evaluation results from AI provider response.',
@@ -2254,8 +2957,9 @@ $transcriptText
 
   SessionEvaluationResult? _parseEvaluationJson(
     String rawText,
-    PracticeModule module,
-  ) {
+    PracticeModule module, {
+    SpeakingMetricsSummary? speakingMetrics,
+  }) {
     try {
       var cleaned = rawText
           .replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '')
@@ -2286,23 +2990,26 @@ $transcriptText
         return null;
       }
 
-      final summary = data['summary']?.toString().trim() ?? '';
+      final summary = TextSanitizer.sanitize(
+        data['summary']?.toString().trim() ?? '',
+        enforceSentenceLimit: false,
+        stripOpener: false,
+      );
 
-      final rawMetrics = data['metrics'];
       final metrics = <FeedbackMetric>[];
-      if (rawMetrics is List) {
+      final rawMetrics = data['metrics'];
+      if (rawMetrics is List && rawMetrics.isNotEmpty) {
         for (final item in rawMetrics) {
           if (item is Map) {
             final title = item['title']?.toString() ?? '';
             final score =
                 (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
-            final status =
-                item['status']?.toString() ??
+            final status = item['status']?.toString() ??
                 (score >= 90
                     ? 'Excellent'
                     : (score >= 75
-                          ? 'Strong'
-                          : (score >= 60 ? 'Good' : 'Needs Improvement')));
+                        ? 'Strong'
+                        : (score >= 60 ? 'Good' : 'Needs Improvement')));
             metrics.add(
               FeedbackMetric(
                 title: title,
@@ -2313,28 +3020,70 @@ $transcriptText
             );
           }
         }
+      } else if (data.containsKey('communication') ||
+          data.containsKey('fluency') ||
+          data.containsKey('grammar') ||
+          data.containsKey('confidence')) {
+        int scoreOr(String key) =>
+            ((data[key] as num?)?.toInt() ?? overallScore).clamp(0, 100);
+
+        metrics.addAll(
+          TranscriptEvaluator.buildMetricsFromCoreScores(
+            module: module,
+            overallScore: overallScore,
+            communication: scoreOr('communication'),
+            fluency: scoreOr('fluency'),
+            grammar: scoreOr('grammar'),
+            confidence: scoreOr('confidence'),
+            technicalRelevance: scoreOr('technical_relevance'),
+            speakingMetrics: speakingMetrics ??
+                const SpeakingMetricsSummary(
+                  wordsPerMinute: 110,
+                  fillerCount: 0,
+                  answerCount: 1,
+                  avgAnswerWords: 15,
+                  minAnswerWords: 15,
+                  maxAnswerWords: 15,
+                  weakestAnswer: '',
+                ),
+          ),
+        );
       }
 
       if (metrics.isEmpty) return null;
 
-      final strengths =
-          (data['key_strengths'] as List?)
-              ?.map((e) => e.toString())
-              .where((s) => s.isNotEmpty)
-              .toList() ??
-          [];
-      final areas =
-          (data['areas_to_improve'] as List?)
-              ?.map((e) => e.toString())
-              .where((s) => s.isNotEmpty)
-              .toList() ??
-          [];
-      final tips =
-          (data['improvement_tips'] as List?)
-              ?.map((e) => e.toString())
-              .where((s) => s.isNotEmpty)
-              .toList() ??
-          [];
+      List<String> parseList(List<String> keys) {
+        for (final k in keys) {
+          final raw = data[k];
+          if (raw is List) {
+            return raw
+                .map(
+                  (e) => TextSanitizer.sanitize(
+                    e.toString(),
+                    enforceSentenceLimit: false,
+                    stripOpener: false,
+                  ),
+                )
+                .where((s) => s.isNotEmpty)
+                .toList();
+          }
+        }
+        return const [];
+      }
+
+      final strengths = parseList(['strengths', 'key_strengths']);
+      final areas = parseList(['improvements', 'areas_to_improve']);
+      final nextSteps = parseList(['next_steps', 'improvement_tips']);
+      final sampleUpgrade = TextSanitizer.sanitize(
+        data['improved_sample_answer']?.toString() ?? '',
+        enforceSentenceLimit: false,
+        stripOpener: false,
+      );
+
+      final tips = <String>[
+        if (sampleUpgrade.isNotEmpty) 'Sample Answer Upgrade: $sampleUpgrade',
+        ...nextSteps,
+      ];
 
       return SessionEvaluationResult(
         overallScore: overallScore,
@@ -2344,6 +3093,8 @@ $transcriptText
         keyStrengths: strengths,
         areasToImprove: areas,
         improvementTips: tips,
+        improvedSampleAnswer: sampleUpgrade.isNotEmpty ? sampleUpgrade : null,
+        nextSteps: nextSteps,
       );
     } catch (e) {
       debugPrint('[AiService] Error parsing AI evaluation JSON: $e');

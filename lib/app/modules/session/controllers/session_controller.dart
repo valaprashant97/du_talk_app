@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../routes/app_routes.dart';
 import '../../../services/ai_service.dart';
+import '../../../services/whisper_stt_service.dart';
 import '../../home/controllers/home_controller.dart';
 import '../widgets/ai_connection_error_dialog.dart';
 import '../../profile/controllers/profile_controller.dart';
@@ -261,40 +263,22 @@ class SessionController extends GetxController {
   bool validateConfiguration() {
     if (selectedModule.value == PracticeModule.mockInterview) {
       if (targetJobRole.value.trim().isEmpty) {
-        if (Get.context != null) {
-          Get.snackbar(
-            'Missing Job Role',
-            'Please select a target job role for the mock interview.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.black87,
-            colorText: Colors.white,
-          );
-        }
+        AppSnackbar.show(
+          'Please select a target job role for the mock interview.',
+        );
         return false;
       }
       if (selectedTechnicalSkills.isEmpty && selectedSoftSkills.isEmpty) {
-        if (Get.context != null) {
-          Get.snackbar(
-            'Skills Required',
-            'Please select at least one technical or evaluation skill.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.black87,
-            colorText: Colors.white,
-          );
-        }
+        AppSnackbar.show(
+          'Please select at least one technical or evaluation skill.',
+        );
         return false;
       }
     } else {
       if (isCustomTopic && customTopicController.text.trim().isEmpty) {
-        if (Get.context != null) {
-          Get.snackbar(
-            'Custom Topic Required',
-            'Please enter a topic for your English conversation practice.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.black87,
-            colorText: Colors.white,
-          );
-        }
+        AppSnackbar.show(
+          'Please enter a topic for your English conversation practice.',
+        );
         return false;
       }
     }
@@ -315,6 +299,18 @@ class SessionController extends GetxController {
           _showAiUnavailableDialog(verification);
           return;
         }
+      }
+
+      final sttService = Get.isRegistered<WhisperSttService>()
+          ? WhisperSttService.to
+          : null;
+      final isWhisperReady = sttService != null &&
+          !sttService.isDownloadingModel.value &&
+          await sttService.checkModelStatus();
+      if (!isWhisperReady) {
+        isStarting.value = false;
+        _showVoiceModelUnavailableDialog(sttService?.selectedModel.value);
+        return;
       }
 
       _startTimer?.cancel();
@@ -338,6 +334,25 @@ class SessionController extends GetxController {
         ),
       );
     }
+  }
+
+  void _showVoiceModelUnavailableDialog(WhisperSttModel? model) {
+    final context = Get.context;
+    if (context == null) return;
+    showAiConnectionErrorDialog(
+      context: context,
+      providerName: 'Voice Recognition',
+      errorMessage: 'Voice recognition model is not downloaded.',
+      suggestion: 'Please download the model from Settings first.',
+      iconOverride: Icons.mic_off_rounded,
+      onOpenSettings: () {
+        if (Get.isRegistered<HomeController>()) {
+          HomeController.to.changeTab(SidebarTab.settings);
+        } else {
+          Get.toNamed(AppRoutes.settings);
+        }
+      },
+    );
   }
 
   void _showAiUnavailableDialog(AiVerificationResult result) {

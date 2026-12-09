@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:du_talk_app/app/core/constants/app_constants.dart';
 import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
+import 'package:du_talk_app/app/data/models/chat_session_item.dart';
 import 'package:du_talk_app/app/middleware/auth_middleware.dart';
 import 'package:du_talk_app/app/middleware/route_log_middleware.dart';
 import 'package:du_talk_app/app/modules/home/bindings/home_binding.dart';
@@ -18,6 +19,7 @@ import 'package:du_talk_app/app/modules/session/controllers/session_controller.d
 import 'package:du_talk_app/app/modules/settings/controllers/settings_controller.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
 import 'package:du_talk_app/app/routes/app_routes.dart';
+import 'package:du_talk_app/app/services/whisper_stt_service.dart';
 
 void main() {
   setUp(() {
@@ -94,6 +96,7 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Appearance & Theme'), findsOneWidget);
+    expect(find.text('Voice Recognition'), findsOneWidget);
     expect(find.text('AI Coach Voice'), findsOneWidget);
     expect(find.byType(DesktopHeader), findsNothing);
 
@@ -261,6 +264,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(settingsCtrl.themeMode.value, equals(ThemeMode.system));
 
+    expect(find.text('Voice Recognition'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
+    expect(find.text('Medium'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+    expect(settingsCtrl.selectedWhisperModel.value, equals(WhisperSttModel.baseEn));
+
+    await tester.ensureVisible(find.text('Low'));
+    await tester.tap(find.text('Low'));
+    await tester.pumpAndSettle();
+    expect(settingsCtrl.selectedWhisperModel.value, equals(WhisperSttModel.tinyEn));
+    expect(find.text('Tiny (tiny.en)'), findsOneWidget);
+
     expect(find.text('AI Coach Voice'), findsOneWidget);
     expect(find.text('Male Voice'), findsOneWidget);
     expect(find.text('Female Voice'), findsOneWidget);
@@ -298,6 +313,8 @@ void main() {
     expect(settingsCtrl.selectedVoice.value, equals(CoachVoiceGender.male));
     expect(settingsCtrl.speechSpeed.value, equals(1.0));
     expect(settingsCtrl.voiceVolume.value, equals(0.80));
+    expect(settingsCtrl.selectedWhisperModel.value, equals(WhisperSttModel.baseEn));
+    expect(find.text('Base (base.en)'), findsOneWidget);
   });
 
   testWidgets('DuTalk Desktop Session Setup screen interactions', (tester) async {
@@ -357,6 +374,29 @@ void main() {
   test('HomeController chat management operations', () {
     Get.reset();
     final homeCtrl = Get.put(HomeController());
+    final now = DateTime.now();
+    homeCtrl.recentChats.assignAll([
+      ChatSessionItem(
+        id: 'chat_1',
+        title: 'Flutter Developer Interview',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(minutes: 15)),
+        startTime: now.subtract(const Duration(minutes: 32)),
+        endTime: now.subtract(const Duration(minutes: 15)),
+        score: 79,
+        messageCount: 18,
+      ),
+      ChatSessionItem(
+        id: 'chat_2',
+        title: 'Daily Life Conversation',
+        module: PracticeModule.englishConversation,
+        updatedAt: now.subtract(const Duration(hours: 2)),
+        startTime: now.subtract(const Duration(hours: 2, minutes: 20)),
+        endTime: now.subtract(const Duration(hours: 2)),
+        score: 86,
+        messageCount: 20,
+      ),
+    ]);
 
     expect(homeCtrl.recentChats.length, greaterThanOrEqualTo(2));
     final firstId = homeCtrl.recentChats.first.id;

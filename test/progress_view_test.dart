@@ -3,12 +3,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
+import 'package:du_talk_app/app/data/models/chat_session_item.dart';
 import 'package:du_talk_app/app/modules/home/bindings/home_binding.dart';
 import 'package:du_talk_app/app/modules/home/controllers/home_controller.dart';
 import 'package:du_talk_app/app/modules/progress/controllers/progress_controller.dart';
 import 'package:du_talk_app/app/modules/progress/models/progress_models.dart';
 import 'package:du_talk_app/app/modules/progress/views/progress_view.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
+
+void _seedProgressTestChats(HomeController homeController) {
+  final now = DateTime.now();
+  homeController.recentChats.assignAll([
+    ChatSessionItem(
+      id: 'chat_1',
+      title: 'Flutter Developer Interview',
+      module: PracticeModule.mockInterview,
+      updatedAt: now.subtract(const Duration(minutes: 15)),
+      startTime: now.subtract(const Duration(minutes: 32)),
+      endTime: now.subtract(const Duration(minutes: 15)),
+      score: 79,
+      messageCount: 18,
+    ),
+    ChatSessionItem(
+      id: 'chat_2',
+      title: 'Daily Life Conversation',
+      module: PracticeModule.englishConversation,
+      updatedAt: now.subtract(const Duration(hours: 2)),
+      startTime: now.subtract(const Duration(hours: 2, minutes: 20)),
+      endTime: now.subtract(const Duration(hours: 2)),
+      score: 86,
+      messageCount: 20,
+    ),
+  ]);
+}
 
 void main() {
   setUp(() {
@@ -22,6 +49,7 @@ void main() {
   group('ProgressController Unit Tests', () {
     test('Calculates overview statistics accurately from session data', () {
       final homeController = Get.put(HomeController());
+      _seedProgressTestChats(homeController);
       final progressController = Get.put(ProgressController());
 
       // Ensure HomeController has test sessions
@@ -37,7 +65,8 @@ void main() {
     });
 
     test('Filters feedback items by module correctly', () {
-      Get.put(HomeController());
+      final homeController = Get.put(HomeController());
+      _seedProgressTestChats(homeController);
       final progressController = Get.put(ProgressController());
 
       // Default All filter
@@ -59,7 +88,8 @@ void main() {
     });
 
     test('Period selector updates reactive period state', () {
-      Get.put(HomeController());
+      final homeController = Get.put(HomeController());
+      _seedProgressTestChats(homeController);
       final progressController = Get.put(ProgressController());
 
       progressController.setPeriod(TimePeriod.last7Days);
@@ -88,6 +118,9 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
+
+      HomeBinding().dependencies();
+      _seedProgressTestChats(Get.find<HomeController>());
 
       await tester.pumpWidget(
         GetMaterialApp(
@@ -139,6 +172,9 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
+      HomeBinding().dependencies();
+      _seedProgressTestChats(Get.find<HomeController>());
+
       await tester.pumpWidget(
         GetMaterialApp(
           initialBinding: HomeBinding(),
@@ -166,6 +202,9 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
+
+      HomeBinding().dependencies();
+      _seedProgressTestChats(Get.find<HomeController>());
 
       await tester.pumpWidget(
         GetMaterialApp(

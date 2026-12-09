@@ -4,116 +4,34 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import '../core/utils/tts_text_cleaner.dart';
 import '../data/enums/practice_enums.dart';
 
 /// Preprocessor that refines raw text into clean, human-like spoken English.
 ///
-/// Strips markdown artifacts, expands conversational abbreviations, clarifies
-/// technical acronyms and numbers, and normalizes punctuation cadence to ensure
-/// clear, articulate, and natural pronunciation on desktop TTS engines.
+/// Delegates to [TtsTextCleaner] so all spoken text shares one unified sanitizer
+/// and symbol-expansion pipeline.
 class TtsSpeechPreprocessor {
   /// Transforms [rawText] into clear, human-like speech.
   static String prepareForSpeech(String rawText) {
-    if (rawText.trim().isEmpty) return '';
-
-    String text = rawText;
-
-    // 1. Remove Markdown code blocks & inline code backticks
-    text = text.replaceAll(RegExp(r'```[\s\S]*?```'), ' ');
-    text = text.replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => m[1]!);
-
-    // 2. Remove Markdown emphasis: **bold**, __bold__, *italic*, _italic_, ~~strikethrough~~
-    text = text.replaceAllMapped(RegExp(r'\*\*([^*]+)\*\*'), (m) => m[1]!);
-    text = text.replaceAllMapped(RegExp(r'__([^_]+)__'), (m) => m[1]!);
-    text = text.replaceAllMapped(
-        RegExp(r'(?<!\w)\*([^*]+)\*(?!\w)'), (m) => m[1]!);
-    text = text.replaceAllMapped(
-        RegExp(r'(?<!\w)_([^_]+)_(?!\w)'), (m) => m[1]!);
-    text = text.replaceAllMapped(RegExp(r'~~([^~]+)~~'), (m) => m[1]!);
-
-    // 3. Remove Markdown headings, blockquotes, and convert list bullets to pauses
-    text = text.replaceAll(RegExp(r'^#{1,6}\s+', multiLine: true), '');
-    text = text.replaceAll(RegExp(r'^\s*>\s+', multiLine: true), '');
-    text = text.replaceAll(RegExp(r'^\s*[-*+]\s+', multiLine: true), ', ');
-    text = text.replaceAll(RegExp(r'^\s*\d+\.\s+', multiLine: true), ', ');
-
-    // 4. Markdown links: [anchor](url) -> anchor; remove bare URLs
-    text = text.replaceAllMapped(
-        RegExp(r'\[([^\]]+)\]\([^)]+\)'), (m) => m[1]!);
-    text = text.replaceAll(RegExp(r'https?:\/\/\S+'), 'link');
-
-    // 5. DuTalk application and interview terminology pronunciation rules
-    text = text.replaceAll(
-        RegExp(r'\bdu_talk_app\b', caseSensitive: false), 'DuTalk app');
-    text = text.replaceAll(RegExp(r'\bDuTalk\b'), 'Du Talk');
-    text = text.replaceAll(RegExp(r'\bBLoC\b', caseSensitive: false), 'Block');
-    text = text.replaceAll(RegExp(r'\bGetX\b', caseSensitive: false), 'Get X');
-    text = text.replaceAll(RegExp(r'\bUI\b'), 'U I');
-    text = text.replaceAll(RegExp(r'\bUX\b'), 'U X');
-    text = text.replaceAll(RegExp(r'\bAI\b'), 'A I');
-    text = text.replaceAll(RegExp(r'\bAPI\b'), 'A P I');
-    text = text.replaceAll(RegExp(r'\bAPIs\b'), 'A P Is');
-    text = text.replaceAll(RegExp(r'\bTTS\b'), 'T T S');
-    text = text.replaceAll(RegExp(r'\bSTT\b'), 'S T T');
-    text = text.replaceAll(RegExp(r'\bCEFR\b'), 'C E F R');
-
-    // 6. Conversational abbreviation expansions for fluid human reading
-    text = text.replaceAll(
-        RegExp(r'\be\.g\.,?\s*', caseSensitive: false), 'for example, ');
-    text = text.replaceAll(
-        RegExp(r'\bi\.e\.,?\s*', caseSensitive: false), 'that is, ');
-    text = text.replaceAll(RegExp(r'\betc\.?\b', caseSensitive: false), 'etcetera');
-    text = text.replaceAll(RegExp(r'\bvs\.?\b', caseSensitive: false), 'versus');
-    text = text.replaceAll(
-        RegExp(r'\bapprox\.?\b', caseSensitive: false), 'approximately');
-    text = text.replaceAll(
-        RegExp(r'\bwpm\b', caseSensitive: false), 'words per minute');
-    text = text.replaceAll(RegExp(r'\bWPM\b'), 'words per minute');
-    text = text.replaceAll(RegExp(r'\bmins?\.\b', caseSensitive: false), 'minutes');
-    text = text.replaceAll(RegExp(r'\bsecs?\.\b', caseSensitive: false), 'seconds');
-    text = text.replaceAll(RegExp(r'\bhrs?\.\b', caseSensitive: false), 'hours');
-
-    // Number abbreviations and metrics
-    text = text.replaceAllMapped(
-        RegExp(r'\b[Nn]o\.\s*(\d+)\b'), (m) => 'Number ${m[1]}');
-    text = text.replaceAllMapped(
-        RegExp(r'\b[Qq](\d+)\b'), (m) => 'Question ${m[1]}');
-    text = text.replaceAllMapped(
-        RegExp(r'(\d+)\s*%'), (m) => '${m[1]} percent');
-    text = text.replaceAllMapped(
-        RegExp(r'(\d+)\s*\/\s*(\d+)'), (m) => '${m[1]} out of ${m[2]}');
-    text = text.replaceAllMapped(
-        RegExp(r'(\d+(?:\.\d+)?)\s*x\b', caseSensitive: false),
-        (m) => '${m[1]} times');
-
-    // 7. Punctuation & prosody cadence (human breath and pausing)
-    // Convert em-dashes and en-dashes to gentle conversational comma pauses
-    text = text.replaceAll(RegExp(r'\s*[—–]\s*'), ', ');
-
-    // Normalize ellipses to a single comma pause
-    text = text.replaceAll(RegExp(r'\.{3,}'), ', ');
-
-    // Normalize clustered exclamation/question marks for smooth intonation
-    text = text.replaceAll(RegExp(r'!{2,}'), '!');
-    text = text.replaceAll(RegExp(r'\?{2,}'), '?');
-    text = text.replaceAll(RegExp(r'!\?|\?!'), '?');
-
-    // Strip characters that cause TTS engines to hesitate or speak punctuation aloud
-    text = text.replaceAll(RegExp(r'[\/\\#@^&*~|<>{}]'), ' ');
-
-    // Collapse multiple whitespace
-    text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-    // Clean trailing commas, semicolons, or colons at the end of text
-    text = text.replaceAll(RegExp(r'[,;:\s]+$'), '').trim();
-
-    // Ensure sentence ending punctuation for natural vocal pitch closure
-    if (text.isNotEmpty && !RegExp(r'[.!?]$').hasMatch(text)) {
-      text = '$text.';
-    }
-
-    return text;
+    return TtsTextCleaner.clean(rawText);
   }
+}
+
+class _QueuedUtterance {
+  final String speechText;
+  final String? utteranceId;
+  final CoachVoiceGender? gender;
+  final double? volume;
+  final double? speed;
+
+  const _QueuedUtterance({
+    required this.speechText,
+    this.utteranceId,
+    this.gender,
+    this.volume,
+    this.speed,
+  });
 }
 
 /// Native Linux desktop TTS engine for systems without flutter_tts platform binaries.
@@ -277,6 +195,21 @@ class TtsService extends GetxService {
   Map<String, String>? _bestFemaleVoice;
   Timer? _mockFallbackTimer;
   int _speechGeneration = 0;
+  int _speechRequestEpoch = 0;
+
+  // Sentence-by-sentence streaming speech queue state
+  final List<_QueuedUtterance> _speechQueue = [];
+  bool _isQueueMode = false;
+  bool _isStreamOpen = false;
+  bool _isDrainingQueue = false;
+  bool _notifyOnSingleComplete = false;
+  Completer<void>? _activeUtteranceCompleter;
+
+  /// Hook invoked immediately before TTS speaks so the session controller can enforce mic/TTS mutual exclusion.
+  VoidCallback? onBeforeSpeak;
+
+  /// Hook invoked when an AI speech turn (single or queued) finishes naturally without interruption.
+  VoidCallback? onTurnSpeechCompleted;
 
   static const _keyVolume = 'tts_voice_volume';
   static const _keySpeed = 'tts_speech_speed';
@@ -378,11 +311,15 @@ class TtsService extends GetxService {
         isPlaying.value = true;
         isPaused.value = false;
       });
-      _flutterTts.setCompletionHandler(_resetPlaybackState);
-      _flutterTts.setCancelHandler(_resetPlaybackState);
+      _flutterTts.setCompletionHandler(() {
+        _completeActiveUtterance(naturalCompletion: true);
+      });
+      _flutterTts.setCancelHandler(() {
+        _completeActiveUtterance(naturalCompletion: false);
+      });
       _flutterTts.setErrorHandler((dynamic msg) {
         debugPrint('[TtsService] TTS error: $msg');
-        _resetPlaybackState();
+        _completeActiveUtterance(naturalCompletion: false);
       });
     }
   }
@@ -690,18 +627,147 @@ class TtsService extends GetxService {
     return (speed * 0.49).clamp(0.1, 1.0);
   }
 
+  /// Starts a streamed AI speaking turn. Clears any prior playback and opens
+  /// the sentence queue until [endTurnSpeech] is called.
+  Future<void> beginTurnSpeech() async {
+    onBeforeSpeak?.call();
+    final int reqEpoch = ++_speechRequestEpoch;
+    await _stopInternal(cancelPendingRequests: false);
+    if (reqEpoch != _speechRequestEpoch) return;
+    _isQueueMode = true;
+    _isStreamOpen = true;
+  }
+
+  /// Cleans [sentence] via [TtsTextCleaner] and queues it to speak sequentially
+  /// as streaming sentences arrive.
+  Future<void> enqueueSentence(
+    String sentence, {
+    String? utteranceId,
+    CoachVoiceGender? gender,
+    double? volume,
+    double? speed,
+  }) async {
+    final speechText = TtsTextCleaner.clean(sentence);
+    if (speechText.isEmpty) return;
+
+    onBeforeSpeak?.call();
+    final int reqEpoch = _speechRequestEpoch;
+
+    if (!_isQueueMode) {
+      final int resetEpoch = ++_speechRequestEpoch;
+      await _stopInternal(cancelPendingRequests: false);
+      if (resetEpoch != _speechRequestEpoch) return;
+      _isQueueMode = true;
+    } else if (reqEpoch != _speechRequestEpoch) {
+      return;
+    }
+
+    _speechQueue.add(
+      _QueuedUtterance(
+        speechText: speechText,
+        utteranceId: utteranceId,
+        gender: gender,
+        volume: volume,
+        speed: speed,
+      ),
+    );
+
+    if (!_isDrainingQueue) {
+      unawaited(_drainQueue());
+    }
+  }
+
+  /// Marks the streamed AI turn complete so [onTurnSpeechCompleted] fires once
+  /// all queued sentences finish playing.
+  void endTurnSpeech() {
+    _isStreamOpen = false;
+    if (!_isDrainingQueue && _speechQueue.isEmpty && !isPlaying.value && _isQueueMode) {
+      _isQueueMode = false;
+      _resetPlaybackState();
+      onTurnSpeechCompleted?.call();
+    }
+  }
+
+  Future<void> _drainQueue() async {
+    if (_isDrainingQueue) return;
+    _isDrainingQueue = true;
+    final int queueGen = ++_speechGeneration;
+
+    try {
+      while (_isQueueMode && queueGen == _speechGeneration) {
+        if (_speechQueue.isEmpty) {
+          break;
+        }
+        final next = _speechQueue.removeAt(0);
+        final completer = Completer<void>();
+        _activeUtteranceCompleter = completer;
+
+        await _dispatchSpeak(
+          speechText: next.speechText,
+          utteranceId: next.utteranceId,
+          gender: next.gender,
+          volume: next.volume,
+          speed: next.speed,
+          generation: queueGen,
+        );
+
+        if (queueGen != _speechGeneration) break;
+        await completer.future;
+      }
+    } finally {
+      _isDrainingQueue = false;
+      if (_isQueueMode && !_isStreamOpen && _speechQueue.isEmpty && queueGen == _speechGeneration) {
+        _isQueueMode = false;
+        _resetPlaybackState();
+        onTurnSpeechCompleted?.call();
+      }
+    }
+  }
+
   Future<void> speak(
     String text, {
     String? utteranceId,
     CoachVoiceGender? gender,
     double? volume,
     double? speed,
+    bool notifyOnComplete = false,
   }) async {
     final cleanText = text.trim();
     if (cleanText.isEmpty) return;
 
-    await stop();
+    onBeforeSpeak?.call();
+    final int reqEpoch = ++_speechRequestEpoch;
+    await _stopInternal(cancelPendingRequests: false);
+    if (reqEpoch != _speechRequestEpoch) return;
     final int currentGen = ++_speechGeneration;
+    _notifyOnSingleComplete = notifyOnComplete;
+
+    final speechText = TtsSpeechPreprocessor.prepareForSpeech(cleanText);
+    if (speechText.isEmpty) {
+      _notifyOnSingleComplete = false;
+      _resetPlaybackState();
+      return;
+    }
+
+    await _dispatchSpeak(
+      speechText: speechText,
+      utteranceId: utteranceId,
+      gender: gender,
+      volume: volume,
+      speed: speed,
+      generation: currentGen,
+    );
+  }
+
+  Future<void> _dispatchSpeak({
+    required String speechText,
+    required String? utteranceId,
+    required CoachVoiceGender? gender,
+    required double? volume,
+    required double? speed,
+    required int generation,
+  }) async {
+    if (generation != _speechGeneration) return;
 
     final targetGender = gender ?? selectedVoiceGender.value;
     final effectiveVolume = isMuted.value ? 0.0 : (volume ?? voiceVolume.value);
@@ -712,38 +778,27 @@ class TtsService extends GetxService {
     isPaused.value = false;
 
     if (_isTestEnv) {
-      if (currentGen != _speechGeneration) return;
-      _startMockFallback(cleanText, effectiveSpeed, currentGen);
+      _startMockFallback(speechText, effectiveSpeed, generation);
       return;
     }
-
-    // Preprocess text for clear, articulate, and natural human-like pronunciation
-    final speechText = TtsSpeechPreprocessor.prepareForSpeech(cleanText);
-    if (speechText.isEmpty) {
-      _resetPlaybackState();
-      return;
-    }
-
-    if (currentGen != _speechGeneration) return;
 
     // Native Linux Desktop TTS handling
     if (!kIsWeb && Platform.isLinux) {
       try {
-        if (currentGen != _speechGeneration) return;
         await _linuxSpeechEngine.speak(
           speechText,
           gender: targetGender,
           volume: effectiveVolume,
           speed: effectiveSpeed,
           onStart: () {
-            if (currentGen == _speechGeneration) {
+            if (generation == _speechGeneration) {
               isPlaying.value = true;
               isPaused.value = false;
             }
           },
           onComplete: () {
-            if (currentGen == _speechGeneration) {
-              _resetPlaybackState();
+            if (generation == _speechGeneration) {
+              _completeActiveUtterance(naturalCompletion: true);
             }
           },
         );
@@ -755,10 +810,10 @@ class TtsService extends GetxService {
 
     try {
       final rate = _resolveSpeechRate(effectiveSpeed);
-      if (currentGen != _speechGeneration) return;
+      if (generation != _speechGeneration) return;
       await _flutterTts.setSpeechRate(rate);
 
-      if (currentGen != _speechGeneration) return;
+      if (generation != _speechGeneration) return;
       await _flutterTts.setVolume(effectiveVolume.clamp(0.0, 1.0));
 
       final voice = targetGender == CoachVoiceGender.male
@@ -767,7 +822,7 @@ class TtsService extends GetxService {
       final targetLocale = voice?['locale'] ?? 'en-US';
 
       try {
-        if (currentGen != _speechGeneration) return;
+        if (generation != _speechGeneration) return;
         await _flutterTts.setLanguage(targetLocale);
       } catch (e) {
         debugPrint('[TtsService] setLanguage note: $e');
@@ -784,7 +839,7 @@ class TtsService extends GetxService {
           if (identifier != null && identifier.isNotEmpty) {
             voiceMap['identifier'] = identifier;
           }
-          if (currentGen != _speechGeneration) return;
+          if (generation != _speechGeneration) return;
           await _flutterTts.setVoice(voiceMap);
         } catch (e) {
           debugPrint('[TtsService] setVoice note: $e');
@@ -792,18 +847,35 @@ class TtsService extends GetxService {
       }
 
       final naturalPitch = _resolveNaturalPitch(voice, targetGender);
-      if (currentGen != _speechGeneration) return;
+      if (generation != _speechGeneration) return;
       await _flutterTts.setPitch(naturalPitch);
 
-      if (currentGen != _speechGeneration) return;
+      if (generation != _speechGeneration) return;
       await _flutterTts.speak(speechText);
-      if (currentGen != _speechGeneration) {
+      if (generation != _speechGeneration) {
         await _flutterTts.stop();
       }
     } catch (e) {
       debugPrint('[TtsService] speak error (or fallback runtime): $e');
-      if (currentGen == _speechGeneration) {
-        _startMockFallback(speechText, effectiveSpeed, currentGen);
+      if (generation == _speechGeneration) {
+        _startMockFallback(speechText, effectiveSpeed, generation);
+      }
+    }
+  }
+
+  void _completeActiveUtterance({required bool naturalCompletion}) {
+    final completer = _activeUtteranceCompleter;
+    _activeUtteranceCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+
+    if (!_isDrainingQueue) {
+      final shouldNotify = naturalCompletion && _notifyOnSingleComplete;
+      _notifyOnSingleComplete = false;
+      _resetPlaybackState();
+      if (shouldNotify) {
+        onTurnSpeechCompleted?.call();
       }
     }
   }
@@ -817,19 +889,35 @@ class TtsService extends GetxService {
         Duration(milliseconds: durationMs),
         () {
           if (generation == null || generation == _speechGeneration) {
-            _resetPlaybackState();
+            _completeActiveUtterance(naturalCompletion: true);
           }
         },
       );
     } else {
-      _resetPlaybackState();
+      _completeActiveUtterance(naturalCompletion: false);
     }
   }
 
-  Future<void> stop() async {
+  Future<void> stop() => _stopInternal(cancelPendingRequests: true);
+
+  Future<void> _stopInternal({required bool cancelPendingRequests}) async {
+    if (cancelPendingRequests) {
+      _speechRequestEpoch++;
+    }
     _speechGeneration++;
+    _isQueueMode = false;
+    _isStreamOpen = false;
+    _notifyOnSingleComplete = false;
+    _speechQueue.clear();
     _mockFallbackTimer?.cancel();
     _mockFallbackTimer = null;
+
+    final completer = _activeUtteranceCompleter;
+    _activeUtteranceCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+
     if (!kIsWeb && Platform.isLinux) {
       await _linuxSpeechEngine.stop();
     }

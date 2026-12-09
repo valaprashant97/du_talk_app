@@ -9,8 +9,24 @@ import 'package:du_talk_app/app/modules/interview_session/bindings/interview_ses
 import 'package:du_talk_app/app/modules/interview_session/controllers/interview_session_controller.dart';
 import 'package:du_talk_app/app/modules/interview_session/views/interview_session_view.dart';
 import 'package:du_talk_app/app/modules/settings/controllers/settings_controller.dart';
+import 'package:du_talk_app/app/modules/session/controllers/session_controller.dart';
 import 'package:du_talk_app/app/routes/app_pages.dart';
+import 'package:du_talk_app/app/services/ai_service.dart';
 import 'package:du_talk_app/app/services/tts_service.dart';
+
+class _TtsTestAiService extends AiService {
+  @override
+  bool get isConfigured => true;
+
+  @override
+  Stream<String> streamInitialQuestion({
+    SessionController? sessionController,
+    String? candidateName,
+    int totalTarget = 8,
+  }) async* {
+    yield 'Welcome! Tell me about your recent Flutter experience.';
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -326,6 +342,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
+      Get.put<AiService>(_TtsTestAiService(), permanent: true);
+
       await tester.pumpWidget(
         GetMaterialApp(
           initialBinding: InterviewSessionBinding(),
@@ -336,6 +354,8 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
+      // Allow initial auto-spoken greeting to complete before testing manual "Read aloud"
+      await tester.pump(const Duration(seconds: 4));
 
       final tts = Get.find<TtsService>();
       final sessionCtrl = Get.find<InterviewSessionController>();
@@ -379,6 +399,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
+      Get.put<AiService>(_TtsTestAiService(), permanent: true);
+
       await tester.pumpWidget(
         GetMaterialApp(
           initialBinding: InterviewSessionBinding(),
@@ -389,6 +411,8 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
+      // Allow initial auto-spoken greeting to complete before testing manual "Read aloud"
+      await tester.pump(const Duration(seconds: 4));
 
       final tts = Get.find<TtsService>();
 
