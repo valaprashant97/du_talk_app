@@ -270,12 +270,23 @@ void main() {
       expect(analyzed.metrics.noiseFloorRms, greaterThan(0.001));
     });
 
-    test('Settings Voice Recognition Low vs High maps to stricter vs finer thresholds', () {
-      final lowCfg = VadConfig.forRecognitionQuality(highSensitivity: false);
-      final highCfg = VadConfig.forRecognitionQuality(highSensitivity: true);
+    test('Settings Voice Recognition Low vs Medium vs High maps to stricter vs balanced vs finer thresholds', () {
+      final lowCfg = VadConfig.forRecognitionQuality(
+        quality: VoiceRecognitionQuality.low,
+      );
+      final mediumCfg = VadConfig.forRecognitionQuality(
+        quality: VoiceRecognitionQuality.medium,
+      );
+      final highCfg = VadConfig.forRecognitionQuality(
+        quality: VoiceRecognitionQuality.high,
+      );
 
-      expect(lowCfg.minAbsRms, greaterThan(highCfg.minAbsRms));
-      expect(lowCfg.multiplier, greaterThan(highCfg.multiplier));
+      expect(lowCfg.minAbsRms, greaterThan(mediumCfg.minAbsRms));
+      expect(mediumCfg.minAbsRms, greaterThan(highCfg.minAbsRms));
+      expect(lowCfg.additiveMargin, greaterThan(mediumCfg.additiveMargin));
+      expect(mediumCfg.additiveMargin, greaterThan(highCfg.additiveMargin));
+      expect(lowCfg.multiplier, greaterThan(mediumCfg.multiplier));
+      expect(mediumCfg.multiplier, greaterThan(highCfg.multiplier));
     });
   });
 

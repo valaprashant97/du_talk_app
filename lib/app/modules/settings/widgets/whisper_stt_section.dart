@@ -69,18 +69,21 @@ class WhisperSttSection extends GetView<SettingsController> {
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(color: borderColor),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: WhisperSttModel.values.map((model) {
-          final label = model == WhisperSttModel.baseEn ? 'Low' : 'High';
-          return _QualityTabItem(
-            label: label,
-            isSelected: currentModel == model,
-            isDark: isDark,
-            isDisabled: isBusy,
-            onTap: () => controller.setWhisperModel(model),
-          );
-        }).toList(),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: WhisperSttModel.values.map((model) {
+            return _QualityTabItem(
+              label: model.qualityLabel,
+              tooltip: '${model.label} • ${model.sizeLabel}',
+              isSelected: currentModel == model,
+              isDark: isDark,
+              isDisabled: isBusy,
+              onTap: () => controller.setWhisperModel(model),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -88,6 +91,7 @@ class WhisperSttSection extends GetView<SettingsController> {
 
 class _QualityTabItem extends StatefulWidget {
   final String label;
+  final String tooltip;
   final bool isSelected;
   final bool isDark;
   final bool isDisabled;
@@ -95,6 +99,7 @@ class _QualityTabItem extends StatefulWidget {
 
   const _QualityTabItem({
     required this.label,
+    required this.tooltip,
     required this.isSelected,
     required this.isDark,
     required this.isDisabled,
@@ -123,56 +128,77 @@ class _QualityTabItemState extends State<_QualityTabItem> {
     final idleTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    return MouseRegion(
-      cursor: widget.isDisabled
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.isDisabled ? null : widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          constraints: const BoxConstraints(minWidth: 96),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? selectedBg
-                : (_isHovered ? hoverBg : Colors.transparent),
-            borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
-            border: isSelected
-                ? Border.all(
-                    color: isDark
-                        ? AppColors.darkBorderSelected.withValues(alpha: 0.45)
-                        : AppColors.lightBorderSelected.withValues(alpha: 0.3),
-                    width: 1,
-                  )
-                : Border.all(color: Colors.transparent, width: 1),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color:
-                          Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            widget.label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected
-                  ? selectedTextColor
-                  : (_isHovered
-                      ? (isDark ? Colors.white : AppColors.lightTextPrimary)
-                      : idleTextColor),
-              letterSpacing: -0.1,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      enabled: !widget.isDisabled,
+      label: widget.label,
+      child: MouseRegion(
+        cursor: widget.isDisabled
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: GestureDetector(
+          onTap: widget.isDisabled ? null : widget.onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Tooltip(
+            message: widget.tooltip,
+            waitDuration: const Duration(milliseconds: 300),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 160),
+              opacity: widget.isDisabled && !isSelected ? 0.55 : 1.0,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                constraints: const BoxConstraints(minWidth: 84),
+                alignment: Alignment.center,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? selectedBg
+                      : (_isHovered && !widget.isDisabled
+                          ? hoverBg
+                          : Colors.transparent),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
+                  border: isSelected
+                      ? Border.all(
+                          color: isDark
+                              ? AppColors.darkBorderSelected
+                                  .withValues(alpha: 0.45)
+                              : AppColors.lightBorderSelected
+                                  .withValues(alpha: 0.3),
+                          width: 1,
+                        )
+                      : Border.all(color: Colors.transparent, width: 1),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: isDark ? 0.3 : 0.08),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  widget.label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected
+                        ? selectedTextColor
+                        : (_isHovered && !widget.isDisabled
+                            ? (isDark
+                                ? Colors.white
+                                : AppColors.lightTextPrimary)
+                            : idleTextColor),
+                    letterSpacing: -0.1,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -280,28 +306,27 @@ class _ModelStatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Row(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: Text(
-                        modelName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.cardTitle.copyWith(
-                          fontSize: 13.5,
-                          color: textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    Text(
+                      modelName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.cardTitle.copyWith(
+                        fontSize: 13.5,
+                        color: textPrimary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Text(
                       '•',
                       style: AppTypography.badgeText.copyWith(
                         color: textSecondary,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Text(
                       statusLabel,
                       style: AppTypography.badgeText.copyWith(
@@ -310,8 +335,7 @@ class _ModelStatusBar extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    if (isDownloading && progress > 0) ...[
-                      const SizedBox(width: 8),
+                    if (isDownloading && progress > 0)
                       Text(
                         '${(progress * 100).toInt()}%',
                         style: AppTypography.badgeText.copyWith(
@@ -320,7 +344,6 @@ class _ModelStatusBar extends StatelessWidget {
                           color: activeColor,
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),

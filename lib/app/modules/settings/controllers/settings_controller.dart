@@ -39,8 +39,7 @@ class SettingsController extends GetxController {
   final Rx<WhisperSttModel> selectedWhisperModel = WhisperSttModel.baseEn.obs;
   final RxMap<WhisperSttModel, bool> downloadedWhisperModels =
       <WhisperSttModel, bool>{
-    WhisperSttModel.baseEn: false,
-    WhisperSttModel.smallEn: false,
+    for (final m in WhisperSttModel.values) m: false,
   }.obs;
   final RxBool isWhisperModelReady = false.obs;
   final RxBool isWhisperModelLoading = false.obs;
@@ -107,8 +106,14 @@ class SettingsController extends GetxController {
   }
 
   Future<void> setWhisperModel(WhisperSttModel model) async {
+    final stt = sttService;
+    if (stt == null) {
+      selectedWhisperModel.value = model;
+      return;
+    }
     selectedWhisperModel.value = model;
-    await sttService?.selectModel(model);
+    await stt.selectModel(model);
+    selectedWhisperModel.value = stt.selectedModel.value;
   }
 
   Future<void> downloadSelectedWhisperModel() async {
