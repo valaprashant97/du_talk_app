@@ -1,5 +1,4 @@
 /// Validation rules and utilities for student profile fields.
-/// Shared between Onboarding Step 2 and Profile Edit dialog.
 class ProfileValidator {
   ProfileValidator._();
 

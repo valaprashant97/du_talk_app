@@ -6,6 +6,20 @@ import '../typography/app_typography.dart';
 class AppTheme {
   AppTheme._();
 
+  static const SnackBarThemeData _snackBarTheme = SnackBarThemeData(
+    backgroundColor: AppColors.snackbarBg,
+    contentTextStyle: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      color: Colors.white,
+      fontFamily: AppTypography.fontFamily,
+    ),
+    behavior: SnackBarBehavior.fixed,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+    elevation: 0,
+    insetPadding: EdgeInsets.zero,
+  );
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
@@ -65,6 +79,22 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           side: const BorderSide(color: AppColors.lightBorder, width: 1),
+        ),
+      ),
+      snackBarTheme: _snackBarTheme,
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.lightSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          side: const BorderSide(color: AppColors.lightBorder, width: 1),
+        ),
+        textStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: AppColors.lightTextPrimary,
+          fontFamily: AppTypography.fontFamily,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -158,6 +188,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
       ),
+      snackBarTheme: _snackBarTheme,
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkCard,
@@ -183,6 +214,21 @@ class AppTheme {
           AppColors.darkTextMuted.withValues(alpha: 0.4),
         ),
         radius: const Radius.circular(AppSpacing.radiusFull),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.darkSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          side: const BorderSide(color: AppColors.darkBorder, width: 1),
+        ),
+        textStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: AppColors.darkTextPrimary,
+          fontFamily: AppTypography.fontFamily,
+        ),
       ),
     );
   }

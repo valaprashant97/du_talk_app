@@ -7,6 +7,7 @@ import '../../../core/typography/app_typography.dart';
 import '../widgets/ai_provider_section.dart';
 import '../widgets/ai_voice_section.dart';
 import '../widgets/appearance_section.dart';
+import '../widgets/whisper_stt_section.dart';
 
 class SettingsView extends GetView<SettingsController> {
   const SettingsView({super.key});
@@ -113,6 +114,10 @@ class SettingsView extends GetView<SettingsController> {
                   AppSpacing.h24,
 
                   const AiProviderSection(),
+
+                  AppSpacing.h24,
+
+                  const WhisperSttSection(),
 
                   AppSpacing.h24,
 

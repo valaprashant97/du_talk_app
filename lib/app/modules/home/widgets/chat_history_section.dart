@@ -79,7 +79,7 @@ class ChatHistorySection extends StatelessWidget {
                     cursor: SystemMouseCursors.click,
                     child: InkWell(
                       onTap: controller.startNewSession,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
                         child: Icon(
@@ -299,7 +299,7 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
               color: widget.isActive
                   ? activeBg
                   : (_isHovered ? hoverBg : Colors.transparent),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             ),
             child: Row(
               children: [
@@ -325,10 +325,11 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
                     color: actionIconColor,
                   ),
                   tooltip: 'Options',
+                  offset: const Offset(0, 32),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                     side: BorderSide(
                       color: isDark
                           ? AppColors.darkBorder

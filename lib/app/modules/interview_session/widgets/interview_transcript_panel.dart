@@ -11,22 +11,28 @@ class InterviewTranscriptPanel extends StatefulWidget {
   final bool isListening;
   final bool isTranscribing;
   final bool isGenerating;
+  final bool isConversationMode;
   final List<TranscriptMessage>? messages;
   final String? timerText;
   final VoidCallback? onEndSession;
   final VoidCallback? onCancelSession;
   final ValueChanged<String>? onSendMessage;
+  final TextEditingController? textController;
+  final FocusNode? textFocusNode;
 
   const InterviewTranscriptPanel({
     super.key,
     this.isListening = false,
     this.isTranscribing = false,
     this.isGenerating = false,
+    this.isConversationMode = false,
     this.messages,
     this.timerText,
     this.onEndSession,
     this.onCancelSession,
     this.onSendMessage,
+    this.textController,
+    this.textFocusNode,
   });
 
   @override
@@ -36,64 +42,31 @@ class InterviewTranscriptPanel extends StatefulWidget {
 
 class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
   final ScrollController _scrollController = ScrollController();
-  final TextEditingController _textController = TextEditingController();
+  late final TextEditingController _internalTextController = TextEditingController();
+  late final FocusNode _internalFocusNode = FocusNode();
+  TextEditingController get _textController => widget.textController ?? _internalTextController;
+  FocusNode get _textFocusNode => widget.textFocusNode ?? _internalFocusNode;
   final bool _autoScroll = true;
 
-  List<TranscriptMessage> get _messages => widget.messages ?? _defaultMessages;
-
-  static const List<TranscriptMessage> _defaultMessages = [
-    TranscriptMessage(
-      id: '1',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text:
-          'Hello! Welcome to your technical interview for the Senior Flutter Developer position. Let\'s start with your architectural experience. What design patterns do you usually prefer in complex Flutter apps?',
-      timestamp: '10:21 AM',
-    ),
-    TranscriptMessage(
-      id: '2',
-      isAi: false,
-      senderName: 'You',
-      text:
-          'Hi! Thanks for having me. I usually advocate for Clean Architecture combined with BLoC or GetX depending on project scale. We strictly separate the domain, data, and presentation layers to maintain testability and modularity.',
-      timestamp: '10:22 AM',
-    ),
-    TranscriptMessage(
-      id: '3',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text:
-          'That makes complete sense. How do you approach asynchronous error handling and state propagation across those distinct layers?',
-      timestamp: '10:23 AM',
-    ),
-    TranscriptMessage(
-      id: '4',
-      isAi: false,
-      senderName: 'You',
-      text:
-          'In the domain layer, we return Either types or custom Result objects from functional programming. That way, failures are treated as first-class return types rather than uncaught exceptions.',
-      timestamp: '10:23 AM',
-    ),
-    TranscriptMessage(
-      id: '5',
-      isAi: true,
-      senderName: 'DuTalk AI',
-      text:
-          'Could you explain the architectural difference between Flutter\'s StatelessWidget and StatefulWidget, and how the Element tree manages their lifecycle during state changes?',
-      timestamp: '10:24 AM',
-    ),
-  ];
+  List<TranscriptMessage> get _messages => widget.messages ?? const [];
 
   @override
   void didUpdateWidget(covariant InterviewTranscriptPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final messagesChanged =
         (widget.messages?.length ?? 0) != (oldWidget.messages?.length ?? 0);
+    final oldLastText = (oldWidget.messages?.isNotEmpty == true)
+        ? oldWidget.messages!.last.text
+        : '';
+    final newLastText =
+        (widget.messages?.isNotEmpty == true) ? widget.messages!.last.text : '';
+    final lastTextChanged = oldLastText != newLastText;
     if (_autoScroll &&
         (widget.isListening ||
             widget.isTranscribing ||
             widget.isGenerating ||
-            messagesChanged)) {
+            messagesChanged ||
+            lastTextChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
           _scrollController.animateTo(
@@ -112,11 +85,17 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
       TtsService.to.stop();
     }
     _scrollController.dispose();
-    _textController.dispose();
+    if (widget.textController == null) {
+      _internalTextController.dispose();
+    }
+    if (widget.textFocusNode == null) {
+      _internalFocusNode.dispose();
+    }
     super.dispose();
   }
 
   void _handleSend() {
+    if (widget.isTranscribing || widget.isGenerating) return;
     final text = _textController.text.trim();
     if (text.isEmpty) return;
     widget.onSendMessage?.call(text);
@@ -136,7 +115,12 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
         : AppColors.lightTextSecondary;
 
     final showLiveBubble = widget.isListening || widget.isTranscribing;
-    final showThinkingBubble = widget.isGenerating;
+    // Once the current turn's AI reply bubble starts streaming into _messages,
+    // update that single bubble in place instead of rendering a second
+    // "Thinking..." DuTalk AI bubble underneath it.
+    final hasStreamingAiBubble =
+        widget.isGenerating && _messages.isNotEmpty && _messages.last.isAi;
+    final showThinkingBubble = widget.isGenerating && !hasStreamingAiBubble;
     final extraCount = (showLiveBubble ? 1 : 0) + (showThinkingBubble ? 1 : 0);
 
     return Container(
@@ -194,7 +178,16 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 itemBuilder: (context, index) {
                   if (index < _messages.length) {
                     final message = _messages[index];
-                    return _TranscriptBubble(message: message, isDark: isDark);
+                    final isStreamingThis =
+                        hasStreamingAiBubble && index == _messages.length - 1;
+                    return _TranscriptBubble(
+                      message: message,
+                      isDark: isDark,
+                      isStreaming: isStreamingThis,
+                      streamingLabel: widget.isConversationMode
+                          ? 'Typing...'
+                          : 'Formulating...',
+                    );
                   } else if (showLiveBubble && index == _messages.length) {
                     return _LiveTranscriptionBubble(
                       isDark: isDark,
@@ -227,6 +220,9 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     Color secondaryTextColor,
   ) {
     final isBlocked = widget.isTranscribing || widget.isGenerating;
+    final generatingHint = widget.isConversationMode
+        ? 'AI is formulating a response...'
+        : 'AI is formulating next question...';
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -245,6 +241,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
           Expanded(
             child: TextField(
               controller: _textController,
+              focusNode: _textFocusNode,
               enabled: !isBlocked,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _handleSend(),
@@ -253,11 +250,13 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 color: primaryTextColor,
               ),
               decoration: InputDecoration(
-                hintText: widget.isTranscribing
-                    ? 'Transcribing speech...'
-                    : (widget.isGenerating
-                        ? 'AI is formulating next question...'
-                        : 'Type your answer...'),
+                hintText: widget.isListening
+                    ? 'Listening... Speak your answer'
+                    : (widget.isTranscribing
+                        ? 'Transcribing speech...'
+                        : (widget.isGenerating
+                            ? generatingHint
+                            : 'Type your answer...')),
                 hintStyle: TextStyle(
                   fontSize: 12.5,
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
@@ -297,7 +296,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   height: 36,
                   decoration: BoxDecoration(
                     color: isBlocked
-                        ? (isDark ? AppColors.darkActiveItemBg : Colors.grey.shade300)
+                        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightBorder)
                         : (isDark ? AppColors.primaryLight : AppColors.primary),
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   ),
@@ -306,7 +305,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                       Icons.arrow_upward_rounded,
                       size: 18,
                       color: isBlocked
-                          ? Colors.grey
+                          ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
                           : (isDark ? AppColors.darkBackground : Colors.white),
                     ),
                   ),
@@ -325,9 +324,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     Color primaryTextColor,
     Color secondaryTextColor,
   ) {
-    final liveColor = isDark
-        ? const Color(0xFF22C55E)
-        : const Color(0xFF16A34A);
+    final liveColor = AppColors.successFor(isDark);
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -513,13 +510,21 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
 class _TranscriptBubble extends StatelessWidget {
   final TranscriptMessage message;
   final bool isDark;
+  final bool isStreaming;
+  final String streamingLabel;
 
-  const _TranscriptBubble({required this.message, required this.isDark});
+  const _TranscriptBubble({
+    required this.message,
+    required this.isDark,
+    this.isStreaming = false,
+    this.streamingLabel = 'Typing...',
+  });
 
   @override
   Widget build(BuildContext context) {
     final isAi = message.isAi;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final primaryAccent = isDark ? AppColors.primaryLight : AppColors.primary;
 
     final bubbleBg = isAi
         ? (isDark ? AppColors.darkCard : AppColors.lightCard)
@@ -563,6 +568,30 @@ class _TranscriptBubble extends StatelessWidget {
                 if (isAi) ...[
                   const SizedBox(width: 8),
                   _buildTtsButton(context, isDark),
+                ],
+                if (isAi && isStreaming) ...[
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 10,
+                    height: 10,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.6,
+                      valueColor: AlwaysStoppedAnimation<Color>(primaryAccent),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      streamingLabel,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w600,
+                        color: primaryAccent,
+                      ),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -751,7 +780,9 @@ class _LiveTranscriptionBubble extends StatelessWidget {
 class _AiThinkingBubble extends StatelessWidget {
   final bool isDark;
 
-  const _AiThinkingBubble({required this.isDark});
+  const _AiThinkingBubble({
+    required this.isDark,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -809,7 +840,7 @@ class _AiThinkingBubble extends StatelessWidget {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Thinking of next question...',
+                        'AI Thinking...',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontStyle: FontStyle.italic,

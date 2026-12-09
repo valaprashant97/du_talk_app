@@ -51,7 +51,12 @@ class ProgressController extends GetxController {
   /// Listens to HomeController's reactive recentChats stream to auto-update
   void _bindHomeSessionsListener() {
     if (Get.isRegistered<HomeController>()) {
-      _homeSessionsSubscription = HomeController.to.recentChats.listen((_) {
+      final home = HomeController.to;
+      if (home.recentChats.isNotEmpty && directDatabaseSessions.isEmpty) {
+        directDatabaseSessions.assignAll(home.recentChats);
+      }
+      _homeSessionsSubscription = home.recentChats.listen((chats) {
+        directDatabaseSessions.assignAll(chats);
         update();
       });
     }
@@ -113,17 +118,8 @@ class ProgressController extends GetxController {
     update();
   }
 
-  /// All raw sessions available from HomeController or direct database cache
+  /// All raw sessions available from reactive SQLite / HomeController sync
   List<ChatSessionItem> get allSessions {
-    if (_homeController != null && _homeController!.recentChats.isNotEmpty) {
-      return _homeController!.recentChats.toList();
-    }
-    if (directDatabaseSessions.isNotEmpty) {
-      return directDatabaseSessions.toList();
-    }
-    if (_homeController != null) {
-      return _homeController!.recentChats.toList();
-    }
     return directDatabaseSessions.toList();
   }
 
@@ -154,15 +150,23 @@ class ProgressController extends GetxController {
     }).toList();
   }
 
+  /// Sessions filtered by both the active time-period and module filter
+  List<ChatSessionItem> get filteredPeriodSessions {
+    final filter = selectedFilter.value;
+    return periodSessions.where((s) => filter.matches(s.module)).toList();
+  }
+
   /// Previous period sessions for dynamic period-over-period trend calculations
   List<ChatSessionItem> get _previousPeriodSessions {
     final period = selectedPeriod.value;
+    final filter = selectedFilter.value;
     final now = DateTime.now();
 
     if (period == TimePeriod.last7Days) {
       final start = now.subtract(const Duration(days: 14));
       final end = now.subtract(const Duration(days: 7));
       return allCompletedSessions.where((s) {
+        if (!filter.matches(s.module)) return false;
         final sessionDate = s.endTime ?? s.updatedAt;
         return !sessionDate.isBefore(start) && sessionDate.isBefore(end);
       }).toList();
@@ -170,6 +174,7 @@ class ProgressController extends GetxController {
       final start = now.subtract(const Duration(days: 60));
       final end = now.subtract(const Duration(days: 30));
       return allCompletedSessions.where((s) {
+        if (!filter.matches(s.module)) return false;
         final sessionDate = s.endTime ?? s.updatedAt;
         return !sessionDate.isBefore(start) && sessionDate.isBefore(end);
       }).toList();
@@ -179,16 +184,17 @@ class ProgressController extends GetxController {
 
   /// Reactive calculation of the four practice overview statistic cards
   PracticeOverviewStats get overviewStats {
-    if (allCompletedSessions.isEmpty) {
+    final current = filteredPeriodSessions;
+    final previous = _previousPeriodSessions;
+    if (current.isEmpty && previous.isEmpty) {
       return PracticeOverviewStats.empty();
     }
 
-    final current = periodSessions;
     final isAllTime = selectedPeriod.value == TimePeriod.allTime;
 
     // 1. Total Completed Sessions
     final total = current.length;
-    final prevTotal = _previousPeriodSessions.length;
+    final prevTotal = previous.length;
     final totalTrend = _calculateTrend(
       total.toDouble(),
       prevTotal.toDouble(),
@@ -215,7 +221,7 @@ class ProgressController extends GetxController {
     // Previous period avg duration
     int prevSeconds = 0;
     int prevTimedCount = 0;
-    for (final s in _previousPeriodSessions) {
+    for (final s in previous) {
       final sec = s.duration.isNegative ? 0 : s.duration.inSeconds;
       if (sec > 0) {
         prevSeconds += sec;
@@ -239,11 +245,11 @@ class ProgressController extends GetxController {
         current.isNotEmpty ? (totalMessages / current.length).round() : 0;
 
     int prevMessages = 0;
-    for (final s in _previousPeriodSessions) {
+    for (final s in previous) {
       prevMessages += (s.messageCount ?? 0);
     }
-    final prevAvgMessages = _previousPeriodSessions.isNotEmpty
-        ? (prevMessages / _previousPeriodSessions.length).round()
+    final prevAvgMessages = previous.isNotEmpty
+        ? (prevMessages / previous.length).round()
         : 0;
     final messagesTrend = _calculateTrend(
       avgMessages.toDouble(),
@@ -260,11 +266,11 @@ class ProgressController extends GetxController {
         current.isNotEmpty ? (totalScore / current.length).round() : 0;
 
     int prevScore = 0;
-    for (final s in _previousPeriodSessions) {
+    for (final s in previous) {
       prevScore += (s.score ?? 0);
     }
-    final prevAvgScore = _previousPeriodSessions.isNotEmpty
-        ? (prevScore / _previousPeriodSessions.length).round()
+    final prevAvgScore = previous.isNotEmpty
+        ? (prevScore / previous.length).round()
         : 0;
     final scoreTrend = _calculateTrend(
       avgScore.toDouble(),
@@ -291,13 +297,9 @@ class ProgressController extends GetxController {
     double previous, {
     bool isAllTime = false,
   }) {
-    if (isAllTime) {
-      return '+0%';
-    }
-    if (previous <= 0) {
-      if (current > 0) {
-        return '+100%';
-      }
+    // Without a non-zero prior-period baseline (or in All Time), return neutral +0%
+    // rather than fabricating +100% or dividing by zero.
+    if (isAllTime || previous <= 0) {
       return '+0%';
     }
     final diff = current - previous;
@@ -308,12 +310,10 @@ class ProgressController extends GetxController {
     return '$percent%';
   }
 
-  /// Recent feedback list filtered by module selection, containing only completed sessions
+  /// Recent feedback list filtered by both period and module selection,
+  /// containing only completed sessions sorted newest-first.
   List<ChatSessionItem> get filteredFeedbackSessions {
-    final filter = selectedFilter.value;
-    final list = allCompletedSessions
-        .where((s) => filter.matches(s.module))
-        .toList();
+    final list = filteredPeriodSessions.toList();
     // Sort by latest session first
     list.sort((a, b) {
       final dateA = a.endTime ?? a.updatedAt;
@@ -325,12 +325,12 @@ class ProgressController extends GetxController {
     return list;
   }
 
-  /// Count of items for each module filter among completed sessions
-  int get allFeedbackCount => allCompletedSessions.length;
-  int get englishConversationCount => allCompletedSessions
+  /// Count of items for each module filter among completed sessions in the selected period
+  int get allFeedbackCount => periodSessions.length;
+  int get englishConversationCount => periodSessions
       .where((s) => s.module == PracticeModule.englishConversation)
       .length;
-  int get mockInterviewCount => allCompletedSessions
+  int get mockInterviewCount => periodSessions
       .where((s) => s.module == PracticeModule.mockInterview)
       .length;
 
@@ -357,6 +357,7 @@ class ProgressController extends GetxController {
         'duration': session.duration,
         'module': session.module,
         'title': session.title,
+        'canContinueSession': false,
       },
     );
   }

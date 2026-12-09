@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../../../core/widgets/app_dropdown.dart';
 
-class DesktopDropdownField<T> extends StatefulWidget {
+class DesktopDropdownField<T> extends StatelessWidget {
   final String label;
   final String? subtitle;
   final IconData leadingIcon;
@@ -22,26 +23,10 @@ class DesktopDropdownField<T> extends StatefulWidget {
   });
 
   @override
-  State<DesktopDropdownField<T>> createState() => _DesktopDropdownFieldState<T>();
-}
-
-class _DesktopDropdownFieldState<T> extends State<DesktopDropdownField<T>> {
-  bool _isHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final bgColor = isDark ? AppColors.darkCard : AppColors.lightSurface;
-    final borderColor = _isHovered
-        ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
-        : (isDark ? AppColors.darkBorder : AppColors.lightBorder);
-    final textColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final labelColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final iconColor = _isHovered
-        ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
-        : labelColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final labelColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,67 +37,31 @@ class _DesktopDropdownFieldState<T> extends State<DesktopDropdownField<T>> {
           runSpacing: 4,
           children: [
             Text(
-              widget.label,
+              label,
               style: AppTypography.settingLabel.copyWith(
                 color: labelColor,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),
-            if (widget.subtitle != null)
+            if (subtitle != null)
               Text(
-                widget.subtitle!,
+                subtitle!,
                 style: AppTypography.cardSubtitle.copyWith(
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                  color: isDark
+                      ? AppColors.darkTextMuted
+                      : AppColors.lightTextMuted,
                   fontSize: 11,
                 ),
               ),
           ],
         ),
         AppSpacing.h8,
-        MouseRegion(
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(color: borderColor, width: _isHovered ? 1.5 : 1),
-              boxShadow: _isHovered
-                  ? [
-                      BoxShadow(
-                        color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      )
-                    ]
-                  : null,
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<T>(
-                value: widget.value,
-                isExpanded: true,
-                dropdownColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: iconColor,
-                ),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
-                  fontFamily: AppTypography.fontFamily,
-                ),
-                items: widget.items,
-                onChanged: widget.onChanged,
-              ),
-            ),
-          ),
+        AppDropdown<T>(
+          value: value,
+          items: items,
+          onChanged: onChanged,
+          leadingIcon: leadingIcon,
         ),
       ],
     );
@@ -614,10 +563,11 @@ class FilterChipGroup extends StatelessWidget {
               ),
           ],
         ),
-        AppSpacing.h8,
+        AppSpacing.h12,
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: options.map((opt) {
             final isSelected = selectedOptions.contains(opt);
 
@@ -653,11 +603,12 @@ class _SelectableChipState extends State<_SelectableChip> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = AppColors.isDark(context);
 
     final unselectedBg = isDark ? AppColors.darkCard : AppColors.lightSurface;
     final unselectedBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final unselectedText = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final unselectedText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final bgColor = widget.isSelected
         ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
@@ -666,14 +617,16 @@ class _SelectableChipState extends State<_SelectableChip> {
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? AppColors.darkBorderSelected : AppColors.lightBorderSelected)
+        ? (isDark ? AppColors.darkBorderSelected : AppColors.primary)
         : (_isHovered
             ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
             : unselectedBorder);
 
     final textColor = widget.isSelected
         ? (isDark ? AppColors.darkTextPrimary : Colors.white)
-        : unselectedText;
+        : (_isHovered
+            ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
+            : unselectedText);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -683,25 +636,15 @@ class _SelectableChipState extends State<_SelectableChip> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
             border: Border.all(
               color: borderColor,
-              width: widget.isSelected ? 1.5 : 1,
+              width: 1,
             ),
-            boxShadow: widget.isSelected
-                ? [
-                    BoxShadow(
-                      color: isDark
-                          ? Colors.black.withValues(alpha: 0.25)
-                          : AppColors.primary.withValues(alpha: 0.12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    )
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -709,17 +652,23 @@ class _SelectableChipState extends State<_SelectableChip> {
               if (widget.isSelected) ...[
                 Icon(
                   Icons.check_rounded,
-                  size: 14,
-                  color: isDark ? AppColors.darkTextPrimary : Colors.white,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: widget.isSelected ? FontWeight.w600 : FontWeight.w500,
+                  size: 13.5,
                   color: textColor,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.cardSubtitle.copyWith(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    fontWeight:
+                        widget.isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: textColor,
+                  ),
                 ),
               ),
             ],

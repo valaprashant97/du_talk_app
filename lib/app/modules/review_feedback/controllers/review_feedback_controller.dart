@@ -1,10 +1,12 @@
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_time_utils.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/database/daos/session_metrics_dao.dart';
 import '../../../data/enums/practice_enums.dart';
@@ -14,7 +16,10 @@ import '../../../data/models/transcript_message.dart';
 import '../../../routes/app_routes.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../interview_session/controllers/interview_session_controller.dart';
+import '../../profile/controllers/profile_controller.dart';
+import '../../profile/models/profile_model.dart';
 import '../../session/controllers/session_controller.dart';
+import '../../../services/report_pdf_service.dart';
 import '../../../services/tts_service.dart';
 import '../../../services/transcript_evaluator.dart';
 
@@ -118,6 +123,10 @@ class ReviewFeedbackController extends GetxController {
   final Rxn<DateTime> sessionStartTime = Rxn<DateTime>();
   final Rxn<DateTime> sessionEndTime = Rxn<DateTime>();
   final Rx<Duration> sessionDuration = Duration.zero.obs;
+  final RxBool canContinueSession = false.obs;
+  final RxBool isExportingPdf = false.obs;
+  final RxBool isSharingReport = false.obs;
+  String? activeSessionId;
 
   final RxList<FeedbackMetric> metrics = <FeedbackMetric>[].obs;
   final RxList<String> keyStrengths = <String>[].obs;
@@ -147,9 +156,13 @@ class ReviewFeedbackController extends GetxController {
 
     ChatSessionItem? passedSession;
     SessionEvaluationResult? passedEvaluation;
+    canContinueSession.value = false;
 
     if (Get.arguments is Map) {
       final map = Get.arguments as Map;
+      if (map['canContinueSession'] == true) {
+        canContinueSession.value = true;
+      }
       if (map['evaluation'] is SessionEvaluationResult) {
         passedEvaluation = map['evaluation'] as SessionEvaluationResult;
       }
@@ -205,6 +218,7 @@ class ReviewFeedbackController extends GetxController {
 
   /// Manually loads feedback for a given session item.
   void loadSessionFeedback(ChatSessionItem session) {
+    canContinueSession.value = false;
     SessionController? sessionCtrl;
     if (Get.isRegistered<SessionController>()) {
       sessionCtrl = Get.find<SessionController>();
@@ -234,6 +248,7 @@ class ReviewFeedbackController extends GetxController {
     ChatSessionItem session,
     SessionController? sessionCtrl,
   ) {
+    activeSessionId = session.id;
     currentModule.value = session.module;
     sessionStartTime.value =
         session.startTime ?? session.updatedAt.subtract(session.duration);
@@ -341,8 +356,6 @@ class ReviewFeedbackController extends GetxController {
             keyStrengths: strengths,
             areasToImprove: improvements,
             improvementTips: tips,
-            decimalScores: savedReview.scores,
-            feedbackItems: savedFeedback,
           ),
           session,
         );
@@ -508,6 +521,7 @@ class ReviewFeedbackController extends GetxController {
     ChatSessionItem? session,
   ]) {
     if (session != null) {
+      activeSessionId = session.id;
       currentModule.value = session.module;
       sessionStartTime.value = session.startTime ?? sessionStartTime.value;
       sessionEndTime.value = session.endTime ?? sessionEndTime.value;
@@ -590,14 +604,118 @@ class ReviewFeedbackController extends GetxController {
   }
 
   void viewSessionChat() {
+    if (!canContinueSession.value) return;
     if (Get.previousRoute == AppRoutes.interviewSession) {
+      if (Get.isRegistered<InterviewSessionController>()) {
+        Get.find<InterviewSessionController>().resumeAfterFeedback();
+      }
       Get.back();
-    } else {
-      Get.toNamed(AppRoutes.interviewSession);
     }
   }
 
   Color getScoreColor(int score, bool isDark) {
     return isDark ? AppColors.primaryLight : AppColors.primary;
+  }
+
+  /// Dynamically fetches student profile from ProfileController or SQLite.
+  Future<ProfileModel> resolveStudentProfile() async {
+    if (Get.isRegistered<ProfileController>()) {
+      final profileCtrl = ProfileController.to;
+      if (profileCtrl.profileLoadFuture != null) {
+        await profileCtrl.profileLoadFuture;
+      }
+      return profileCtrl.profile.value;
+    }
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) {
+      return ProfileModel.defaultProfile;
+    }
+    try {
+      if (!AppDatabase.instance.isInitialized) {
+        await AppDatabase.instance.init();
+      }
+      return await AppDatabase.instance.userProfileDao.getProfile() ??
+          ProfileModel.defaultProfile;
+    } catch (_) {
+      return ProfileModel.defaultProfile;
+    }
+  }
+
+  String get _resolvedReportTitle {
+    final roleOrTopic = sessionRoleOrTopic.value.trim();
+    if (roleOrTopic.isNotEmpty) return roleOrTopic;
+    return currentModule.value.title;
+  }
+
+  Future<({Uint8List bytes, ProfileModel profile, String fileName})>
+      _buildCurrentReportBundle() async {
+    final profile = await resolveStudentProfile();
+    final now = DateTime.now();
+    final title = _resolvedReportTitle;
+    final bytes = await ReportPdfService.buildReportPdfBytes(
+      profile: profile,
+      module: currentModule.value,
+      sessionTitle: title,
+      overallScore: overallScore.value,
+      overallGrade: overallGrade.value,
+      performanceSummary: performanceSummary.value,
+      durationText: formattedDuration,
+      metrics: metrics.toList(),
+      keyStrengths: keyStrengths.toList(),
+      areasToImprove: areasToImprove.toList(),
+      improvementTips: improvementTips.toList(),
+      generatedAt: now,
+    );
+    final fileName = ReportPdfService.buildReportFileName(title, now);
+    return (bytes: bytes, profile: profile, fileName: fileName);
+  }
+
+  Future<String?> downloadPdfReport() async {
+    if (isExportingPdf.value) return null;
+    isExportingPdf.value = true;
+    try {
+      final bundle = await _buildCurrentReportBundle();
+      final savedFile = await ReportPdfService.savePdfToDownloads(
+        pdfBytes: bundle.bytes,
+        fileName: bundle.fileName,
+      );
+      AppSnackbar.show('PDF report saved to ${savedFile.path}');
+      return savedFile.path;
+    } catch (e) {
+      debugPrint('[ReviewFeedbackController] Error exporting PDF: $e');
+      AppSnackbar.show('Unable to export PDF report.');
+      return null;
+    } finally {
+      isExportingPdf.value = false;
+    }
+  }
+
+  Future<String?> shareReport() async {
+    if (isSharingReport.value) return null;
+    isSharingReport.value = true;
+    try {
+      final bundle = await _buildCurrentReportBundle();
+      final summary = ReportPdfService.buildShareSummaryText(
+        profile: bundle.profile,
+        module: currentModule.value,
+        sessionTitle: _resolvedReportTitle,
+        overallScore: overallScore.value,
+        overallGrade: overallGrade.value,
+        durationText: formattedDuration,
+        keyStrengths: keyStrengths.toList(),
+      );
+      final sharedFile = await ReportPdfService.shareReportPdf(
+        pdfBytes: bundle.bytes,
+        fileName: bundle.fileName,
+        summaryText: summary,
+        subject: 'DuTalk Performance Report - $_resolvedReportTitle',
+      );
+      return sharedFile.path;
+    } catch (e) {
+      debugPrint('[ReviewFeedbackController] Error sharing report: $e');
+      AppSnackbar.show('Unable to share report.');
+      return null;
+    } finally {
+      isSharingReport.value = false;
+    }
   }
 }

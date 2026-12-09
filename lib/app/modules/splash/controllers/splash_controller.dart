@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/database/app_database.dart';
@@ -27,7 +26,7 @@ class SplashController extends GetxController {
     _logoTimer = Timer(const Duration(milliseconds: 100), () {
       isLogoVisible.value = true;
     });
-    _timer = Timer(const Duration(seconds: 2), checkOnboardingAndNavigate);
+    _timer = Timer(const Duration(seconds: 2), navigateToHome);
   }
 
   Future<void> _restoreDesktopTitleBar() async {
@@ -58,7 +57,8 @@ class SplashController extends GetxController {
     }
   }
 
-  Future<String> checkOnboardingAndNavigate() async {
+  /// Initializes the local database if needed and navigates directly to Home.
+  Future<String> navigateToHome() async {
     if (_isNavigating) return Get.currentRoute;
     _isNavigating = true;
 
@@ -70,77 +70,16 @@ class SplashController extends GetxController {
     await _restoreDesktopTitleBar();
 
     try {
-      if (!AppDatabase.instance.isInitialized) {
-        if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
-          _safeNavigate(AppRoutes.onboarding);
-          return AppRoutes.onboarding;
-        }
+      if (!AppDatabase.instance.isInitialized &&
+          (kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST'))) {
         await AppDatabase.instance.init();
       }
-
-      final completed = await AppDatabase.instance.appSettingsDao
-          .getSetting('onboarding_completed');
-
-      bool isCompleted = completed == 'true';
-      if (!isCompleted && !kIsWeb && !Platform.environment.containsKey('FLUTTER_TEST')) {
-        try {
-          final gsVal = GetStorage().read('onboarding_completed');
-          if (gsVal == true || gsVal == 'true') {
-            isCompleted = true;
-            await AppDatabase.instance.appSettingsDao
-                .setSetting('onboarding_completed', 'true');
-          }
-        } catch (_) {}
-      }
-
-      if (isCompleted) {
-        _safeNavigate(AppRoutes.home);
-        return AppRoutes.home;
-      }
-
-      // Check if user has mid-onboarding progress saved
-      final draftStep = await AppDatabase.instance.appSettingsDao
-          .getSetting('onboarding_current_step');
-
-      // If user has never started onboarding and has pre-existing user data,
-      // they are upgrading from an older version -> mark onboarding complete without overwriting
-      if (draftStep == null) {
-        final profile =
-            await AppDatabase.instance.userProfileDao.getProfile();
-
-        // Check for real, non-demo sessions
-        int realSessionCount = 0;
-        try {
-          final res = await AppDatabase.instance.db.rawQuery(
-            "SELECT COUNT(*) FROM chat_sessions WHERE id NOT IN ('chat_1', 'chat_2', 'chat_3', 'chat_4', 'chat_5')",
-          );
-          if (res.isNotEmpty && res.first.values.isNotEmpty) {
-            realSessionCount = int.tryParse(res.first.values.first.toString()) ?? 0;
-          }
-        } catch (_) {}
-
-        final hasExistingData = (profile != null &&
-                profile.fullName.trim().isNotEmpty &&
-                profile.fullName != 'Student User' &&
-                profile.enrollmentNo != 'Not Set') ||
-            realSessionCount > 0;
-
-        if (hasExistingData) {
-          await AppDatabase.instance.appSettingsDao
-              .setSetting('onboarding_completed', 'true');
-          _safeNavigate(AppRoutes.home);
-          return AppRoutes.home;
-        }
-      }
-
-      // First time launch or resuming mid-onboarding
-      _safeNavigate(AppRoutes.onboarding);
-      return AppRoutes.onboarding;
     } catch (e) {
-      debugPrint('[SplashController] Navigation routing note: $e');
-      _safeNavigate(AppRoutes.onboarding);
-      return AppRoutes.onboarding;
+      debugPrint('[SplashController] Database init note: $e');
     }
+
+    _safeNavigate(AppRoutes.home);
+    return AppRoutes.home;
   }
 
   @override

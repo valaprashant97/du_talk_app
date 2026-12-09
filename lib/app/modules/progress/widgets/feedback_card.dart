@@ -90,7 +90,7 @@ class _FeedbackCardState extends State<FeedbackCard> {
                 height: 44,
                 decoration: BoxDecoration(
                   color: moduleBadgeBg,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   border: Border.all(
                     color: isDark
                         ? AppColors.darkBorder

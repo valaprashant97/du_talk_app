@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io'
     show
         Platform,
@@ -9,21 +10,24 @@ import 'dart:io'
         ProcessStartMode,
         File;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart' show IconData, Icons;
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:path/path.dart' as p;
 import '../core/utils/secure_storage_util.dart';
+import '../core/utils/text_sanitizer.dart';
 import '../data/database/app_database.dart';
 import '../data/enums/ai_provider.dart';
 import '../data/enums/practice_enums.dart';
-import '../data/models/session_tracking_models.dart';
 import '../data/models/transcript_message.dart';
+import '../modules/profile/controllers/profile_controller.dart';
 import '../modules/review_feedback/controllers/review_feedback_controller.dart';
 import '../modules/session/controllers/session_controller.dart';
-import 'ollama_prompt_builder.dart';
-import 'transcript_evaluator.dart';
+import 'prompt_templates.dart';
+import 'transcript_evaluator.dart'
+    show SessionEvaluationResult, SpeakingMetricsSummary, TranscriptEvaluator;
 
 /// Result returned from testing an AI Provider connection.
 class AiConnectionResult {
@@ -53,10 +57,7 @@ class AiConnectionResult {
   }
 
   factory AiConnectionResult.failure(String message) {
-    return AiConnectionResult(
-      isSuccess: false,
-      message: message,
-    );
+    return AiConnectionResult(isSuccess: false, message: message);
   }
 }
 
@@ -173,10 +174,7 @@ class ModelInferenceTestResult {
   }
 
   factory ModelInferenceTestResult.failure(String error) {
-    return ModelInferenceTestResult(
-      isSuccess: false,
-      errorMessage: error,
-    );
+    return ModelInferenceTestResult(isSuccess: false, errorMessage: error);
   }
 }
 
@@ -252,10 +250,10 @@ class AiVerificationResult {
   const AiVerificationResult.success({
     required this.providerName,
     required this.modelName,
-  })  : isAvailable = true,
-        failureReason = AiVerificationFailureReason.unknown,
-        errorMessage = null,
-        suggestion = null;
+  }) : isAvailable = true,
+       failureReason = AiVerificationFailureReason.unknown,
+       errorMessage = null,
+       suggestion = null;
 
   const AiVerificationResult.failure({
     required this.providerName,
@@ -272,14 +270,15 @@ class AiService extends GetxService {
   Dio _dio;
 
   AiService({Dio? customDio})
-      : _dio = customDio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 45),
-                sendTimeout: const Duration(seconds: 15),
-              ),
-            );
+    : _dio =
+          customDio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 45),
+              sendTimeout: const Duration(seconds: 15),
+            ),
+          );
 
   Dio get dio => _dio;
   void setDio(Dio d) => _dio = d;
@@ -291,7 +290,6 @@ class AiService extends GetxService {
   static const String _keyActiveProvider = 'ai_active_provider';
   static const String _keyOllamaBaseUrl = 'ai_ollama_base_url';
   static const String _keyOllamaModel = 'ai_ollama_model';
-  static const String _keyOllamaV2Migrated = 'ai_ollama_v2_migrated';
   static const String _keyOllamaApiKeyEnc = 'ai_ollama_api_key_enc';
   static const String _keyOpenRouterBaseUrl = 'ai_openrouter_base_url';
   static const String _keyOpenRouterModel = 'ai_openrouter_model';
@@ -302,11 +300,8 @@ class AiService extends GetxService {
 
   // Ollama configuration
   final RxString ollamaBaseUrl = 'http://localhost:11434'.obs;
-  final RxString ollamaModel = OllamaPromptBuilder.defaultOllamaModel.obs;
+  final RxString ollamaModel = 'llama3.2'.obs;
   final RxString ollamaApiKey = ''.obs;
-
-  /// Allows unit tests with a mocked Dio adapter to exercise live HTTP payloads.
-  bool allowNetworkInTest = false;
 
   // OpenRouter configuration
   final RxString openRouterBaseUrl = 'https://openrouter.ai/api/v1'.obs;
@@ -388,44 +383,23 @@ class AiService extends GetxService {
     }
   }
 
-  String _enforceExclusiveOllamaModel(String candidate) {
-    final trimmed = candidate.trim();
-    if (_isTestEnv) {
-      return trimmed.isNotEmpty
-          ? trimmed
-          : OllamaPromptBuilder.defaultOllamaModel;
-    }
-    if (trimmed == OllamaPromptBuilder.defaultOllamaModel ||
-        trimmed.startsWith('${OllamaPromptBuilder.defaultOllamaModel}:')) {
-      return trimmed;
-    }
-    return OllamaPromptBuilder.defaultOllamaModel;
-  }
-
   void _loadSettings() {
     try {
       final providerStr = _read<String>(_keyActiveProvider);
-      if (_isTestEnv) {
-        if (providerStr != null) {
-          activeProvider.value = providerStr == AiProvider.openRouter.name
-              ? AiProvider.openRouter
-              : AiProvider.ollama;
-        }
-      } else {
-        activeProvider.value = AiProvider.ollama;
-        _write(_keyActiveProvider, AiProvider.ollama.name);
+      if (providerStr != null) {
+        activeProvider.value = providerStr == AiProvider.openRouter.name
+            ? AiProvider.openRouter
+            : AiProvider.ollama;
       }
 
       // Ollama
       final oUrl = _read<String>(_keyOllamaBaseUrl);
-      if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
+      if (oUrl != null && oUrl.isNotEmpty) {
+        ollamaBaseUrl.value = oUrl;
+      }
 
       final oModel = _read<String>(_keyOllamaModel);
-      if (!_isTestEnv) {
-        ollamaModel.value = OllamaPromptBuilder.defaultOllamaModel;
-        _write(_keyOllamaModel, OllamaPromptBuilder.defaultOllamaModel);
-        _write(_keyOllamaV2Migrated, true);
-      } else if (oModel != null && oModel.isNotEmpty) {
+      if (oModel != null && oModel.isNotEmpty) {
         ollamaModel.value = oModel;
       }
 
@@ -436,10 +410,14 @@ class AiService extends GetxService {
 
       // OpenRouter
       final orUrl = _read<String>(_keyOpenRouterBaseUrl);
-      if (orUrl != null && orUrl.isNotEmpty) openRouterBaseUrl.value = orUrl;
+      if (orUrl != null && orUrl.isNotEmpty) {
+        openRouterBaseUrl.value = orUrl;
+      }
 
       final orModel = _read<String>(_keyOpenRouterModel);
-      if (orModel != null && orModel.isNotEmpty) openRouterModel.value = orModel;
+      if (orModel != null && orModel.isNotEmpty) {
+        openRouterModel.value = orModel;
+      }
 
       final orKeyEnc = _read<String>(_keyOpenRouterApiKeyEnc);
       if (orKeyEnc != null && orKeyEnc.isNotEmpty) {
@@ -459,29 +437,19 @@ class AiService extends GetxService {
       }
       final dao = AppDatabase.instance.appSettingsDao;
       final providerStr = await dao.getSetting(_keyActiveProvider);
-      if (_isTestEnv) {
-        if (providerStr != null && providerStr.isNotEmpty) {
-          activeProvider.value = providerStr == AiProvider.openRouter.name
-              ? AiProvider.openRouter
-              : AiProvider.ollama;
-        }
-      } else {
-        activeProvider.value = AiProvider.ollama;
-        await dao.setSetting(_keyActiveProvider, AiProvider.ollama.name);
+      if (providerStr != null && providerStr.isNotEmpty) {
+        activeProvider.value = providerStr == AiProvider.openRouter.name
+            ? AiProvider.openRouter
+            : AiProvider.ollama;
       }
 
       final oUrl = await dao.getSetting(_keyOllamaBaseUrl);
-      if (oUrl != null && oUrl.isNotEmpty) ollamaBaseUrl.value = oUrl;
+      if (oUrl != null && oUrl.isNotEmpty) {
+        ollamaBaseUrl.value = oUrl;
+      }
 
       final oModel = await dao.getSetting(_keyOllamaModel);
-      if (!_isTestEnv) {
-        ollamaModel.value = OllamaPromptBuilder.defaultOllamaModel;
-        await dao.setSetting(
-          _keyOllamaModel,
-          OllamaPromptBuilder.defaultOllamaModel,
-        );
-        await dao.setSetting(_keyOllamaV2Migrated, 'true');
-      } else if (oModel != null && oModel.isNotEmpty) {
+      if (oModel != null && oModel.isNotEmpty) {
         ollamaModel.value = oModel;
       }
 
@@ -491,10 +459,14 @@ class AiService extends GetxService {
       }
 
       final orUrl = await dao.getSetting(_keyOpenRouterBaseUrl);
-      if (orUrl != null && orUrl.isNotEmpty) openRouterBaseUrl.value = orUrl;
+      if (orUrl != null && orUrl.isNotEmpty) {
+        openRouterBaseUrl.value = orUrl;
+      }
 
       final orModel = await dao.getSetting(_keyOpenRouterModel);
-      if (orModel != null && orModel.isNotEmpty) openRouterModel.value = orModel;
+      if (orModel != null && orModel.isNotEmpty) {
+        openRouterModel.value = orModel;
+      }
 
       final orKeyEnc = await dao.getSetting(_keyOpenRouterApiKeyEnc);
       if (orKeyEnc != null && orKeyEnc.isNotEmpty) {
@@ -555,7 +527,7 @@ class AiService extends GetxService {
   // --- Provider Configuration Mutators ---
 
   void setActiveProvider(AiProvider provider) {
-    activeProvider.value = _isTestEnv ? provider : AiProvider.ollama;
+    activeProvider.value = provider;
     _saveSettings();
   }
 
@@ -565,7 +537,7 @@ class AiService extends GetxService {
   }
 
   void setOllamaModel(String model) {
-    ollamaModel.value = _enforceExclusiveOllamaModel(model);
+    ollamaModel.value = model.trim();
     _saveSettings();
   }
 
@@ -613,7 +585,9 @@ class AiService extends GetxService {
     if (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
     }
-    if (trimmed.isNotEmpty && !trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    if (trimmed.isNotEmpty &&
+        !trimmed.startsWith('http://') &&
+        !trimmed.startsWith('https://')) {
       trimmed = 'http://$trimmed';
     }
     return trimmed;
@@ -629,44 +603,54 @@ class AiService extends GetxService {
   }) async {
     final targetProvider = provider ?? activeProvider.value;
     final targetUrl = _normalizeUrl(
-      baseUrl ?? (targetProvider == AiProvider.ollama ? ollamaBaseUrl.value : openRouterBaseUrl.value),
+      baseUrl ??
+          (targetProvider == AiProvider.ollama
+              ? ollamaBaseUrl.value
+              : openRouterBaseUrl.value),
     );
-    final targetKey = apiKey ??
-        (targetProvider == AiProvider.ollama ? ollamaApiKey.value : openRouterApiKey.value);
-    final targetModel = model ??
-        (targetProvider == AiProvider.ollama ? ollamaModel.value : openRouterModel.value);
+    final targetKey =
+        apiKey ??
+        (targetProvider == AiProvider.ollama
+            ? ollamaApiKey.value
+            : openRouterApiKey.value);
+    final targetModel =
+        model ??
+        (targetProvider == AiProvider.ollama
+            ? ollamaModel.value
+            : openRouterModel.value);
 
     isTestingConnection.value = true;
-    lastConnectionStatus.value = 'Testing connection to ${targetProvider.shortLabel}...';
+    lastConnectionStatus.value =
+        'Testing connection to ${targetProvider.shortLabel}...';
     lastConnectionSuccess.value = null;
 
     try {
-      if (_isTestEnv) {
-        await Future.delayed(const Duration(milliseconds: 10));
-        const res = AiConnectionResult(
-          isSuccess: true,
-          message: 'Connection successful (Test Mode)',
-          latencyMs: 15,
-        );
-        lastConnectionStatus.value = res.message;
-        lastConnectionSuccess.value = true;
-        return res;
-      }
-
       final stopwatch = Stopwatch()..start();
 
       if (targetProvider == AiProvider.ollama) {
-        // Test Ollama endpoint: /api/tags or /api/version
+        if (targetUrl.isEmpty) {
+          throw const AiException(
+            'Ollama Base URL cannot be empty.',
+            provider: AiProvider.ollama,
+          );
+        }
+
         final models = await _fetchOllamaModels(targetUrl);
         stopwatch.stop();
 
-        final hasTargetModel = models.contains(targetModel) || models.any((m) => m.startsWith(targetModel));
+        final hasTargetModel =
+            targetModel.isNotEmpty &&
+            (models.contains(targetModel) ||
+                models.any((m) => m.startsWith(targetModel)));
         final modelNote = models.isEmpty
-            ? ' (No local models found yet. Pull one via `ollama pull $targetModel`)'
-            : (hasTargetModel ? ' • Model "$targetModel" is installed' : ' • ${models.length} model(s) installed');
+            ? ' (No local models found yet. Pull one via `ollama pull ${targetModel.isNotEmpty ? targetModel : "llama3.2"}`)'
+            : (hasTargetModel
+                  ? ' • Model "$targetModel" is installed'
+                  : ' • ${models.length} model(s) installed');
 
         final result = AiConnectionResult.success(
-          message: 'Connected to Ollama in ${stopwatch.elapsedMilliseconds}ms$modelNote',
+          message:
+              'Connected to Ollama in ${stopwatch.elapsedMilliseconds}ms$modelNote',
           latencyMs: stopwatch.elapsedMilliseconds,
           models: models,
         );
@@ -674,10 +658,9 @@ class AiService extends GetxService {
         lastConnectionSuccess.value = true;
         return result;
       } else {
-        // Test OpenRouter endpoint: /auth/key then /models with Authorization header
         if (targetKey.isEmpty) {
           throw const AiException(
-            'OpenRouter API key is required. Please paste your API key.',
+            'OpenRouter API key is required. Please paste your API key in Settings.',
             statusCode: 401,
             provider: AiProvider.openRouter,
           );
@@ -688,7 +671,8 @@ class AiService extends GetxService {
         stopwatch.stop();
 
         final result = AiConnectionResult.success(
-          message: 'Connected to OpenRouter in ${stopwatch.elapsedMilliseconds}ms (${models.length} models accessible)',
+          message:
+              'Connected to OpenRouter in ${stopwatch.elapsedMilliseconds}ms (${models.length} models accessible)',
           latencyMs: stopwatch.elapsedMilliseconds,
           models: models,
         );
@@ -717,14 +701,17 @@ class AiService extends GetxService {
 
   // --- Session Pre-Flight Verification ---
 
+  @visibleForTesting
   bool? mockVerificationSuccess;
+  @visibleForTesting
   String? mockVerificationError;
+  @visibleForTesting
   String? mockVerificationSuggestion;
+  @visibleForTesting
   AiVerificationFailureReason? mockVerificationReason;
 
   /// Verifies that the selected AI provider (Ollama or OpenRouter) is connected,
-  /// the model is available, and the API is reachable before starting a practice session.
-  /// For OpenRouter, checks internet connectivity and API key validity.
+  /// the user's selected model is available, and the API is reachable before starting a session.
   /// If disconnected, internet unavailable, API key invalid, or model unreachable,
   /// session startup will be blocked with a clear diagnostic error message.
   Future<AiVerificationResult> verifyActiveProviderAndModel() async {
@@ -738,25 +725,41 @@ class AiService extends GetxService {
         return AiVerificationResult.failure(
           providerName: activeProvider.value.displayName,
           modelName: currentModel,
-          failureReason: mockVerificationReason ?? AiVerificationFailureReason.unknown,
-          errorMessage: mockVerificationError ?? 'Simulated AI connection failure.',
-          suggestion: mockVerificationSuggestion ?? 'Configure settings or check network connectivity.',
+          failureReason:
+              mockVerificationReason ?? AiVerificationFailureReason.unknown,
+          errorMessage:
+              mockVerificationError ?? 'AI connection verification failed.',
+          suggestion:
+              mockVerificationSuggestion ??
+              'Check your settings or network connectivity.',
         );
       }
     }
 
-    if (_isTestEnv) {
-      return AiVerificationResult.success(
-        providerName: activeProvider.value.displayName,
-        modelName: currentModel,
+    final provider = activeProvider.value;
+    final model = currentModel.trim();
+
+    if (model.isEmpty) {
+      return AiVerificationResult.failure(
+        providerName: provider.displayName,
+        failureReason: AiVerificationFailureReason.modelUnreachable,
+        errorMessage: 'No AI model has been selected.',
+        suggestion:
+            'Please select a model in Settings before starting a session.',
       );
     }
 
-    final provider = activeProvider.value;
-    final model = currentModel;
-
     if (provider == AiProvider.ollama) {
       final url = _normalizeUrl(ollamaBaseUrl.value);
+      if (url.isEmpty) {
+        return const AiVerificationResult.failure(
+          providerName: 'Ollama',
+          failureReason: AiVerificationFailureReason.providerDisconnected,
+          errorMessage: 'Ollama Base URL is not configured.',
+          suggestion: 'Please configure the Ollama Base URL in Settings.',
+        );
+      }
+
       try {
         final models = await _fetchOllamaModels(url);
         if (models.isEmpty) {
@@ -764,12 +767,13 @@ class AiService extends GetxService {
             providerName: 'Ollama',
             modelName: model,
             failureReason: AiVerificationFailureReason.modelUnreachable,
-            errorMessage: 'No models found in Ollama locally.',
-            suggestion: 'Install $model with `ollama pull $model` or choose another model in Settings.',
+            errorMessage: 'No models found in local Ollama instance.',
+            suggestion:
+                'Install $model with `ollama pull $model` or choose another installed model in Settings.',
           );
         }
 
-        final targetLower = model.toLowerCase().trim();
+        final targetLower = model.toLowerCase();
         final hasModel = models.any((m) {
           final mLower = m.toLowerCase().trim();
           return mLower == targetLower ||
@@ -784,7 +788,8 @@ class AiService extends GetxService {
             modelName: model,
             failureReason: AiVerificationFailureReason.modelUnreachable,
             errorMessage: 'Model "$model" is not installed in Ollama.',
-            suggestion: 'Run `ollama pull $model` or choose an installed model in Settings.',
+            suggestion:
+                'Run `ollama pull $model` or choose an installed model in Settings.',
           );
         }
 
@@ -793,28 +798,30 @@ class AiService extends GetxService {
           modelName: model,
         );
       } on DioException catch (e) {
-        final isTimeout = e.type == DioExceptionType.connectionTimeout ||
+        final isTimeout =
+            e.type == DioExceptionType.connectionTimeout ||
             e.type == DioExceptionType.sendTimeout ||
             e.type == DioExceptionType.receiveTimeout;
         final isConnError = e.type == DioExceptionType.connectionError;
         final reason = (isTimeout || isConnError)
             ? AiVerificationFailureReason.providerDisconnected
             : (e.response?.statusCode == 404
-                ? AiVerificationFailureReason.modelUnreachable
-                : AiVerificationFailureReason.unknown);
+                  ? AiVerificationFailureReason.modelUnreachable
+                  : AiVerificationFailureReason.unknown);
 
         final shortError = (isTimeout || isConnError)
             ? 'Cannot connect to Ollama at $url.'
             : (e.response?.statusCode == 404
-                ? 'Model "$model" or endpoint not found on Ollama.'
-                : 'Ollama returned an unexpected error (${e.response?.statusCode ?? "network"}).');
+                  ? 'Model "$model" or endpoint not found on Ollama.'
+                  : 'Ollama returned error (${e.response?.statusCode ?? "network"}).');
 
         return AiVerificationResult.failure(
           providerName: 'Ollama',
           modelName: model,
           failureReason: reason,
           errorMessage: shortError,
-          suggestion: 'Ensure Ollama is running (`ollama serve`) or check Settings.',
+          suggestion:
+              'Ensure Ollama is running (`ollama serve`) and accessible.',
         );
       } catch (e) {
         return AiVerificationResult.failure(
@@ -822,15 +829,17 @@ class AiService extends GetxService {
           modelName: model,
           failureReason: AiVerificationFailureReason.providerDisconnected,
           errorMessage: 'Cannot connect to Ollama: $e',
-          suggestion: 'Ensure Ollama is running (`ollama serve`) and accessible.',
+          suggestion:
+              'Ensure Ollama is running (`ollama serve`) and accessible.',
         );
       }
     } else {
       // OpenRouter: Check Internet Connectivity first
-      if (!kIsWeb && !_isTestEnv) {
+      if (!kIsWeb) {
         try {
-          final lookup = await InternetAddress.lookup('openrouter.ai')
-              .timeout(const Duration(seconds: 4));
+          final lookup = await InternetAddress.lookup(
+            'openrouter.ai',
+          ).timeout(const Duration(seconds: 4));
           if (lookup.isEmpty || lookup[0].rawAddress.isEmpty) {
             return const AiVerificationResult.failure(
               providerName: 'OpenRouter',
@@ -888,7 +897,7 @@ class AiService extends GetxService {
           );
         }
 
-        final targetLower = model.toLowerCase().trim();
+        final targetLower = model.toLowerCase();
         final hasModel = models.any((m) {
           final mLower = m.toLowerCase().trim();
           return mLower == targetLower ||
@@ -921,15 +930,18 @@ class AiService extends GetxService {
           );
         }
 
-        // If rate limited (429) during model catalog lookup, permit proceeding since key is valid
         if (status == 429) {
-          return AiVerificationResult.success(
+          return const AiVerificationResult.failure(
             providerName: 'OpenRouter',
-            modelName: model,
+            failureReason: AiVerificationFailureReason.unknown,
+            errorMessage: 'OpenRouter rate limit reached (429).',
+            suggestion:
+                'Please wait a moment before starting your session or check your account limits.',
           );
         }
 
-        if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+        if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
           return const AiVerificationResult.failure(
             providerName: 'OpenRouter',
             failureReason: AiVerificationFailureReason.providerDisconnected,
@@ -960,7 +972,7 @@ class AiService extends GetxService {
           providerName: 'OpenRouter',
           modelName: model,
           failureReason: AiVerificationFailureReason.providerDisconnected,
-          errorMessage: 'Cannot connect to OpenRouter.',
+          errorMessage: 'Cannot connect to OpenRouter: $e',
           suggestion: 'Check your internet connection and API key in Settings.',
         );
       }
@@ -974,16 +986,6 @@ class AiService extends GetxService {
     isFetchingModels.value = true;
 
     try {
-      if (_isTestEnv) {
-        final mockList = targetProvider.recommendedModels;
-        if (targetProvider == AiProvider.ollama) {
-          availableOllamaModels.assignAll(mockList);
-        } else {
-          availableOpenRouterModels.assignAll(mockList);
-        }
-        return mockList;
-      }
-
       if (targetProvider == AiProvider.ollama) {
         final models = await _fetchOllamaModels(ollamaBaseUrl.value);
         availableOllamaModels.assignAll(models);
@@ -991,12 +993,15 @@ class AiService extends GetxService {
       } else {
         if (openRouterApiKey.value.trim().isEmpty) {
           throw const AiException(
-            'Please enter your OpenRouter API key to fetch available models.',
+            'Please enter your OpenRouter API key in Settings to fetch available models.',
             statusCode: 401,
             provider: AiProvider.openRouter,
           );
         }
-        final models = await _fetchOpenRouterModels(openRouterBaseUrl.value, openRouterApiKey.value);
+        final models = await _fetchOpenRouterModels(
+          openRouterBaseUrl.value,
+          openRouterApiKey.value,
+        );
         availableOpenRouterModels.assignAll(models);
         return models;
       }
@@ -1006,15 +1011,16 @@ class AiService extends GetxService {
   }
 
   Future<List<String>> _fetchOllamaModels(String baseUrl) async {
+    final clean = _normalizeUrl(baseUrl);
     try {
       final response = await _dio.get(
-        '$baseUrl/api/tags',
+        '$clean/api/tags',
         options: Options(responseType: ResponseType.json),
       );
       if (response.statusCode == 200 && response.data is Map) {
         final rawModels = response.data['models'];
         if (rawModels is List) {
-          final parsed = rawModels
+          return rawModels
               .map((item) {
                 if (item is Map && item['name'] != null) {
                   return item['name'].toString();
@@ -1023,42 +1029,47 @@ class AiService extends GetxService {
               })
               .where((name) => name.isNotEmpty)
               .toList();
-          if (!_isTestEnv) {
-            final filtered = parsed
-                .where((name) =>
-                    name == OllamaPromptBuilder.defaultOllamaModel ||
-                    name.startsWith(
-                        '${OllamaPromptBuilder.defaultOllamaModel}:'))
-                .toList();
-            if (filtered.isNotEmpty) return filtered;
-          }
-          return parsed;
         }
       }
-    } catch (_) {
-      // Fallback: check OpenAI-compatible /v1/models
-      try {
-        final altResponse = await _dio.get(
-          '$baseUrl/v1/models',
-          options: Options(responseType: ResponseType.json),
-        );
-        if (altResponse.statusCode == 200 && altResponse.data is Map) {
-          final data = altResponse.data['data'];
-          if (data is List) {
-            return data
-                .map((item) => (item is Map && item['id'] != null) ? item['id'].toString() : '')
-                .where((name) => name.isNotEmpty)
-                .toList();
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout) {
+        rethrow;
+      }
+      // If 404, check OpenAI-compatible /v1/models
+      if (e.response?.statusCode == 404) {
+        try {
+          final altResponse = await _dio.get(
+            '$clean/v1/models',
+            options: Options(responseType: ResponseType.json),
+          );
+          if (altResponse.statusCode == 200 && altResponse.data is Map) {
+            final data = altResponse.data['data'];
+            if (data is List) {
+              return data
+                  .map(
+                    (item) => (item is Map && item['id'] != null)
+                        ? item['id'].toString()
+                        : '',
+                  )
+                  .where((name) => name.isNotEmpty)
+                  .toList();
+            }
           }
+        } catch (_) {
+          rethrow;
         }
-      } catch (err) {
-        if (err is DioException) rethrow;
+      } else {
+        rethrow;
       }
     }
     return <String>[];
   }
 
-  Future<List<String>> _fetchOpenRouterModels(String baseUrl, String apiKey) async {
+  Future<List<String>> _fetchOpenRouterModels(
+    String baseUrl,
+    String apiKey,
+  ) async {
     final clean = _normalizeUrl(baseUrl);
     final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
     try {
@@ -1078,25 +1089,28 @@ class AiService extends GetxService {
         final data = response.data['data'];
         if (data is List) {
           final list = data
-              .map((item) => (item is Map && item['id'] != null) ? item['id'].toString() : '')
+              .map(
+                (item) => (item is Map && item['id'] != null)
+                    ? item['id'].toString()
+                    : '',
+              )
               .where((name) => name.isNotEmpty)
               .toList();
-          if (list.isNotEmpty) {
-            availableOpenRouterModels.assignAll(list);
-            return list;
-          }
+          availableOpenRouterModels.assignAll(list);
+          return list;
         }
       }
     } on DioException catch (e) {
-      if (e.response?.statusCode == 429 && availableOpenRouterModels.isNotEmpty) {
-        debugPrint('[AiService] /models returned 429, using cached models list.');
+      if (e.response?.statusCode == 429 &&
+          availableOpenRouterModels.isNotEmpty) {
+        debugPrint(
+          '[AiService] OpenRouter /models returned 429, using recently cached models.',
+        );
         return availableOpenRouterModels.toList();
       }
       rethrow;
     }
-    return availableOpenRouterModels.isNotEmpty
-        ? availableOpenRouterModels.toList()
-        : AiProvider.openRouter.recommendedModels;
+    return <String>[];
   }
 
   /// Public accessor to fetch Ollama models from baseUrl via GET /api/tags
@@ -1144,28 +1158,10 @@ class AiService extends GetxService {
     return await _fetchOpenRouterModels(clean, apiKey);
   }
 
-  // --- Mocks for Testing ---
-  OllamaInstallationStatus? mockOllamaInstallation;
-  ModelInferenceTestResult? mockModelInferenceResult;
-  bool? mockStartOllamaSuccess;
-  List<OllamaModelDetails>? mockOllamaModelsDetailed;
-  List<OpenRouterModelDetails>? mockOpenRouterModelsDetailed;
-
   /// Detects whether Ollama is installed on the user's PC and if its service is active.
-  Future<OllamaInstallationStatus> checkOllamaInstallation(String baseUrl) async {
-    if (mockOllamaInstallation != null) {
-      return mockOllamaInstallation!;
-    }
-
-    if (_isTestEnv) {
-      return const OllamaInstallationStatus(
-        isInstalled: true,
-        version: '0.5.4',
-        binaryPath: 'C:\\Users\\admin\\AppData\\Local\\Programs\\Ollama\\ollama.exe',
-        isServiceRunning: true,
-      );
-    }
-
+  Future<OllamaInstallationStatus> checkOllamaInstallation(
+    String baseUrl,
+  ) async {
     bool isServiceRunning = false;
     String? version;
     String? binaryPath;
@@ -1193,14 +1189,23 @@ class AiService extends GetxService {
         try {
           final res = await Process.run('where.exe', ['ollama']);
           if (res.exitCode == 0 && res.stdout.toString().trim().isNotEmpty) {
-            binaryPath = res.stdout.toString().trim().split(RegExp(r'[\r\n]+')).first;
+            binaryPath = res.stdout
+                .toString()
+                .trim()
+                .split(RegExp(r'[\r\n]+'))
+                .first;
           }
         } catch (_) {}
 
         if (binaryPath == null) {
           final localAppData = Platform.environment['LOCALAPPDATA'];
           if (localAppData != null) {
-            final defaultPath = p.join(localAppData, 'Programs', 'Ollama', 'ollama.exe');
+            final defaultPath = p.join(
+              localAppData,
+              'Programs',
+              'Ollama',
+              'ollama.exe',
+            );
             if (File(defaultPath).existsSync()) {
               binaryPath = defaultPath;
             }
@@ -1211,7 +1216,10 @@ class AiService extends GetxService {
           try {
             final vRes = await Process.run(binaryPath, ['--version']);
             if (vRes.exitCode == 0) {
-              version = vRes.stdout.toString().trim().replaceFirst('ollama version is ', '');
+              version = vRes.stdout.toString().trim().replaceFirst(
+                'ollama version is ',
+                '',
+              );
             }
           } catch (_) {}
         }
@@ -1237,11 +1245,6 @@ class AiService extends GetxService {
 
   /// Attempts to launch the Ollama background service if stopped.
   Future<bool> startOllamaService({String? binaryPath}) async {
-    if (mockStartOllamaSuccess != null) {
-      return mockStartOllamaSuccess!;
-    }
-    if (_isTestEnv) return true;
-
     if (!kIsWeb && Platform.isWindows) {
       try {
         final exe = binaryPath ?? 'ollama';
@@ -1264,15 +1267,6 @@ class AiService extends GetxService {
   }) async {
     final cleanUrl = _normalizeUrl(baseUrl ?? ollamaBaseUrl.value);
 
-    if (_isTestEnv) {
-      onProgress(0.1, 'pulling manifest');
-      await Future.delayed(const Duration(milliseconds: 10));
-      onProgress(0.5, 'downloading');
-      await Future.delayed(const Duration(milliseconds: 10));
-      onProgress(1.0, 'success');
-      return;
-    }
-
     final response = await _dio.post<ResponseBody>(
       '$cleanUrl/api/pull',
       data: jsonEncode({'name': modelName, 'stream': true}),
@@ -1285,7 +1279,11 @@ class AiService extends GetxService {
       throw const AiException('Failed to open pull stream from Ollama.');
     }
 
-    await for (final chunk in stream.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter())) {
+    await for (final chunk
+        in stream
+            .cast<List<int>>()
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())) {
       final line = chunk.trim();
       if (line.isEmpty) continue;
       try {
@@ -1307,10 +1305,9 @@ class AiService extends GetxService {
   }
 
   /// Fetches detailed Ollama models including byte size and parameter size.
-  Future<List<OllamaModelDetails>> fetchOllamaModelsDetailed(String baseUrl) async {
-    if (mockOllamaModelsDetailed != null) {
-      return mockOllamaModelsDetailed!;
-    }
+  Future<List<OllamaModelDetails>> fetchOllamaModelsDetailed(
+    String baseUrl,
+  ) async {
     final clean = _normalizeUrl(baseUrl);
 
     try {
@@ -1322,40 +1319,33 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final raw = response.data['models'];
         if (raw is List) {
-          final parsed = raw.map((item) {
-            if (item is Map) {
-              final name = item['name']?.toString() ?? '';
-              final size = item['size'] as int?;
-              final details = item['details'] as Map?;
-              final paramSize = details?['parameter_size']?.toString();
-              final family = details?['family']?.toString();
-              final quant = details?['quantization_level']?.toString();
-              DateTime? modAt;
-              if (item['modified_at'] != null) {
-                modAt = DateTime.tryParse(item['modified_at'].toString());
-              }
+          return raw
+              .map((item) {
+                if (item is Map) {
+                  final name = item['name']?.toString() ?? '';
+                  final size = item['size'] as int?;
+                  final details = item['details'] as Map?;
+                  final paramSize = details?['parameter_size']?.toString();
+                  final family = details?['family']?.toString();
+                  final quant = details?['quantization_level']?.toString();
+                  DateTime? modAt;
+                  if (item['modified_at'] != null) {
+                    modAt = DateTime.tryParse(item['modified_at'].toString());
+                  }
 
-              return OllamaModelDetails(
-                name: name,
-                sizeBytes: size,
-                parameterSize: paramSize,
-                family: family,
-                quantizationLevel: quant,
-                modifiedAt: modAt,
-              );
-            }
-            return OllamaModelDetails(name: item.toString());
-          }).where((m) => m.name.isNotEmpty).toList();
-          if (!_isTestEnv) {
-            final filtered = parsed
-                .where((m) =>
-                    m.name == OllamaPromptBuilder.defaultOllamaModel ||
-                    m.name.startsWith(
-                        '${OllamaPromptBuilder.defaultOllamaModel}:'))
-                .toList();
-            if (filtered.isNotEmpty) return filtered;
-          }
-          return parsed;
+                  return OllamaModelDetails(
+                    name: name,
+                    sizeBytes: size,
+                    parameterSize: paramSize,
+                    family: family,
+                    quantizationLevel: quant,
+                    modifiedAt: modAt,
+                  );
+                }
+                return OllamaModelDetails(name: item.toString());
+              })
+              .where((m) => m.name.isNotEmpty)
+              .toList();
         }
       }
     } catch (_) {}
@@ -1368,9 +1358,6 @@ class AiService extends GetxService {
     String apiKey, {
     String? baseUrl,
   }) async {
-    if (mockOpenRouterModelsDetailed != null) {
-      return mockOpenRouterModelsDetailed!;
-    }
     final clean = _normalizeUrl(baseUrl ?? openRouterBaseUrl.value);
     final normalized = clean.endsWith('/v1') ? clean : '$clean/v1';
 
@@ -1390,32 +1377,66 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final raw = response.data['data'];
         if (raw is List) {
-          return raw.map((item) {
-            if (item is Map) {
-              final id = item['id']?.toString() ?? '';
-              final name = item['name']?.toString() ?? id;
-              final ctx = item['context_length'] as int?;
-              final pricing = item['pricing'] as Map?;
-              final promptPrice = double.tryParse(pricing?['prompt']?.toString() ?? '');
-              final complPrice = double.tryParse(pricing?['completion']?.toString() ?? '');
-              final desc = item['description']?.toString();
+          return raw
+              .map((item) {
+                if (item is Map) {
+                  final id = item['id']?.toString() ?? '';
+                  final name = item['name']?.toString() ?? id;
+                  final ctx = item['context_length'] as int?;
+                  final pricing = item['pricing'] as Map?;
+                  final promptPrice = double.tryParse(
+                    pricing?['prompt']?.toString() ?? '',
+                  );
+                  final complPrice = double.tryParse(
+                    pricing?['completion']?.toString() ?? '',
+                  );
+                  final desc = item['description']?.toString();
 
-              return OpenRouterModelDetails(
-                id: id,
-                name: name,
-                contextLength: ctx,
-                promptPrice: promptPrice,
-                completionPrice: complPrice,
-                description: desc,
-              );
-            }
-            return OpenRouterModelDetails(id: item.toString(), name: item.toString());
-          }).where((m) => m.id.isNotEmpty).toList();
+                  return OpenRouterModelDetails(
+                    id: id,
+                    name: name,
+                    contextLength: ctx,
+                    promptPrice: promptPrice,
+                    completionPrice: complPrice,
+                    description: desc,
+                  );
+                }
+                return OpenRouterModelDetails(
+                  id: item.toString(),
+                  name: item.toString(),
+                );
+              })
+              .where((m) => m.id.isNotEmpty)
+              .toList();
         }
       }
     } catch (_) {}
 
     return [];
+  }
+
+  /// Builds the ordered OpenRouter model fallback list.
+  /// For `:free` models, a 429 or transient error rotates through [PromptTemplates.openRouterFreeFallbacks].
+  @visibleForTesting
+  List<String> buildOpenRouterCandidateModels(String primaryModel) {
+    final trimmed = primaryModel.trim();
+    final candidates = <String>[];
+    if (trimmed.isNotEmpty) {
+      candidates.add(trimmed);
+    }
+    if (trimmed.isEmpty || trimmed.contains(':free')) {
+      for (final fallback in PromptTemplates.openRouterFreeFallbacks) {
+        if (!candidates.contains(fallback)) {
+          candidates.add(fallback);
+        }
+      }
+      for (final rec in AiProvider.openRouter.recommendedModels) {
+        if (rec.contains(':free') && !candidates.contains(rec)) {
+          candidates.add(rec);
+        }
+      }
+    }
+    return candidates;
   }
 
   /// Executes a real lightweight inference test with the chosen model.
@@ -1425,39 +1446,44 @@ class AiService extends GetxService {
     String? baseUrl,
     String? apiKey,
   }) async {
-    if (mockModelInferenceResult != null) {
-      return mockModelInferenceResult!;
-    }
-    if (_isTestEnv) {
-      await Future.delayed(const Duration(milliseconds: 10));
-      return ModelInferenceTestResult.success(
-        responseText: 'DuTalk is ready.',
-        latencyMs: 95,
+    final cleanModel = model.trim();
+    if (cleanModel.isEmpty) {
+      return ModelInferenceTestResult.failure(
+        'Model name cannot be empty for inference test.',
       );
     }
 
     final stopwatch = Stopwatch()..start();
-    const testPrompt = 'Hello! Reply with "DuTalk is ready." in 5 words or less.';
+    const testPrompt = PromptTemplates.connectionTestPrompt;
 
     try {
       final cleanUrl = _normalizeUrl(
-        baseUrl ?? (provider == AiProvider.ollama ? ollamaBaseUrl.value : openRouterBaseUrl.value),
+        baseUrl ??
+            (provider == AiProvider.ollama
+                ? ollamaBaseUrl.value
+                : openRouterBaseUrl.value),
       );
-      final key = apiKey ?? (provider == AiProvider.ollama ? ollamaApiKey.value : openRouterApiKey.value);
+      final key =
+          apiKey ??
+          (provider == AiProvider.ollama
+              ? ollamaApiKey.value
+              : openRouterApiKey.value);
 
       String responseText = '';
 
       if (provider == AiProvider.ollama) {
-        final effectiveModel = _enforceExclusiveOllamaModel(model);
         final body = {
-          'model': effectiveModel,
+          'model': cleanModel,
           'messages': [
-            {'role': 'user', 'content': testPrompt}
+            {'role': 'user', 'content': testPrompt},
           ],
           'stream': false,
-          'keep_alive': -1,
-          'think': false,
-          'options': {'num_predict': 100, 'temperature': 0.1},
+          'keep_alive': PromptTemplates.ollamaKeepAlive,
+          'options': {
+            'num_predict': 30,
+            'num_ctx': PromptTemplates.ollamaNumCtx,
+            'temperature': 0.1,
+          },
         };
         final res = await _dio.post(
           '$cleanUrl/api/chat',
@@ -1468,44 +1494,32 @@ class AiService extends GetxService {
           ),
         );
         if (res.statusCode == 200 && res.data is Map) {
-          final msgMap = res.data['message'];
-          if (msgMap is Map) {
-            final content = msgMap['content']?.toString() ?? '';
-            final thinking = msgMap['thinking']?.toString() ?? '';
-            responseText = content.trim().isNotEmpty ? content : thinking;
-          }
+          responseText = res.data['message']?['content']?.toString() ?? '';
         }
       } else {
+        if (key.trim().isEmpty) {
+          throw const AiException(
+            'OpenRouter API key is required to test inference.',
+            statusCode: 401,
+            provider: AiProvider.openRouter,
+          );
+        }
+
         final normalized = cleanUrl.endsWith('/v1') ? cleanUrl : '$cleanUrl/v1';
-        final candidateModels = <String>[];
-        if (model.isNotEmpty) candidateModels.add(model);
-        for (final m in AiProvider.openRouter.recommendedModels) {
-          if (!candidateModels.contains(m)) candidateModels.add(m);
-        }
-        for (final m in availableOpenRouterModels) {
-          if (!candidateModels.contains(m)) candidateModels.add(m);
-        }
-        const extra = [
-          'google/gemma-4-26b-a4b-it:free',
-          'google/gemma-4-31b-it:free',
-          'liquid/lfm-3-1.7b:free',
-          'nvidia/nemotron-3.5-lightning:free',
-        ];
-        for (final e in extra) {
-          if (!candidateModels.contains(e)) candidateModels.add(e);
-        }
+        final candidates = buildOpenRouterCandidateModels(cleanModel);
+        final totalAttempts = candidates.length > 1 ? candidates.length : 3;
 
-        DioException? lastOpenRouterDioError;
-        bool foundWorkingModel = false;
-
-        for (final targetModel in candidateModels) {
+        for (var attempt = 0; attempt < totalAttempts; attempt++) {
+          final modelForAttempt = candidates.length > 1
+              ? candidates[attempt]
+              : candidates.first;
           try {
             final res = await _dio.post(
               '$normalized/chat/completions',
               data: jsonEncode({
-                'model': targetModel,
+                'model': modelForAttempt,
                 'messages': [
-                  {'role': 'user', 'content': testPrompt}
+                  {'role': 'user', 'content': testPrompt},
                 ],
                 'max_tokens': 30,
                 'temperature': 0.1,
@@ -1524,53 +1538,35 @@ class AiService extends GetxService {
             if (res.statusCode == 200 && res.data is Map) {
               final choices = res.data['choices'];
               if (choices is List && choices.isNotEmpty) {
-                final c = choices[0]['message']?['content']?.toString() ?? '';
-                if (c.trim().isNotEmpty) {
-                  responseText = c;
-                  openRouterModel.value = targetModel;
-                  foundWorkingModel = true;
-                  break;
-                }
+                responseText =
+                    choices[0]['message']?['content']?.toString() ?? '';
+                break;
               }
             }
           } on DioException catch (e) {
-            lastOpenRouterDioError = e;
             final code = e.response?.statusCode;
-            if (code == 401 || code == 403) {
-              rethrow;
+            final canFailover = candidates.length > 1 &&
+                (code == 429 || code == 404 || code == 502 || code == 503 || code == 504);
+            final isRetryable = code == 429 || code == 502 || code == 503;
+            if ((canFailover || isRetryable) && attempt < totalAttempts - 1) {
+              await Future.delayed(
+                Duration(milliseconds: _isTestEnv ? 10 : 800 * (attempt + 1)),
+              );
+              continue;
             }
-            debugPrint('[AiService] Candidate model $targetModel returned status $code, trying next candidate...');
-            continue;
-          } catch (_) {
-            continue;
-          }
-        }
-
-        if (!foundWorkingModel && responseText.isEmpty) {
-          // If free models return 429 rate limit or provider error, verify if the API key itself is authenticated
-          if (lastOpenRouterDioError?.response?.statusCode == 429) {
-            try {
-              final keyData = await validateOpenRouterKey(key, baseUrl: cleanUrl);
-              if (keyData != null) {
-                stopwatch.stop();
-                return ModelInferenceTestResult.success(
-                  responseText: 'OpenRouter API key is verified and active. (Cloud connection ready)',
-                  latencyMs: stopwatch.elapsedMilliseconds,
-                );
-              }
-            } catch (_) {}
-          }
-          if (lastOpenRouterDioError != null) {
-            throw lastOpenRouterDioError;
+            rethrow;
           }
         }
       }
       stopwatch.stop();
 
-      final cleaned = _cleanResponseText(responseText);
+      final cleaned = TextSanitizer.sanitize(
+        responseText,
+        enforceSentenceLimit: false,
+      );
       if (cleaned.isEmpty) {
         return ModelInferenceTestResult.failure(
-          'Model "$model" returned an empty response. It might still be loading into VRAM.',
+          'Model "$cleanModel" returned an empty response. It might still be loading into memory.',
         );
       }
 
@@ -1595,51 +1591,93 @@ class AiService extends GetxService {
     String? systemPrompt,
     double? temperature,
     int? maxTokens,
-    String? format,
-    Map<String, dynamic>? ollamaOptions,
+    List<String>? stop,
+    bool sanitizeOutput = true,
+    bool enforceSentenceLimit = true,
   }) async {
     if (!isConfigured) {
       throw AiException(
         activeProvider.value == AiProvider.ollama
             ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
-            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+            : 'OpenRouter is not configured. Please enter your API key in Settings.',
         provider: activeProvider.value,
       );
     }
 
-    if (_isTestEnv && !allowNetworkInTest) {
-      return 'This is a simulated AI test response for the conversation.';
+    if (messages.isEmpty) {
+      throw const AiException(
+        'No conversation messages provided for AI generation.',
+      );
+    }
+
+    final model = currentModel.trim();
+    if (model.isEmpty) {
+      throw const AiException(
+        'No AI model selected. Please select a model in Settings.',
+      );
     }
 
     isGenerating.value = true;
     lastErrorMessage.value = null;
 
     try {
-      final formattedMessages = <Map<String, String>>[];
-      if (systemPrompt != null && systemPrompt.trim().isNotEmpty) {
-        formattedMessages.add({'role': 'system', 'content': systemPrompt.trim()});
-      }
-      formattedMessages.addAll(messages);
+      final formattedMessages = _prependSystemPrompt(messages, systemPrompt);
+      var rawResult = await _dispatchChatRequest(
+        formattedMessages,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        stop: stop,
+      );
 
-      if (activeProvider.value == AiProvider.ollama) {
-        return await _sendOllamaChat(
-          formattedMessages,
-          temperature: temperature,
-          maxTokens: maxTokens,
-          format: format,
-          ollamaOptions: ollamaOptions,
+      // Silent single retry if the model emitted unresolved template placeholders
+      if (sanitizeOutput && TextSanitizer.hasPlaceholderPattern(rawResult)) {
+        debugPrint(
+          '[AiService] Detected placeholder pattern in raw response; retrying once silently.',
         );
-      } else {
-        return await _sendOpenRouterChat(
-          formattedMessages,
-          temperature: temperature,
-          maxTokens: maxTokens,
-        );
+        try {
+          final retryMessages = <Map<String, String>>[
+            ...formattedMessages,
+            {'role': 'assistant', 'content': rawResult},
+            {
+              'role': 'user',
+              'content': PromptTemplates.placeholderRetryInstruction,
+            },
+          ];
+          final retriedRaw = await _dispatchChatRequest(
+            retryMessages,
+            temperature: temperature,
+            maxTokens: maxTokens,
+            stop: stop,
+          );
+          if (retriedRaw.trim().isNotEmpty) {
+            rawResult = retriedRaw;
+          }
+        } catch (e) {
+          debugPrint('[AiService] Placeholder retry note: $e');
+        }
       }
+
+      final cleaned = sanitizeOutput
+          ? TextSanitizer.sanitize(
+              rawResult,
+              enforceSentenceLimit: enforceSentenceLimit,
+            )
+          : _cleanResponseText(rawResult);
+      if (cleaned.isEmpty) {
+        throw AiException('AI model "$model" returned an empty response.');
+      }
+      return cleaned;
     } on DioException catch (e) {
-      final msg = _formatDioError(e, activeProvider.value, currentBaseUrl);
+      final msg = await _formatDioErrorAsync(e, activeProvider.value, currentBaseUrl);
       lastErrorMessage.value = msg;
-      throw AiException(msg, statusCode: e.response?.statusCode, provider: activeProvider.value);
+      throw AiException(
+        msg,
+        statusCode: e.response?.statusCode,
+        provider: activeProvider.value,
+      );
+    } on AiException catch (e) {
+      lastErrorMessage.value = e.message;
+      rethrow;
     } catch (e) {
       final msg = 'AI Request failed: $e';
       lastErrorMessage.value = msg;
@@ -1649,38 +1687,153 @@ class AiService extends GetxService {
     }
   }
 
+  /// Streams raw AI text deltas from Ollama or OpenRouter.
+  Stream<String> streamChatMessage({
+    required List<Map<String, String>> messages,
+    String? systemPrompt,
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) async* {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter is not configured. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+    if (messages.isEmpty) {
+      throw const AiException(
+        'No conversation messages provided for AI generation.',
+      );
+    }
+    final model = currentModel.trim();
+    if (model.isEmpty) {
+      throw const AiException(
+        'No AI model selected. Please select a model in Settings.',
+      );
+    }
+
+    isGenerating.value = true;
+    lastErrorMessage.value = null;
+
+    try {
+      final formattedMessages = _prependSystemPrompt(messages, systemPrompt);
+      final sourceStream = activeProvider.value == AiProvider.ollama
+          ? _streamOllamaChat(
+              formattedMessages,
+              temperature: temperature,
+              maxTokens: maxTokens,
+              stop: stop,
+            )
+          : _streamOpenRouterChat(
+              formattedMessages,
+              temperature: temperature,
+              maxTokens: maxTokens,
+              stop: stop,
+            );
+      await for (final chunk in sourceStream) {
+        yield chunk;
+      }
+    } on DioException catch (e) {
+      final msg = await _formatDioErrorAsync(e, activeProvider.value, currentBaseUrl);
+      lastErrorMessage.value = msg;
+      throw AiException(
+        msg,
+        statusCode: e.response?.statusCode,
+        provider: activeProvider.value,
+      );
+    } on AiException catch (e) {
+      lastErrorMessage.value = e.message;
+      rethrow;
+    } catch (e) {
+      final msg = 'AI Stream failed: $e';
+      lastErrorMessage.value = msg;
+      throw AiException(msg, provider: activeProvider.value);
+    } finally {
+      isGenerating.value = false;
+    }
+  }
+
+  List<Map<String, String>> _prependSystemPrompt(
+    List<Map<String, String>> messages,
+    String? systemPrompt,
+  ) {
+    final formatted = <Map<String, String>>[];
+    if (systemPrompt != null && systemPrompt.trim().isNotEmpty) {
+      formatted.add({'role': 'system', 'content': systemPrompt.trim()});
+    }
+    formatted.addAll(messages);
+    return formatted;
+  }
+
+  Future<String> _dispatchChatRequest(
+    List<Map<String, String>> formattedMessages, {
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) {
+    if (activeProvider.value == AiProvider.ollama) {
+      return _sendOllamaChat(
+        formattedMessages,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        stop: stop,
+      );
+    }
+    return _sendOpenRouterChat(
+      formattedMessages,
+      temperature: temperature,
+      maxTokens: maxTokens,
+      stop: stop,
+    );
+  }
+
   Future<String> _sendOllamaChat(
     List<Map<String, String>> messages, {
     double? temperature,
     int? maxTokens,
-    String? format,
-    Map<String, dynamic>? ollamaOptions,
+    List<String>? stop,
   }) async {
-    final baseUrl = _normalizeUrl(
-      ollamaBaseUrl.value.trim().isNotEmpty
-          ? ollamaBaseUrl.value
-          : AiProvider.ollama.defaultBaseUrl,
-    );
-    final model = _enforceExclusiveOllamaModel(ollamaModel.value);
+    final baseUrl = _normalizeUrl(ollamaBaseUrl.value);
+    final model = ollamaModel.value.trim();
 
-    final options = <String, dynamic>{
-      'temperature': temperature ?? 0.6,
-      'num_predict': ?maxTokens,
-      ...?ollamaOptions,
-    };
+    if (baseUrl.isEmpty) {
+      throw const AiException(
+        'Ollama Base URL is not configured. Please set the Base URL in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
+    if (model.isEmpty) {
+      throw const AiException(
+        'Ollama model is not selected. Please select an installed model in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
 
-    final body = <String, dynamic>{
+    final effectiveMaxTokens =
+        maxTokens ?? PromptTemplates.conversationMaxTokens;
+    final effectiveTemp =
+        temperature ?? PromptTemplates.conversationTemperature;
+
+    final body = {
       'model': model,
       'messages': messages,
       'stream': false,
-      'keep_alive': -1,
-      if (format != null && format.isNotEmpty) 'format': format,
-      'options': options,
+      'keep_alive': PromptTemplates.ollamaKeepAlive,
+      'options': {
+        'temperature': effectiveTemp,
+        'num_predict': effectiveMaxTokens,
+        'num_ctx': PromptTemplates.ollamaNumCtx,
+        if (stop != null && stop.isNotEmpty) 'stop': stop,
+      },
     };
 
     final headers = <String, dynamic>{
       'Content-Type': 'application/json',
-      if (ollamaApiKey.value.isNotEmpty) 'Authorization': 'Bearer ${ollamaApiKey.value}',
+      if (ollamaApiKey.value.isNotEmpty)
+        'Authorization': 'Bearer ${ollamaApiKey.value}',
     };
 
     try {
@@ -1690,22 +1843,10 @@ class AiService extends GetxService {
         options: Options(headers: headers),
       );
 
-      if (response.statusCode == 200) {
-        final data = response.data is String
-            ? jsonDecode(response.data as String)
-            : response.data;
-        if (data is Map) {
-          final message = data['message'];
-          if (message is Map) {
-            final content = message['content']?.toString() ?? '';
-            final thinking = message['thinking']?.toString() ?? '';
-            final text = content.trim().isNotEmpty ? content : thinking;
-            if (text.isNotEmpty) {
-              return format == 'json'
-                  ? text.trim()
-                  : OllamaPromptBuilder.sanitizeModelReply(text);
-            }
-          }
+      if (response.statusCode == 200 && response.data is Map) {
+        final message = response.data['message'];
+        if (message is Map && message['content'] != null) {
+          return _cleanResponseText(message['content'].toString());
         }
       }
     } on DioException catch (e) {
@@ -1716,7 +1857,9 @@ class AiService extends GetxService {
           data: jsonEncode({
             'model': model,
             'messages': messages,
-            'temperature': temperature ?? 0.6,
+            'temperature': effectiveTemp,
+            'max_tokens': effectiveMaxTokens,
+            if (stop != null && stop.isNotEmpty) 'stop': stop,
           }),
           options: Options(headers: headers),
         );
@@ -1724,11 +1867,7 @@ class AiService extends GetxService {
           final choices = altResponse.data['choices'];
           if (choices is List && choices.isNotEmpty) {
             final content = choices[0]['message']?['content'];
-            if (content != null) {
-              return format == 'json'
-                  ? content.toString().trim()
-                  : OllamaPromptBuilder.sanitizeModelReply(content.toString());
-            }
+            if (content != null) return _cleanResponseText(content.toString());
           }
         }
       }
@@ -1738,172 +1877,215 @@ class AiService extends GetxService {
     throw const AiException('Invalid response structure received from Ollama.');
   }
 
-  /// Streams an Ollama `/api/chat` NDJSON response incrementally, invoking
-  /// [onSentence] immediately as each complete sentence (`.`, `?`, `!`) arrives,
-  /// and returns the full sanitized reply (trimmed at the first `?`).
-  Future<String> _streamOllamaChat(
+  Stream<String> _streamOllamaChat(
     List<Map<String, String>> messages, {
-    required void Function(String sentence) onSentence,
-    CancelToken? cancelToken,
-    double temperature = 0.6,
-    double repeatPenalty = 1.15,
-  }) async {
-    final baseUrl = _normalizeUrl(
-      ollamaBaseUrl.value.trim().isNotEmpty
-          ? ollamaBaseUrl.value
-          : AiProvider.ollama.defaultBaseUrl,
-    );
-    final model = _enforceExclusiveOllamaModel(ollamaModel.value);
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) async* {
+    final baseUrl = _normalizeUrl(ollamaBaseUrl.value);
+    final model = ollamaModel.value.trim();
+
+    if (baseUrl.isEmpty) {
+      throw const AiException(
+        'Ollama Base URL is not configured. Please set the Base URL in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
+    if (model.isEmpty) {
+      throw const AiException(
+        'Ollama model is not selected. Please select an installed model in Settings.',
+        provider: AiProvider.ollama,
+      );
+    }
+
+    final effectiveMaxTokens =
+        maxTokens ?? PromptTemplates.conversationMaxTokens;
+    final effectiveTemp =
+        temperature ?? PromptTemplates.conversationTemperature;
+
+    final headers = <String, dynamic>{
+      'Content-Type': 'application/json',
+      if (ollamaApiKey.value.isNotEmpty)
+        'Authorization': 'Bearer ${ollamaApiKey.value}',
+    };
 
     final body = {
       'model': model,
       'messages': messages,
       'stream': true,
-      'keep_alive': -1,
+      'keep_alive': PromptTemplates.ollamaKeepAlive,
       'options': {
-        'temperature': temperature,
-        'top_p': 0.9,
-        'repeat_penalty': repeatPenalty,
-        'num_ctx': 2048,
-        'num_predict': 110,
+        'temperature': effectiveTemp,
+        'num_predict': effectiveMaxTokens,
+        'num_ctx': PromptTemplates.ollamaNumCtx,
+        if (stop != null && stop.isNotEmpty) 'stop': stop,
       },
     };
 
-    final headers = <String, dynamic>{
-      'Content-Type': 'application/json',
-      if (ollamaApiKey.value.isNotEmpty) 'Authorization': 'Bearer ${ollamaApiKey.value}',
-    };
-
-    final token = cancelToken ?? CancelToken();
-    final response = await _dio.post<ResponseBody>(
-      '$baseUrl/api/chat',
-      data: jsonEncode(body),
-      options: Options(
-        headers: headers,
-        responseType: ResponseType.stream,
-        receiveTimeout: const Duration(seconds: 90),
-      ),
-      cancelToken: token,
-    );
-
-    final stream = response.data?.stream;
-    if (stream == null) {
-      throw const AiException('Failed to open chat stream from Ollama.');
-    }
-
-    final sentenceBuffer = OllamaSentenceStreamBuffer();
-    final lineStream = stream
-        .cast<List<int>>()
-        .transform(utf8.decoder)
-        .transform(const LineSplitter());
-
     try {
-      await for (final rawLine in lineStream) {
-        final line = rawLine.trim();
-        if (line.isEmpty) continue;
+      final response = await _dio.post<ResponseBody>(
+        '$baseUrl/api/chat',
+        data: jsonEncode(body),
+        options: Options(headers: headers, responseType: ResponseType.stream),
+      );
 
-        Map<String, dynamic>? jsonLine;
-        try {
-          final decoded = jsonDecode(line);
-          if (decoded is Map) {
-            jsonLine = Map<String, dynamic>.from(decoded);
-          }
-        } catch (_) {
-          continue;
-        }
-        if (jsonLine == null) continue;
+      final stream = response.data?.stream;
+      if (stream == null) {
+        throw const AiException('Failed to open stream from Ollama.');
+      }
 
-        final message = jsonLine['message'];
-        String delta = '';
-        if (message is Map) {
-          delta = message['content']?.toString() ?? '';
-          if (delta.isEmpty) {
-            delta = message['thinking']?.toString() ?? '';
+      await for (final delta in _parseNdjsonOrSseStream(stream)) {
+        if (delta.isNotEmpty) yield delta;
+      }
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        final altResponse = await _dio.post<ResponseBody>(
+          '$baseUrl/v1/chat/completions',
+          data: jsonEncode({
+            'model': model,
+            'messages': messages,
+            'stream': true,
+            'temperature': effectiveTemp,
+            'max_tokens': effectiveMaxTokens,
+            if (stop != null && stop.isNotEmpty) 'stop': stop,
+          }),
+          options: Options(headers: headers, responseType: ResponseType.stream),
+        );
+        final altStream = altResponse.data?.stream;
+        if (altStream != null) {
+          await for (final delta in _parseNdjsonOrSseStream(altStream)) {
+            if (delta.isNotEmpty) yield delta;
           }
-        } else if (jsonLine['response'] != null) {
-          delta = jsonLine['response'].toString();
-        }
-
-        if (delta.isNotEmpty) {
-          final sentences = sentenceBuffer.addChunk(delta);
-          for (final sentence in sentences) {
-            if (sentence.isNotEmpty) {
-              onSentence(sentence);
-            }
-          }
-          if (sentenceBuffer.reachedQuestionBoundary) {
-            break;
-          }
-        }
-
-        if (jsonLine['done'] == true) {
-          break;
+          return;
         }
       }
-    } finally {
-      if (sentenceBuffer.reachedQuestionBoundary && !token.isCancelled) {
-        token.cancel('Stopped at first question mark.');
+      rethrow;
+    }
+  }
+
+  List<String> _buildOpenRouterAttemptModels(String primaryModel) {
+    final candidates = buildOpenRouterCandidateModels(primaryModel);
+    if (candidates.length > 1) {
+      // Give the final router fallback ('openrouter/free') one extra retry
+      // since each call can route to a different upstream provider.
+      return [...candidates, candidates.last];
+    }
+    return [candidates.first, candidates.first, candidates.first];
+  }
+
+  bool _isRetryableOpenRouterDioError(
+    DioException e, {
+    required bool hasFallbackModels,
+  }) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return true;
+      case DioExceptionType.badResponse:
+        final status = e.response?.statusCode;
+        if (status == 408 ||
+            status == 429 ||
+            status == 500 ||
+            status == 502 ||
+            status == 503 ||
+            status == 504) {
+          return true;
+        }
+        return hasFallbackModels && status == 404;
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.cancel:
+        return false;
+      default:
+        return true;
+    }
+  }
+
+  int _openRouterBackoffMs(int attempt, {String? retryAfterHeader}) {
+    if (_isTestEnv) return 10;
+    if (retryAfterHeader != null) {
+      final seconds = int.tryParse(retryAfterHeader.trim());
+      if (seconds != null && seconds > 0 && seconds <= 8) {
+        return seconds * 1000;
       }
     }
+    final shift = math.min(attempt, 4);
+    return math.min(6000, 400 * (1 << shift));
+  }
 
-    final remainder = sentenceBuffer.flushRemainder();
-    if (remainder != null && remainder.isNotEmpty) {
-      onSentence(remainder);
+  String _extractOpenRouterContent(dynamic rawContent) {
+    if (rawContent == null) return '';
+    if (rawContent is String) return rawContent;
+    if (rawContent is List) {
+      final buf = StringBuffer();
+      for (final part in rawContent) {
+        if (part is Map) {
+          final text = part['text'] ?? part['content'];
+          if (text != null) buf.write(text.toString());
+        } else if (part is String) {
+          buf.write(part);
+        }
+      }
+      return buf.toString();
     }
-
-    return sentenceBuffer.fullSanitizedReply;
+    return rawContent.toString();
   }
 
   Future<String> _sendOpenRouterChat(
     List<Map<String, String>> messages, {
     double? temperature,
     int? maxTokens,
+    List<String>? stop,
   }) async {
     final baseUrl = openRouterBaseUrl.value;
     final primaryModel = openRouterModel.value.trim();
     final key = openRouterApiKey.value.trim();
 
+    if (primaryModel.isEmpty) {
+      throw const AiException(
+        'OpenRouter model is not selected. Please select a model in Settings.',
+        provider: AiProvider.openRouter,
+      );
+    }
+
+    if (key.isEmpty) {
+      throw const AiException(
+        'OpenRouter API key is missing. Please enter your API key in Settings.',
+        statusCode: 401,
+        provider: AiProvider.openRouter,
+      );
+    }
+
     final clean = _normalizeUrl(baseUrl);
     final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
     final normalizedUrl = '$normalizedBase/chat/completions';
 
-    // Build priority list of candidate fallback models starting with primary
-    final candidateModels = <String>[];
-    if (primaryModel.isNotEmpty) candidateModels.add(primaryModel);
-
-    for (final m in AiProvider.openRouter.recommendedModels) {
-      if (!candidateModels.contains(m)) candidateModels.add(m);
-    }
-
-    if (primaryModel.contains(':free')) {
-      const extraFree = [
-        'google/gemma-4-26b-a4b-it:free',
-        'google/gemma-4-31b-it:free',
-        'liquid/lfm-3-1.7b:free',
-        'nvidia/nemotron-3.5-lightning:free',
-      ];
-      for (final extra in extraFree) {
-        if (!candidateModels.contains(extra)) candidateModels.add(extra);
-      }
-    }
-
-    final chosenModel = primaryModel.isNotEmpty
-        ? primaryModel
-        : (candidateModels.isNotEmpty ? candidateModels.first : 'google/gemma-4-26b-a4b-it:free');
-
-    final body = {
-      'model': chosenModel,
-      if (candidateModels.length > 1) 'models': candidateModels,
-      'route': 'fallback',
-      'messages': messages,
-      'temperature': temperature ?? 0.7,
-      'max_tokens': maxTokens ?? 800,
-    };
-
-    const maxRetries = 2;
     DioException? lastDioError;
 
-    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+    final candidateModels = buildOpenRouterCandidateModels(primaryModel);
+    final attemptModels = _buildOpenRouterAttemptModels(primaryModel);
+
+    lastDioError = null;
+
+    for (var attempt = 0; attempt < attemptModels.length; attempt++) {
+      final activeModel = attemptModels[attempt];
+
+      final effectiveMaxTokens = math.max(
+        maxTokens ?? PromptTemplates.conversationMaxTokens,
+        1024,
+      );
+      final orStop = stop?.where((s) => s != '\n\n').toList();
+      final body = {
+        'model': activeModel,
+        'messages': messages,
+        'temperature': temperature ?? PromptTemplates.conversationTemperature,
+        'max_tokens': effectiveMaxTokens,
+        if (orStop != null && orStop.isNotEmpty) 'stop': orStop,
+      };
+
       try {
         final response = await _dio.post(
           normalizedUrl,
@@ -1920,32 +2102,47 @@ class AiService extends GetxService {
 
         if (response.statusCode == 200 && response.data is Map) {
           final choices = response.data['choices'];
-          if (choices is List && choices.isNotEmpty) {
-            final msg = choices[0]['message'];
-            if (msg is Map && msg['content'] != null) {
-              return _cleanResponseText(msg['content'].toString());
+          if (choices is List && choices.isNotEmpty && choices[0] is Map) {
+            final choice = choices[0] as Map;
+            final msg = choice['message'];
+            final rawContent = msg is Map
+                ? _extractOpenRouterContent(msg['content'])
+                : (choice['text']?.toString() ?? '');
+            final cleaned = _cleanResponseText(rawContent);
+            if (cleaned.isNotEmpty) {
+              return cleaned;
             }
           }
         }
-        throw const AiException('Invalid response structure received from OpenRouter.');
+        if (attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(attempt);
+          debugPrint(
+            '[AiService] OpenRouter returned empty content on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+        throw AiException(
+          'OpenRouter returned an empty response for "$activeModel". Please retry or select another model in Settings.',
+          provider: AiProvider.openRouter,
+        );
       } on DioException catch (e) {
         lastDioError = e;
-        final statusCode = e.response?.statusCode;
-        final isRetryable = statusCode == 429 ||
-            statusCode == 502 ||
-            statusCode == 503 ||
-            statusCode == 504;
+        final isRetryable = _isRetryableOpenRouterDioError(
+          e,
+          hasFallbackModels: candidateModels.length > 1,
+        );
 
-        if (isRetryable && attempt < maxRetries) {
-          int delayMs = 1500 * (attempt + 1);
-          final retryAfter = e.response?.headers.value('retry-after');
-          if (retryAfter != null) {
-            final seconds = int.tryParse(retryAfter);
-            if (seconds != null && seconds > 0 && seconds <= 8) {
-              delayMs = seconds * 1000;
-            }
-          }
-          debugPrint('[AiService] OpenRouter returned status $statusCode (attempt $attempt). Retrying in ${delayMs}ms...');
+        if (isRetryable && attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(
+            attempt,
+            retryAfterHeader: candidateModels.length == 1
+                ? e.response?.headers.value('retry-after')
+                : null,
+          );
+          debugPrint(
+            '[AiService] OpenRouter error (${e.type}, status ${e.response?.statusCode}) on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
           await Future.delayed(Duration(milliseconds: delayMs));
           continue;
         }
@@ -1957,19 +2154,319 @@ class AiService extends GetxService {
     throw const AiException('OpenRouter request failed after retries.');
   }
 
+  Stream<String> _streamOpenRouterChat(
+    List<Map<String, String>> messages, {
+    double? temperature,
+    int? maxTokens,
+    List<String>? stop,
+  }) async* {
+    final baseUrl = openRouterBaseUrl.value;
+    final primaryModel = openRouterModel.value.trim();
+    final key = openRouterApiKey.value.trim();
+
+    if (primaryModel.isEmpty) {
+      throw const AiException(
+        'OpenRouter model is not selected. Please select a model in Settings.',
+        provider: AiProvider.openRouter,
+      );
+    }
+    if (key.isEmpty) {
+      throw const AiException(
+        'OpenRouter API key is missing. Please enter your API key in Settings.',
+        statusCode: 401,
+        provider: AiProvider.openRouter,
+      );
+    }
+
+    final clean = _normalizeUrl(baseUrl);
+    final normalizedBase = clean.endsWith('/v1') ? clean : '$clean/v1';
+    final normalizedUrl = '$normalizedBase/chat/completions';
+
+    final candidateModels = buildOpenRouterCandidateModels(primaryModel);
+    final attemptModels = _buildOpenRouterAttemptModels(primaryModel);
+
+    DioException? lastStreamDioError;
+    for (var attempt = 0; attempt < attemptModels.length; attempt++) {
+      final activeModel = attemptModels[attempt];
+
+      final effectiveMaxTokens = math.max(
+        maxTokens ?? PromptTemplates.conversationMaxTokens,
+        1024,
+      );
+      final orStop = stop?.where((s) => s != '\n\n').toList();
+      final body = {
+        'model': activeModel,
+        'messages': messages,
+        'stream': true,
+        'temperature': temperature ?? PromptTemplates.conversationTemperature,
+        'max_tokens': effectiveMaxTokens,
+        if (orStop != null && orStop.isNotEmpty) 'stop': orStop,
+      };
+
+      try {
+        final response = await _dio.post<ResponseBody>(
+          normalizedUrl,
+          data: jsonEncode(body),
+          options: Options(
+            headers: {
+              'Authorization': 'Bearer $key',
+              'HTTP-Referer': 'https://dutalk.app',
+              'X-Title': 'DuTalk Interview Coach',
+              'Content-Type': 'application/json',
+            },
+            responseType: ResponseType.stream,
+          ),
+        );
+
+        final stream = response.data?.stream;
+        if (stream == null) {
+          throw const AiException(
+            'Failed to open stream from OpenRouter.',
+            provider: AiProvider.openRouter,
+          );
+        }
+
+        var hasNonWhitespaceToken = false;
+        final leadingBuffer = StringBuffer();
+        await for (final delta in _parseNdjsonOrSseStream(stream)) {
+          if (delta.isEmpty) continue;
+          if (!hasNonWhitespaceToken) {
+            leadingBuffer.write(delta);
+            if (delta.trim().isNotEmpty) {
+              hasNonWhitespaceToken = true;
+              yield leadingBuffer.toString();
+              leadingBuffer.clear();
+            }
+          } else {
+            yield delta;
+          }
+        }
+        if (hasNonWhitespaceToken) {
+          return;
+        }
+
+        if (attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(attempt);
+          debugPrint(
+            '[AiService] OpenRouter stream emitted empty content on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+
+        // Final safeguard: try non-streaming chat completion once before failing
+        debugPrint(
+          '[AiService] OpenRouter streaming attempts exhausted with empty content; trying non-streaming fallback.',
+        );
+        final fallbackReply = await _sendOpenRouterChat(
+          messages,
+          temperature: temperature,
+          maxTokens: effectiveMaxTokens,
+          stop: stop,
+        );
+        if (fallbackReply.trim().isNotEmpty) {
+          yield fallbackReply;
+          return;
+        }
+
+        throw AiException(
+          'OpenRouter returned an empty response for "$activeModel". Please retry or select another model in Settings.',
+          provider: AiProvider.openRouter,
+        );
+      } on DioException catch (e) {
+        lastStreamDioError = e;
+        final isRetryable = _isRetryableOpenRouterDioError(
+          e,
+          hasFallbackModels: candidateModels.length > 1,
+        );
+
+        if (isRetryable && attempt < attemptModels.length - 1) {
+          final delayMs = _openRouterBackoffMs(
+            attempt,
+            retryAfterHeader: candidateModels.length == 1
+                ? e.response?.headers.value('retry-after')
+                : null,
+          );
+          debugPrint(
+            '[AiService] OpenRouter stream error (${e.type}, status ${e.response?.statusCode}) on "$activeModel" (attempt $attempt); retrying in ${delayMs}ms.',
+          );
+          await Future.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    if (lastStreamDioError != null) throw lastStreamDioError;
+    throw const AiException('OpenRouter stream failed after retries.');
+  }
+
+  /// Parses both Ollama NDJSON chunks and OpenAI/OpenRouter SSE lines, as well
+  /// as single-JSON non-streaming responses (for test adapters or fallback endpoints).
+  Stream<String> _parseNdjsonOrSseStream(Stream<List<int>> byteStream) async* {
+    await for (final rawLine in byteStream
+        .cast<List<int>>()
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter())) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
+      String payload = line;
+      if (payload.startsWith('data:')) {
+        payload = payload.substring(5).trim();
+      }
+      if (payload.isEmpty) continue;
+      if (payload == '[DONE]') {
+        return;
+      }
+
+      try {
+        final decoded = jsonDecode(payload);
+        if (decoded is Map) {
+          if (decoded['error'] != null) {
+            final err = decoded['error'];
+            final errMsg = err is Map
+                ? (err['message']?.toString() ?? err.toString())
+                : err.toString();
+            throw AiException(
+              errMsg.isNotEmpty ? errMsg : 'AI stream error received.',
+              provider: activeProvider.value,
+            );
+          }
+          final isOllamaDone = decoded['done'] == true;
+          // Ollama /api/chat chunk
+          final msg = decoded['message'];
+          if (msg is Map && msg['content'] != null) {
+            final content = msg['content'].toString();
+            if (content.isNotEmpty) yield content;
+            if (isOllamaDone) return;
+            continue;
+          }
+          // Ollama /api/generate style
+          if (decoded['response'] != null) {
+            final resp = decoded['response'].toString();
+            if (resp.isNotEmpty) yield resp;
+            if (isOllamaDone) return;
+            continue;
+          }
+          if (isOllamaDone) {
+            return;
+          }
+          // OpenAI / OpenRouter SSE delta or non-streamed message
+          final choices = decoded['choices'];
+          if (choices is List && choices.isNotEmpty && choices[0] is Map) {
+            final choice = choices[0] as Map;
+            if (choice['error'] != null) {
+              final err = choice['error'];
+              final errMsg = err is Map
+                  ? (err['message']?.toString() ?? err.toString())
+                  : err.toString();
+              throw AiException(
+                errMsg.isNotEmpty ? errMsg : 'AI stream error received.',
+                provider: activeProvider.value,
+              );
+            }
+            final delta = choice['delta'];
+            if (delta is Map && delta['content'] != null) {
+              final content = _extractOpenRouterContent(delta['content']);
+              if (content.isNotEmpty) yield content;
+              continue;
+            }
+            final fullMsg = choice['message'];
+            if (fullMsg is Map && fullMsg['content'] != null) {
+              final content = _extractOpenRouterContent(fullMsg['content']);
+              if (content.isNotEmpty) yield content;
+              continue;
+            }
+            if (choice['text'] != null) {
+              final content = choice['text'].toString();
+              if (content.isNotEmpty) yield content;
+              continue;
+            }
+          }
+        }
+      } on AiException {
+        rethrow;
+      } catch (_) {
+        // Ignore malformed partial SSE/comment lines (e.g. ': OPENROUTER PROCESSING')
+      }
+    }
+  }
+
   /// Removes deepseek/r1 reasoning tags (`<think>...</think>`) and trailing whitespace
   String _cleanResponseText(String text) {
     var cleaned = text.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'<think>[\s\S]*$'), '');
-    cleaned = cleaned.trim();
-    if (cleaned.isEmpty && text.trim().isNotEmpty) {
-      final stripped = text.replaceAll('<think>', '').replaceAll('</think>', '').trim();
-      if (stripped.isNotEmpty) return stripped;
-    }
-    return cleaned;
+    return cleaned.trim();
   }
 
-  String _formatDioError(DioException e, AiProvider provider, String baseUrl) {
+  String _extractServerErrorMessageSync(dynamic data) {
+    if (data == null) return '';
+    dynamic parsed = data;
+    if (parsed is String) {
+      final trimmed = parsed.trim();
+      if (trimmed.isEmpty) return '';
+      try {
+        parsed = jsonDecode(trimmed);
+      } catch (_) {
+        return trimmed;
+      }
+    }
+    if (parsed is Map) {
+      final err = parsed['error'];
+      if (err != null) {
+        if (err is Map) {
+          final msg = err['message']?.toString().trim() ?? '';
+          if (msg.isNotEmpty) return msg;
+          final raw = err['metadata']?['raw']?.toString().trim() ?? '';
+          if (raw.isNotEmpty) return raw;
+        }
+        return err.toString().trim();
+      }
+      final msg = parsed['message']?.toString().trim() ?? '';
+      if (msg.isNotEmpty) return msg;
+    }
+    return '';
+  }
+
+  Future<String> _extractServerErrorMessageAsync(dynamic data) async {
+    if (data is ResponseBody) {
+      try {
+        final bytes = <int>[];
+        await for (final chunk in data.stream) {
+          bytes.addAll(chunk);
+          if (bytes.length >= 8192) break;
+        }
+        final text = const Utf8Decoder(allowMalformed: true).convert(bytes);
+        return _extractServerErrorMessageSync(text);
+      } catch (_) {
+        return '';
+      }
+    }
+    return _extractServerErrorMessageSync(data);
+  }
+
+  Future<String> _formatDioErrorAsync(
+    DioException e,
+    AiProvider provider,
+    String baseUrl,
+  ) async {
+    final serverMsg = e.type == DioExceptionType.badResponse
+        ? await _extractServerErrorMessageAsync(e.response?.data)
+        : '';
+    return _formatDioError(
+      e,
+      provider,
+      baseUrl,
+      serverMsgOverride: serverMsg,
+    );
+  }
+
+  String _formatDioError(
+    DioException e,
+    AiProvider provider,
+    String baseUrl, {
+    String? serverMsgOverride,
+  }) {
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
@@ -1982,23 +2479,25 @@ class AiService extends GetxService {
         return 'Network connection error contacting OpenRouter ($baseUrl). Please check your internet connection.';
       case DioExceptionType.badResponse:
         final status = e.response?.statusCode;
-        final data = e.response?.data;
-        String serverMsg = '';
-        if (data is Map && data['error'] != null) {
-          serverMsg = data['error'] is Map
-              ? (data['error']['message'] ?? '').toString()
-              : data['error'].toString();
-        }
+        final serverMsg = (serverMsgOverride != null && serverMsgOverride.isNotEmpty)
+            ? serverMsgOverride
+            : _extractServerErrorMessageSync(e.response?.data);
+        final detail = serverMsg.isNotEmpty ? ': $serverMsg' : '';
 
-        if (status == 401) {
-          return 'Authentication failed (401): Invalid API Key for ${provider.displayName}.';
+        if (status == 400) {
+          return 'Bad request (400) for ${provider.displayName}$detail.';
+        } else if (status == 401) {
+          return 'Authentication failed (401) for ${provider.displayName}${serverMsg.isNotEmpty ? ': $serverMsg' : ': Invalid API Key.'}';
+        } else if (status == 402) {
+          return 'Insufficient credits or payment required (402) for ${provider.displayName}$detail.';
+        } else if (status == 403) {
+          return 'Access forbidden (403) for ${provider.displayName}$detail.';
         } else if (status == 404) {
-          return 'Endpoint or model not found (404) at $baseUrl. Check model name or Base URL.';
+          return 'Endpoint or model not found (404) at $baseUrl${serverMsg.isNotEmpty ? ': $serverMsg' : '. Check model name or Base URL.'}';
         } else if (status == 429) {
-          final detail = serverMsg.isNotEmpty ? ': $serverMsg' : '';
-          return 'Rate limit reached (429) for ${provider.displayName}$detail. Please wait a moment or switch models.';
+          return 'Rate limit reached (429) for ${provider.displayName}$detail. Please wait a moment before trying again.';
         }
-        return 'Server returned error $status${serverMsg.isNotEmpty ? ': $serverMsg' : ''}.';
+        return 'Server returned error $status$detail.';
       case DioExceptionType.cancel:
         return 'Request was cancelled.';
       default:
@@ -2008,399 +2507,328 @@ class AiService extends GetxService {
 
   // --- High-level Application Integration ---
 
-  /// Builds the compact single-line system header (with question ledger) for live turns.
-  String buildLiveSystemPrompt({
-    required List<TranscriptMessage> transcriptHistory,
-    SessionController? sessionController,
-    String? detectedLanguageCode,
-    DateTime? now,
-  }) {
-    final session = sessionController ??
-        (Get.isRegistered<SessionController>() ? Get.find<SessionController>() : null);
-
-    final isEnglish =
-        session?.selectedModule.value == PracticeModule.englishConversation;
-
-    final String baseHeader;
-    if (isEnglish) {
-      final topic = session != null
-          ? (session.isCustomTopic &&
-                  session.customTopicController.text.trim().isNotEmpty
-              ? session.customTopicController.text.trim()
-              : session.selectedTopic.value)
-          : 'Daily Life';
-      baseHeader = OllamaPromptBuilder.buildConversationSystemHeader(
-        now: now,
-        topic: topic,
-        personality: session?.selectedPersonality.value.label,
-        style: session?.selectedConversationStyle.value.label,
-        goal: 'Fluency & Confidence',
-        correctionMode: session?.selectedCorrectionMode.value.label,
-        responseStyle: session?.selectedResponseStyle.value.label,
-        difficulty: session?.englishDifficulty.value.label,
-        language: session?.selectedDialect.value.label,
-      );
-    } else {
-      final skills = <String>[
-        ...?session?.selectedTechnicalSkills,
-        ...?session?.selectedSoftSkills,
-      ];
-      final langLabel = _resolveInterviewLanguage(detectedLanguageCode);
-      baseHeader = OllamaPromptBuilder.buildInterviewSystemHeader(
-        now: now,
-        type: session?.selectedInterviewType.value.label,
-        eduCourse: session?.selectedEducation.value,
-        role: session?.targetJobRole.value,
-        company: session?.targetCompanyController.text.trim(),
-        experience: 'Fresher',
-        skills: skills,
-        difficulty: session?.mockDifficulty.value.label,
-        language: langLabel,
-      );
-    }
-
-    return OllamaPromptBuilder.appendQuestionLedger(baseHeader, transcriptHistory);
-  }
-
-  String _resolveInterviewLanguage(String? detectedLanguageCode) {
-    switch (detectedLanguageCode?.toLowerCase().trim()) {
-      case 'hi':
-        return 'Hindi';
-      case 'gu':
-        return 'Gujarati';
-      default:
-        return 'English';
-    }
-  }
-
-  List<String> _focusCandidatesForSession(SessionController? session) {
-    if (session == null) return const [];
-    if (session.selectedModule.value == PracticeModule.englishConversation) {
-      final topic = session.isCustomTopic &&
-              session.customTopicController.text.trim().isNotEmpty
-          ? session.customTopicController.text.trim()
-          : session.selectedTopic.value;
-      return [
-        topic,
-        'a personal experience related to $topic',
-        'challenges and lessons learned in $topic',
-        'future plans or goals around $topic',
-      ];
-    }
-    return <String>[
-      ...session.selectedTechnicalSkills,
-      ...session.selectedSoftSkills,
-      'a past project architecture trade-off',
-      'debugging a difficult production issue',
-    ];
-  }
-
-  /// Generates the next AI response in a mock interview or English practice session,
-  /// optionally streaming complete sentences to [onSentence] as tokens arrive.
-  ///
-  /// Includes Option A anti-repetition protections:
-  /// - Refusal/skip input detection with an explicit pivot focus.
-  /// - Post-generation similarity check against all prior turns with a single retry.
-  Future<String> generateSessionReply({
+  ({
+    String systemPrompt,
+    List<Map<String, String>> messages,
+    List<String> stop,
+  }) _buildSessionRequest({
     required String userInput,
     required List<TranscriptMessage> transcriptHistory,
     SessionController? sessionController,
-    String? detectedLanguageCode,
-    void Function(String sentence)? onSentence,
-    void Function()? onResetStream,
-  }) async {
+    int totalTarget = 8,
+  }) {
     final session = sessionController ??
         (Get.isRegistered<SessionController>()
             ? Get.find<SessionController>()
             : null);
 
-    var systemPrompt = buildLiveSystemPrompt(
-      transcriptHistory: transcriptHistory,
-      sessionController: session,
-      detectedLanguageCode: detectedLanguageCode,
-    );
+    final candidateName = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>().fullName
+        : null;
 
-    final focusCandidates = _focusCandidatesForSession(session);
-    final nextUnusedFocus = OllamaPromptBuilder.pickNextUnusedFocus(
-      focusCandidates,
-      transcriptHistory,
-    );
+    final isSmallLocal = activeProvider.value == AiProvider.ollama &&
+        PromptTemplates.isSmallLocalModel(ollamaModel.value);
 
-    if (OllamaPromptBuilder.isRefusalOrSkipInput(userInput)) {
-      systemPrompt =
-          '$systemPrompt\nUser declined or skipped the previous question. Briefly accept without repeating the same question and switch to a different topic/skill: $nextUnusedFocus.';
+    final isEnglish =
+        session?.selectedModule.value == PracticeModule.englishConversation;
+
+    final String systemPrompt;
+    if (isEnglish) {
+      final topic = (session?.isCustomTopic == true &&
+              session?.customTopicController.text.trim().isNotEmpty == true)
+          ? session!.customTopicController.text.trim()
+          : (session?.selectedTopic.value ?? 'Daily Life');
+
+      systemPrompt = PromptTemplates.buildEnglishConversationSystemPrompt(
+        topic: topic,
+        difficulty:
+            session?.englishDifficulty.value ?? DifficultyLevel.intermediate,
+        personality: session?.selectedPersonality.value ?? AiPersonality.friendly,
+        dialect: session?.selectedDialect.value ?? LanguageDialect.english,
+        correctionMode:
+            session?.selectedCorrectionMode.value ?? CorrectionMode.importantMistakes,
+        conversationStyle:
+            session?.selectedConversationStyle.value ?? ConversationStyle.normal,
+        responseStyle:
+            session?.selectedResponseStyle.value ?? AiResponseStyle.natural,
+        candidateName: candidateName,
+        includeSmallModelExample: isSmallLocal,
+      );
+    } else {
+      final aiTurnCount = transcriptHistory.where((m) => m.isAi).length;
+      final interviewType =
+          session?.selectedInterviewType.value ?? InterviewType.technical;
+      final techSkills =
+          session?.selectedTechnicalSkills.toList() ?? const <String>[];
+      final softSkills =
+          session?.selectedSoftSkills.toList() ?? const <String>[];
+
+      final flowState = PromptTemplates.computeInterviewFlowState(
+        aiTurnCount: aiTurnCount,
+        totalTarget: totalTarget,
+        interviewType: interviewType,
+        technicalSkills: techSkills,
+        softSkills: softSkills,
+      );
+
+      systemPrompt = PromptTemplates.buildMockInterviewSystemPrompt(
+        role: session?.targetJobRole.value ?? 'Software Engineer',
+        education: session?.selectedEducation.value,
+        interviewType: interviewType,
+        targetCompany: session?.targetCompanyController.text.trim(),
+        technicalSkills: techSkills,
+        softSkills: softSkills,
+        difficulty:
+            session?.mockDifficulty.value ?? DifficultyLevel.intermediate,
+        candidateName: candidateName,
+        includeSmallModelExample: isSmallLocal,
+        stageDirective: flowState.stageDirective,
+      );
     }
 
-    final messages = OllamaPromptBuilder.buildSlidingWindowMessages(
-      transcriptHistory,
-      maxTurns: OllamaPromptBuilder.maxHistoryTurns,
+    final messages = PromptTemplates.buildConversationMessages(
+      transcriptHistory: transcriptHistory,
       currentUserInput: userInput,
     );
 
-    if (_isTestEnv && !allowNetworkInTest) {
-      const mockReply =
-          'That is a clear explanation. How would you handle edge cases in production?';
-      onSentence?.call('That is a clear explanation.');
-      onSentence?.call('How would you handle edge cases in production?');
-      return mockReply;
-    }
-
-    if (activeProvider.value == AiProvider.ollama && onSentence != null) {
-      if (!isConfigured) {
-        throw const AiException(
-          'Ollama is not configured. Please set the Base URL and Model in Settings.',
-          provider: AiProvider.ollama,
-        );
-      }
-
-      isGenerating.value = true;
-      lastErrorMessage.value = null;
-      try {
-        final formattedMessages = <Map<String, String>>[
-          {'role': 'system', 'content': systemPrompt},
-          ...messages,
-        ];
-        var reply = await _streamOllamaChat(
-          formattedMessages,
-          onSentence: onSentence,
-        );
-
-        final matchedDup = OllamaPromptBuilder.findDuplicateAskedQuestion(
-          reply,
-          transcriptHistory,
-        );
-        if (matchedDup != null && reply.isNotEmpty) {
-          debugPrint(
-              '[AiService] Detected repeated question ("$matchedDup"). Retrying once with topic pivot ($nextUnusedFocus).');
-          onResetStream?.call();
-          final retrySystemPrompt =
-              '$systemPrompt\nCRITICAL: You just repeated "$matchedDup". Ask ONE completely different question about $nextUnusedFocus instead.';
-          final retryMessages = <Map<String, String>>[
-            {'role': 'system', 'content': retrySystemPrompt},
-            ...messages,
-          ];
-          final retried = await _streamOllamaChat(
-            retryMessages,
-            onSentence: onSentence,
-            temperature: 0.75,
-            repeatPenalty: 1.25,
-          );
-          if (retried.trim().isNotEmpty) {
-            reply = retried;
-          }
-        }
-        return reply;
-      } on DioException catch (e) {
-        if (e.type == DioExceptionType.cancel) {
-          return '';
-        }
-        final msg = _formatDioError(e, AiProvider.ollama, currentBaseUrl);
-        lastErrorMessage.value = msg;
-        throw AiException(
-          msg,
-          statusCode: e.response?.statusCode,
-          provider: AiProvider.ollama,
-        );
-      } catch (e) {
-        final msg = 'AI Request failed: $e';
-        lastErrorMessage.value = msg;
-        throw AiException(msg, provider: AiProvider.ollama);
-      } finally {
-        isGenerating.value = false;
-      }
-    }
-
-    var rawReply = await sendChatMessage(
-      messages: messages,
+    return (
       systemPrompt: systemPrompt,
-      temperature: 0.6,
-      maxTokens: 110,
-      ollamaOptions: const {
-        'temperature': 0.6,
-        'top_p': 0.9,
-        'repeat_penalty': 1.15,
-        'num_ctx': 2048,
-        'num_predict': 110,
-      },
+      messages: messages,
+      stop: PromptTemplates.conversationStopSequences,
     );
-    var sanitized = OllamaPromptBuilder.sanitizeModelReply(rawReply);
-
-    final matchedDup = OllamaPromptBuilder.findDuplicateAskedQuestion(
-      sanitized,
-      transcriptHistory,
-    );
-    if (matchedDup != null && sanitized.isNotEmpty) {
-      final retrySystemPrompt =
-          '$systemPrompt\nCRITICAL: You just repeated "$matchedDup". Ask ONE completely different question about $nextUnusedFocus instead.';
-      final retriedRaw = await sendChatMessage(
-        messages: messages,
-        systemPrompt: retrySystemPrompt,
-        temperature: 0.75,
-        maxTokens: 110,
-        ollamaOptions: const {
-          'temperature': 0.75,
-          'top_p': 0.9,
-          'repeat_penalty': 1.25,
-          'num_ctx': 2048,
-          'num_predict': 110,
-        },
-      );
-      final retriedSanitized =
-          OllamaPromptBuilder.sanitizeModelReply(retriedRaw);
-      if (retriedSanitized.isNotEmpty) {
-        sanitized = retriedSanitized;
-      }
-    }
-
-    if (sanitized.isNotEmpty && onSentence != null) {
-      final buf = OllamaSentenceStreamBuffer();
-      for (final s in buf.addChunk(sanitized)) {
-        onSentence(s);
-      }
-      final rem = buf.flushRemainder();
-      if (rem != null) onSentence(rem);
-    }
-    return sanitized;
   }
 
-  /// Generates the opening interview/conversation question matching the selected mode and persona,
-  /// optionally streaming complete sentences to [onSentence] as tokens arrive.
+  /// Generates the next AI response in a mock interview or English practice session.
+  Future<String> generateSessionReply({
+    required String userInput,
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    String? detectedLanguageCode,
+    int totalTarget = 8,
+  }) async {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+
+    if (userInput.trim().isEmpty) {
+      throw const AiException('User response cannot be empty.');
+    }
+
+    final req = _buildSessionRequest(
+      userInput: userInput,
+      transcriptHistory: transcriptHistory,
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    return await sendChatMessage(
+      messages: req.messages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+    );
+  }
+
+  /// Streams the next AI response tokens in a mock interview or English practice session.
+  Stream<String> streamSessionReply({
+    required String userInput,
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    int totalTarget = 8,
+  }) async* {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+
+    if (userInput.trim().isEmpty) {
+      throw const AiException('User response cannot be empty.');
+    }
+
+    final req = _buildSessionRequest(
+      userInput: userInput,
+      transcriptHistory: transcriptHistory,
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    yield* streamChatMessage(
+      messages: req.messages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+    );
+  }
+
+  /// Performs a single silent retry when a streamed reply emitted raw
+  /// bracketed/template placeholders (`[..]`, `{{..}}`).
+  Future<String> retryReplyWithoutPlaceholders({
+    required String rawReply,
+    required String userInput,
+    required List<TranscriptMessage> transcriptHistory,
+    SessionController? sessionController,
+    int totalTarget = 8,
+  }) async {
+    final req = _buildSessionRequest(
+      userInput: userInput,
+      transcriptHistory: transcriptHistory,
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    final retryMessages = <Map<String, String>>[
+      ...req.messages,
+      {'role': 'assistant', 'content': rawReply},
+      {'role': 'user', 'content': PromptTemplates.placeholderRetryInstruction},
+    ];
+
+    return sendChatMessage(
+      messages: retryMessages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+      sanitizeOutput: true,
+      enforceSentenceLimit: true,
+    );
+  }
+
+  /// Streams the opening interview/conversation greeting and first question
+  /// directly from the configured AI provider (no static fallback messages).
+  Stream<String> streamInitialQuestion({
+    SessionController? sessionController,
+    String? candidateName,
+    int totalTarget = 8,
+  }) async* {
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+
+    final resolvedName = candidateName ??
+        (Get.isRegistered<ProfileController>()
+            ? Get.find<ProfileController>().fullName
+            : null);
+
+    final topic = (sessionController?.isCustomTopic == true &&
+            sessionController?.customTopicController.text.trim().isNotEmpty ==
+                true)
+        ? sessionController!.customTopicController.text.trim()
+        : sessionController?.selectedTopic.value;
+
+    final triggerPrompt = PromptTemplates.buildInitialUserTrigger(
+      module:
+          sessionController?.selectedModule.value ?? PracticeModule.mockInterview,
+      role: sessionController?.targetJobRole.value,
+      topic: topic,
+      targetCompany: sessionController?.targetCompanyController.text.trim(),
+      candidateName: resolvedName,
+    );
+
+    final req = _buildSessionRequest(
+      userInput: triggerPrompt,
+      transcriptHistory: const [],
+      sessionController: sessionController,
+      totalTarget: totalTarget,
+    );
+
+    yield* streamChatMessage(
+      messages: req.messages,
+      systemPrompt: req.systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: req.stop,
+    );
+  }
+
+  /// Generates the opening interview/conversation greeting and first question
+  /// from the configured AI provider (no static fallback messages).
   Future<String> generateInitialQuestion({
+    SessionController? sessionController,
     required PracticeModule module,
     String? role,
     String? topic,
-    DifficultyLevel difficulty = DifficultyLevel.intermediate,
+    DifficultyLevel? difficulty,
     InterviewType? interviewType,
     List<String> technicalSkills = const [],
     List<String> softSkills = const [],
     String? targetCompany,
     String? education,
-    String? personality,
-    String? dialect,
-    String? conversationStyle,
-    String? correctionMode,
-    String? responseStyle,
-    String? experience,
-    String? goal,
-    void Function(String sentence)? onSentence,
+    AiPersonality? personality,
+    LanguageDialect? dialect,
+    String? candidateName,
   }) async {
-    final isEnglish = module == PracticeModule.englishConversation;
-    final systemPrompt = isEnglish
-        ? OllamaPromptBuilder.buildConversationSystemHeader(
-            topic: topic,
-            personality: personality,
-            style: conversationStyle,
-            goal: goal,
-            correctionMode: correctionMode,
-            responseStyle: responseStyle,
-            difficulty: difficulty.label,
-            language: dialect,
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Please set the Base URL and Model in Settings.'
+            : 'OpenRouter API key is missing. Please enter your API key in Settings.',
+        provider: activeProvider.value,
+      );
+    }
+
+    final resolvedName = candidateName ??
+        (Get.isRegistered<ProfileController>()
+            ? Get.find<ProfileController>().fullName
+            : null);
+
+    final triggerPrompt = PromptTemplates.buildInitialUserTrigger(
+      module: module,
+      role: role,
+      topic: topic,
+      targetCompany: targetCompany,
+      candidateName: resolvedName,
+    );
+
+    final systemPrompt = module == PracticeModule.mockInterview
+        ? PromptTemplates.buildMockInterviewSystemPrompt(
+            role: role ?? 'Software Engineer',
+            education: education,
+            interviewType: interviewType ?? InterviewType.technical,
+            targetCompany: targetCompany,
+            technicalSkills: technicalSkills,
+            softSkills: softSkills,
+            difficulty: difficulty ?? DifficultyLevel.intermediate,
+            candidateName: resolvedName,
           )
-        : OllamaPromptBuilder.buildInterviewSystemHeader(
-            type: interviewType?.label,
-            eduCourse: education,
-            role: role,
-            company: targetCompany,
-            experience: experience,
-            skills: [...technicalSkills, ...softSkills],
-            difficulty: difficulty.label,
-            language: dialect ?? 'English',
+        : PromptTemplates.buildEnglishConversationSystemPrompt(
+            topic: topic ?? 'Daily Life',
+            difficulty: difficulty ?? DifficultyLevel.intermediate,
+            personality: personality ?? AiPersonality.friendly,
+            dialect: dialect ?? LanguageDialect.english,
+            candidateName: resolvedName,
           );
 
-    if (isConfigured && (!_isTestEnv || allowNetworkInTest)) {
-      try {
-        final triggerMessages = <Map<String, String>>[
-          {'role': 'user', 'content': 'Start the session.'},
-        ];
-
-        String reply;
-        if (activeProvider.value == AiProvider.ollama && onSentence != null) {
-          isGenerating.value = true;
-          lastErrorMessage.value = null;
-          try {
-            reply = await _streamOllamaChat(
-              [
-                {'role': 'system', 'content': systemPrompt},
-                ...triggerMessages,
-              ],
-              onSentence: onSentence,
-            );
-          } finally {
-            isGenerating.value = false;
-          }
-        } else {
-          final raw = await sendChatMessage(
-            messages: triggerMessages,
-            systemPrompt: systemPrompt,
-            temperature: 0.6,
-            maxTokens: 110,
-            ollamaOptions: const {
-              'temperature': 0.6,
-              'top_p': 0.9,
-              'repeat_penalty': 1.15,
-              'num_ctx': 2048,
-              'num_predict': 110,
-            },
-          );
-          reply = OllamaPromptBuilder.sanitizeModelReply(raw);
-          if (reply.isNotEmpty && onSentence != null) {
-            final buf = OllamaSentenceStreamBuffer();
-            for (final s in buf.addChunk(reply)) {
-              onSentence(s);
-            }
-            final rem = buf.flushRemainder();
-            if (rem != null) onSentence(rem);
-          }
-        }
-
-        if (reply.trim().isNotEmpty) {
-          return reply.trim();
-        }
-      } catch (e) {
-        debugPrint('[AiService] Note generating initial question via API: $e');
-      }
-    }
-
-    // High-quality contextual fallback opening questions with deterministic greeting
-    final greeting = OllamaPromptBuilder.computeTimeOfDayGreeting();
-    String fallback;
-    if (isEnglish) {
-      final actualTopic = (topic != null && topic.isNotEmpty) ? topic : 'Daily Life';
-      fallback = switch (actualTopic.toLowerCase()) {
-        'college life' => '$greeting! Welcome to our English conversation session. How has your college experience been so far?',
-        'travel' => '$greeting! It is great to practice with you today. Have you traveled to any memorable places recently?',
-        'technology' => '$greeting! Technology is advancing at an amazing pace. What recent tech trend has caught your attention the most?',
-        'job & career' => '$greeting! Today let us talk about your professional aspirations. What career path are you most passionate about pursuing?',
-        'business' => '$greeting! Let us practice professional business communication. What do you think makes a company truly successful?',
-        'interview' => '$greeting! Preparing for interviews is a great way to boost speaking confidence. Could you introduce yourself and share your proudest achievement?',
-        _ => '$greeting! I am your English conversation coach today. How has your day been going so far?',
-      };
-    } else {
-      final actualRole = (role != null && role.isNotEmpty) ? role : 'Software Engineer';
-      final companyPart = (targetCompany != null && targetCompany.isNotEmpty) ? ' at $targetCompany' : '';
-      final skillsPart = technicalSkills.isNotEmpty ? technicalSkills.join(' and ') : 'software engineering';
-
-      fallback = switch (interviewType ?? InterviewType.technical) {
-        InterviewType.hr => '$greeting! Welcome to your HR interview for the $actualRole position$companyPart. To begin, could you introduce yourself and share what motivated you to pursue this role?',
-        InterviewType.nonTechnical => '$greeting! Welcome to your evaluation for the $actualRole position$companyPart. How do you usually approach complex team challenges?',
-        InterviewType.internshipPlacement => '$greeting! Welcome to your placement interview for the $actualRole position$companyPart. Could you walk me through one of your key projects in $skillsPart?',
-        _ => '$greeting! Welcome to your technical interview for the $actualRole position$companyPart. To get started, could you walk me through your experience with $skillsPart?',
-      };
-    }
-
-    final sanitizedFallback = OllamaPromptBuilder.sanitizeModelReply(fallback);
-    if (onSentence != null && sanitizedFallback.isNotEmpty) {
-      final buf = OllamaSentenceStreamBuffer();
-      for (final s in buf.addChunk(sanitizedFallback)) {
-        onSentence(s);
-      }
-      final rem = buf.flushRemainder();
-      if (rem != null) onSentence(rem);
-    }
-    return sanitizedFallback;
+    return sendChatMessage(
+      messages: [
+        {'role': 'user', 'content': triggerPrompt},
+      ],
+      systemPrompt: systemPrompt,
+      temperature: PromptTemplates.conversationTemperature,
+      maxTokens: PromptTemplates.conversationMaxTokens,
+      stop: PromptTemplates.conversationStopSequences,
+      sanitizeOutput: true,
+      enforceSentenceLimit: true,
+    );
   }
 
-  /// Generates a comprehensive AI evaluation from the complete session transcript
+  /// Generates a comprehensive AI evaluation from the complete session transcript.
+  /// Reports insufficient data if the student transcript lacks substantive answers.
   Future<SessionEvaluationResult> generateSessionEvaluation({
     required List<TranscriptMessage> transcriptHistory,
     required PracticeModule module,
@@ -2412,93 +2840,133 @@ class AiService extends GetxService {
     List<String> softSkills = const [],
     String? targetCompany,
     String? education,
-    String? personality,
-    String? conversationStyle,
-    String? goal,
-    String? dialect,
+    Duration? sessionDuration,
   }) async {
-    final userMessages = transcriptHistory.where((m) => !m.isAi).toList();
-    if (userMessages.isEmpty) {
-      return TranscriptEvaluator.evaluate(
-        transcriptHistory: transcriptHistory,
-        module: module,
-        role: role,
-        topic: topic,
-        difficulty: difficulty,
-        interviewType: interviewType,
-        technicalSkills: technicalSkills,
-        softSkills: softSkills,
-        targetCompany: targetCompany,
-        education: education,
+    final userMessages = transcriptHistory
+        .where((m) => !m.isAi && m.text.trim().isNotEmpty)
+        .toList();
+
+    final totalUserWords = userMessages.fold<int>(
+      0,
+      (sum, m) => sum + m.text.trim().split(RegExp(r'\s+')).length,
+    );
+
+    // If the transcript is insufficient, clearly report insufficient data without fabricating scores
+    if (userMessages.isEmpty || totalUserWords < 3) {
+      final isInterview = module == PracticeModule.mockInterview;
+      final metricTitles = isInterview
+          ? const [
+              'Confidence',
+              'Communication Skills',
+              'Answer Quality',
+              'Technical Knowledge',
+              'Problem-Solving Skills',
+              'Answer Structure',
+              'English Fluency',
+              'Professionalism',
+              'Interview Readiness',
+              'Response Relevance',
+            ]
+          : const [
+              'English Fluency',
+              'Grammar',
+              'Vocabulary',
+              'Pronunciation',
+              'Confidence',
+              'Sentence Formation',
+              'Speaking Clarity',
+              'Comprehension',
+              'Conversation Skills',
+              'Filler Word Control',
+            ];
+
+      return SessionEvaluationResult(
+        overallScore: 0,
+        overallGrade: 'Insufficient Data',
+        summary:
+            'Insufficient conversation data to evaluate. No substantive student answers were recorded during this session.',
+        metrics: metricTitles
+            .map(
+              (title) => FeedbackMetric(
+                title: title,
+                score: 0,
+                icon: FeedbackMetric.iconForTitle(title),
+                status: 'Insufficient Data',
+              ),
+            )
+            .toList(),
+        keyStrengths: const ['No evaluated answers recorded.'],
+        areasToImprove: const [
+          'Provide spoken or written answers during the practice session to receive feedback.',
+        ],
+        improvementTips: const [
+          'Answer each question with 2-3 substantive sentences so the AI can evaluate your performance.',
+        ],
       );
     }
 
-    if (isConfigured && (!_isTestEnv || allowNetworkInTest)) {
-      try {
-        final systemPrompt = OllamaPromptBuilder.buildEvaluationSystemHeader(
-          module: module,
-          role: role,
-          interviewType: interviewType?.label,
-          company: targetCompany,
-          topic: topic,
-          personality: personality,
-          style: conversationStyle,
-          goal: goal,
-          difficulty: difficulty.label,
-          language: dialect,
-        );
-
-        final userPrompt =
-            OllamaPromptBuilder.buildEvaluationUserContent(transcriptHistory);
-
-        final rawReply = await sendChatMessage(
-          messages: [
-            {'role': 'user', 'content': userPrompt},
-          ],
-          systemPrompt: systemPrompt,
-          temperature: 0.2,
-          maxTokens: 550,
-          format: 'json',
-          ollamaOptions: const {
-            'temperature': 0.2,
-            'repeat_penalty': 1.15,
-            'num_ctx': 2048,
-            'num_predict': 550,
-          },
-        );
-
-        final parsed = parseEvaluationJson(rawReply, module);
-        if (parsed != null) {
-          return parsed;
-        }
-      } catch (e) {
-        debugPrint('[AiService] Note evaluating session via AI API: $e. Falling back to TranscriptEvaluator.');
-      }
+    if (!isConfigured) {
+      throw AiException(
+        activeProvider.value == AiProvider.ollama
+            ? 'Ollama is not configured. Configure an AI provider in Settings to evaluate sessions.'
+            : 'OpenRouter API key is missing. Configure an AI provider in Settings to evaluate sessions.',
+        provider: activeProvider.value,
+      );
     }
 
-    return TranscriptEvaluator.evaluate(
-      transcriptHistory: transcriptHistory,
+    final speakingMetrics = TranscriptEvaluator.computeSpeakingMetrics(
+      transcriptHistory,
+      sessionDuration: sessionDuration,
+    );
+
+    final evalPrompts = PromptTemplates.buildEvaluationPrompts(
       module: module,
+      transcriptHistory: transcriptHistory,
+      metrics: speakingMetrics,
       role: role,
       topic: topic,
       difficulty: difficulty,
-      interviewType: interviewType,
       technicalSkills: technicalSkills,
       softSkills: softSkills,
       targetCompany: targetCompany,
-      education: education,
     );
+
+    final rawReply = await sendChatMessage(
+      messages: [
+        {'role': 'user', 'content': evalPrompts.userPrompt},
+      ],
+      systemPrompt: evalPrompts.systemPrompt,
+      temperature: PromptTemplates.evaluationTemperature,
+      maxTokens: PromptTemplates.evaluationMaxTokens,
+      sanitizeOutput: false,
+      enforceSentenceLimit: false,
+    );
+
+    final evaluation = _parseEvaluationJson(
+      rawReply,
+      module,
+      speakingMetrics: speakingMetrics,
+    );
+    if (evaluation == null) {
+      throw const AiException(
+        'Failed to parse valid evaluation results from AI provider response.',
+      );
+    }
+    return evaluation;
   }
 
-  /// Parses flat JSON evaluation responses (with 11 decimal scores + `summary`
-  /// + categorized `feedback` items) as well as legacy nested `metrics` JSON.
-  SessionEvaluationResult? parseEvaluationJson(
+  SessionEvaluationResult? _parseEvaluationJson(
     String rawText,
-    PracticeModule module,
-  ) {
+    PracticeModule module, {
+    SpeakingMetricsSummary? speakingMetrics,
+  }) {
     try {
-      var cleaned = rawText.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
-      final codeBlockMatch = RegExp(r'```(?:json)?\s*([\s\S]*?)\s*```').firstMatch(cleaned);
+      var cleaned = rawText
+          .replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '')
+          .trim();
+      final codeBlockMatch = RegExp(
+        r'```(?:json)?\s*([\s\S]*?)\s*```',
+      ).firstMatch(cleaned);
       if (codeBlockMatch != null && codeBlockMatch.group(1) != null) {
         cleaned = codeBlockMatch.group(1)!.trim();
       }
@@ -2509,139 +2977,113 @@ class AiService extends GetxService {
         cleaned = cleaned.substring(startIdx, endIdx + 1);
       }
 
-      final Map<String, dynamic> data = jsonDecode(cleaned) as Map<String, dynamic>;
+      final Map<String, dynamic> data =
+          jsonDecode(cleaned) as Map<String, dynamic>;
+      final rawScore = data['overall_score'];
+      if (rawScore is! num) {
+        return null;
+      }
+      final overallScore = rawScore.toInt().clamp(0, 100);
 
-      // 1. Parse all 11 decimal scores with safe numeric fallbacks to overall_score
-      final decimalScores = EvaluationScoreColumns.normalizeScores(data, module);
-      final overallDouble = decimalScores['overall_score'] ?? 75.0;
-      final overallScore = overallDouble.round().clamp(0, 100);
-      final overallGrade = data['overall_grade']?.toString().trim().isNotEmpty == true
-          ? data['overall_grade'].toString().trim()
-          : _gradeForScore(overallScore);
-      final summary = data['summary']?.toString().trim() ?? '';
+      final overallGrade = data['overall_grade']?.toString().trim();
+      if (overallGrade == null || overallGrade.isEmpty) {
+        return null;
+      }
 
-      // 2. Build FeedbackMetric list for UI from flat score columns (or legacy metrics array)
+      final summary = TextSanitizer.sanitize(
+        data['summary']?.toString().trim() ?? '',
+        enforceSentenceLimit: false,
+        stripOpener: false,
+      );
+
       final metrics = <FeedbackMetric>[];
-      final titleMap = EvaluationScoreColumns.titleMapForModule(module);
-      final hasFlatSubScores =
-          titleMap.keys.any((key) => data.containsKey(key));
-
-      if (hasFlatSubScores || data['metrics'] is! List) {
-        for (final entry in titleMap.entries) {
-          final scoreVal = (decimalScores[entry.key] ?? overallDouble)
-              .round()
-              .clamp(0, 100);
-          metrics.add(FeedbackMetric(
-            title: entry.value,
-            score: scoreVal,
-            icon: FeedbackMetric.iconForTitle(entry.value),
-            status: _statusForScore(scoreVal),
-          ));
-        }
-      } else {
-        final rawMetrics = data['metrics'] as List;
+      final rawMetrics = data['metrics'];
+      if (rawMetrics is List && rawMetrics.isNotEmpty) {
         for (final item in rawMetrics) {
           if (item is Map) {
             final title = item['title']?.toString() ?? '';
             final score =
                 (item['score'] as num?)?.toInt().clamp(0, 100) ?? overallScore;
-            final status = item['status']?.toString() ?? _statusForScore(score);
-            metrics.add(FeedbackMetric(
-              title: title,
-              score: score,
-              icon: FeedbackMetric.iconForTitle(title),
-              status: status,
-            ));
+            final status = item['status']?.toString() ??
+                (score >= 90
+                    ? 'Excellent'
+                    : (score >= 75
+                        ? 'Strong'
+                        : (score >= 60 ? 'Good' : 'Needs Improvement')));
+            metrics.add(
+              FeedbackMetric(
+                title: title,
+                score: score,
+                icon: FeedbackMetric.iconForTitle(title),
+                status: status,
+              ),
+            );
           }
         }
-        // Populate decimalScores from legacy metrics if missing
-        for (final entry in titleMap.entries) {
-          final match = metrics.where(
-              (m) => m.title.toLowerCase().trim() == entry.value.toLowerCase().trim());
-          if (match.isNotEmpty) {
-            decimalScores[entry.key] = match.first.score.toDouble();
-          }
-        }
+      } else if (data.containsKey('communication') ||
+          data.containsKey('fluency') ||
+          data.containsKey('grammar') ||
+          data.containsKey('confidence')) {
+        int scoreOr(String key) =>
+            ((data[key] as num?)?.toInt() ?? overallScore).clamp(0, 100);
+
+        metrics.addAll(
+          TranscriptEvaluator.buildMetricsFromCoreScores(
+            module: module,
+            overallScore: overallScore,
+            communication: scoreOr('communication'),
+            fluency: scoreOr('fluency'),
+            grammar: scoreOr('grammar'),
+            confidence: scoreOr('confidence'),
+            technicalRelevance: scoreOr('technical_relevance'),
+            speakingMetrics: speakingMetrics ??
+                const SpeakingMetricsSummary(
+                  wordsPerMinute: 110,
+                  fillerCount: 0,
+                  answerCount: 1,
+                  avgAnswerWords: 15,
+                  minAnswerWords: 15,
+                  maxAnswerWords: 15,
+                  weakestAnswer: '',
+                ),
+          ),
+        );
       }
 
       if (metrics.isEmpty) return null;
 
-      // 3. Parse categorized feedback items (`feedback`: [{feedback_type, title, description}])
-      final feedbackEntries = <ReviewFeedbackEntry>[];
-      final strengths = <String>[];
-      final areas = <String>[];
-      final tips = <String>[];
-
-      final rawFeedback = data['feedback'];
-      if (rawFeedback is List) {
-        for (final item in rawFeedback) {
-          if (item is! Map) continue;
-          final type = ReviewFeedbackEntry.normalizeFeedbackType(
-            item['feedback_type']?.toString() ?? item['type']?.toString(),
-          );
-          final title = item['title']?.toString().trim() ?? '';
-          final desc = item['description']?.toString().trim() ?? '';
-          if (title.isEmpty && desc.isEmpty) continue;
-
-          feedbackEntries.add(ReviewFeedbackEntry(
-            feedbackType: type,
-            title: title.isNotEmpty ? title : type,
-            description: desc.isNotEmpty ? desc : title,
-          ));
-
-          final displayLine = (title.isNotEmpty && desc.isNotEmpty)
-              ? '$title: $desc'
-              : (desc.isNotEmpty ? desc : title);
-          if (type == 'Strength') {
-            strengths.add(displayLine);
-          } else if (type == 'Improvement') {
-            areas.add(displayLine);
-          } else {
-            tips.add(displayLine);
+      List<String> parseList(List<String> keys) {
+        for (final k in keys) {
+          final raw = data[k];
+          if (raw is List) {
+            return raw
+                .map(
+                  (e) => TextSanitizer.sanitize(
+                    e.toString(),
+                    enforceSentenceLimit: false,
+                    stripOpener: false,
+                  ),
+                )
+                .where((s) => s.isNotEmpty)
+                .toList();
           }
         }
+        return const [];
       }
 
-      // Fallback to legacy string arrays if `feedback` array wasn't returned
-      if (strengths.isEmpty && data['key_strengths'] is List) {
-        for (final e in (data['key_strengths'] as List)) {
-          final s = e.toString().trim();
-          if (s.isNotEmpty) {
-            strengths.add(s);
-            feedbackEntries.add(ReviewFeedbackEntry(
-              feedbackType: 'Strength',
-              title: 'Strength',
-              description: s,
-            ));
-          }
-        }
-      }
-      if (areas.isEmpty && data['areas_to_improve'] is List) {
-        for (final e in (data['areas_to_improve'] as List)) {
-          final s = e.toString().trim();
-          if (s.isNotEmpty) {
-            areas.add(s);
-            feedbackEntries.add(ReviewFeedbackEntry(
-              feedbackType: 'Improvement',
-              title: 'Area to Improve',
-              description: s,
-            ));
-          }
-        }
-      }
-      if (tips.isEmpty && data['improvement_tips'] is List) {
-        for (final e in (data['improvement_tips'] as List)) {
-          final s = e.toString().trim();
-          if (s.isNotEmpty) {
-            tips.add(s);
-            feedbackEntries.add(ReviewFeedbackEntry(
-              feedbackType: 'Tip',
-              title: 'Practice Tip',
-              description: s,
-            ));
-          }
-        }
-      }
+      final strengths = parseList(['strengths', 'key_strengths']);
+      final areas = parseList(['improvements', 'areas_to_improve']);
+      final nextSteps = parseList(['next_steps', 'improvement_tips']);
+      final sampleUpgrade = TextSanitizer.sanitize(
+        data['improved_sample_answer']?.toString() ?? '',
+        enforceSentenceLimit: false,
+        stripOpener: false,
+      );
+
+      final tips = <String>[
+        if (sampleUpgrade.isNotEmpty) 'Sample Answer Upgrade: $sampleUpgrade',
+        ...nextSteps,
+      ];
 
       return SessionEvaluationResult(
         overallScore: overallScore,
@@ -2651,26 +3093,12 @@ class AiService extends GetxService {
         keyStrengths: strengths,
         areasToImprove: areas,
         improvementTips: tips,
-        decimalScores: decimalScores,
-        feedbackItems: feedbackEntries,
+        improvedSampleAnswer: sampleUpgrade.isNotEmpty ? sampleUpgrade : null,
+        nextSteps: nextSteps,
       );
     } catch (e) {
       debugPrint('[AiService] Error parsing AI evaluation JSON: $e');
       return null;
     }
-  }
-
-  String _statusForScore(int score) {
-    if (score >= 88) return 'Excellent';
-    if (score >= 80) return 'Strong';
-    if (score >= 65) return 'Good';
-    return 'Needs Focus';
-  }
-
-  String _gradeForScore(int score) {
-    if (score >= 88) return 'Outstanding';
-    if (score >= 80) return 'Ready for Next Round';
-    if (score >= 68) return 'Good Potential';
-    return 'Needs Preparation';
   }
 }

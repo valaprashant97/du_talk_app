@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/interview_session_controller.dart';
 import '../widgets/end_session_dialog.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/stt_constants.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../data/enums/practice_enums.dart';
@@ -11,7 +13,6 @@ import '../../home/widgets/desktop_sidebar.dart';
 import '../../session/controllers/session_controller.dart';
 import '../widgets/interview_main_panel.dart';
 import '../widgets/interview_transcript_panel.dart';
-import '../../../services/whisper_stt_service.dart';
 import '../../../services/tts_service.dart';
 
 class InterviewSessionView extends StatefulWidget {
@@ -27,6 +28,10 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
 
   final FocusNode _rootFocusNode = FocusNode(debugLabel: 'InterviewSessionRoot');
   bool _isSpaceDown = false;
+  bool _isSpaceModeHoldActive = false;
+  bool _spaceModeSwitched = false;
+  Timer? _spaceHoldThresholdTimer;
+  Timer? _spaceModeSwitchTimer;
   bool _isEscDown = false;
   bool _isShowingExitConfirmation = false;
 
@@ -43,9 +48,22 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
 
   @override
   void dispose() {
+    _cancelSpaceHoldTimers();
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _rootFocusNode.dispose();
     super.dispose();
+  }
+
+  void _cancelSpaceHoldTimers() {
+    _spaceHoldThresholdTimer?.cancel();
+    _spaceHoldThresholdTimer = null;
+    _spaceModeSwitchTimer?.cancel();
+    _spaceModeSwitchTimer = null;
+    if (_isSpaceModeHoldActive && mounted) {
+      setState(() => _isSpaceModeHoldActive = false);
+    } else {
+      _isSpaceModeHoldActive = false;
+    }
   }
 
   bool _isUserTyping() {
@@ -62,11 +80,32 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
     // Reset key state on KeyUpEvent
     if (event is KeyUpEvent) {
       if (event.logicalKey == LogicalKeyboardKey.space) {
+        if (!_isSpaceDown) return false;
+        final wasHoldActive = _isSpaceModeHoldActive;
+        final didSwitchMode = _spaceModeSwitched;
         _isSpaceDown = false;
+        _spaceModeSwitched = false;
+        _cancelSpaceHoldTimers();
+
+        // Short Space press (< 500 ms) toggles mic; longer aborted holds do nothing
+        if (!wasHoldActive && !didSwitchMode) {
+          if (!_isShowingExitConfirmation &&
+              Get.isDialogOpen != true &&
+              controller.sessionEndTime.value == null &&
+              !controller.isEndingSession.value) {
+            controller.toggleListening();
+          }
+        }
+        return true;
       } else if (event.logicalKey == LogicalKeyboardKey.escape) {
         _isEscDown = false;
       }
       return false;
+    }
+
+    // Ignore key repeats for Space while holding for 2s mode switch
+    if (event is KeyRepeatEvent && event.logicalKey == LogicalKeyboardKey.space) {
+      return _isSpaceDown;
     }
 
     // Only process initial key down to prevent duplicate/repeated triggers
@@ -79,12 +118,11 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
       return false;
     }
 
-    // Space: Toggle microphone recording (start/stop)
+    // Space: Short press toggles mic; holding for 2s switches Manual/Auto mode
     if (event.logicalKey == LogicalKeyboardKey.space) {
       if (_isSpaceDown) return true;
-      _isSpaceDown = true;
 
-      // Do not toggle mic if a dialog is currently open or session is ending/ended
+      // Do not handle Space if a dialog is open or session is ending/ended
       if (_isShowingExitConfirmation ||
           Get.isDialogOpen == true ||
           controller.sessionEndTime.value != null ||
@@ -92,7 +130,38 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
         return false;
       }
 
-      controller.toggleListening();
+      _isSpaceDown = true;
+      _spaceModeSwitched = false;
+      _cancelSpaceHoldTimers();
+
+      const holdThresholdMs = 500;
+      _spaceHoldThresholdTimer = Timer(
+        const Duration(milliseconds: holdThresholdMs),
+        () {
+          if (!mounted || !_isSpaceDown) return;
+          if (_isShowingExitConfirmation ||
+              Get.isDialogOpen == true ||
+              controller.sessionEndTime.value != null ||
+              controller.isEndingSession.value ||
+              controller.isTranscribing.value) {
+            return;
+          }
+          setState(() => _isSpaceModeHoldActive = true);
+          _spaceModeSwitchTimer = Timer(
+            const Duration(
+              milliseconds:
+                  SttConstants.modeSwitchHoldDurationMs - holdThresholdMs,
+            ),
+            () {
+              if (!mounted || !_isSpaceDown) return;
+              _spaceModeSwitched = true;
+              _cancelSpaceHoldTimers();
+              HapticFeedback.mediumImpact();
+              controller.toggleMicrophoneMode();
+            },
+          );
+        },
+      );
       return true;
     }
 
@@ -155,6 +224,71 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
     });
   }
 
+  Widget _buildMainPanelSection(String marqueeText, String activeRole, bool isConversationMode) {
+    return Obx(
+      () {
+        final activeQuestion = controller.currentQuestionText.value.isNotEmpty
+            ? controller.currentQuestionText.value
+            : (controller.isAiGenerating.value
+                ? ''
+                : controller.latestAiQuestion);
+
+        final isLoadingQuestion =
+            (controller.isAiGenerating.value && activeQuestion.isEmpty) ||
+                (activeQuestion.isEmpty &&
+                    controller.questionErrorMessage.value.isEmpty);
+
+        return InterviewMainPanel(
+          selectedModulesText: marqueeText,
+          elapsedTimeText: controller.formattedElapsedTimer,
+          questionText: activeQuestion,
+          isLoadingQuestion: isLoadingQuestion,
+          questionErrorMessage: controller.questionErrorMessage.value.isNotEmpty
+              ? controller.questionErrorMessage.value
+              : null,
+          onRetryQuestion: controller.retryQuestion,
+          interviewerRole: controller.interviewerRole.value.isNotEmpty
+              ? controller.interviewerRole.value
+              : activeRole,
+          questionNumber: controller.questionNumber.value,
+          totalQuestions: controller.totalQuestions.value,
+          isListening: controller.isListening.value,
+          isTranscribing: controller.isTranscribing.value,
+          isGenerating: controller.isAiGenerating.value,
+          isConversationMode: isConversationMode,
+          microphoneMode: controller.microphoneMode.value,
+          modeSwitchFeedback: controller.modeSwitchFeedback.value,
+          onMicrophoneModeSwitch: controller.toggleMicrophoneMode,
+          isModeHoldActive: _isSpaceModeHoldActive,
+          sttModelLabel: controller.stt?.selectedModel.value.label,
+          isModelReady: controller.stt?.isModelReady.value ?? false,
+          isLoadingModel: controller.stt?.isLoadingModel.value ?? false,
+          isDownloadingModel: controller.stt?.isDownloadingModel.value ?? false,
+          downloadProgress: controller.stt?.downloadProgress.value ?? 0.0,
+          onMicToggle: controller.toggleListening,
+        );
+      },
+    );
+  }
+
+  Widget _buildTranscriptPanelSection(bool isConversationMode) {
+    return Obx(
+      () => InterviewTranscriptPanel(
+        isListening: controller.isListening.value,
+        isTranscribing: controller.isTranscribing.value,
+        messages: controller.transcriptMessages.toList(),
+        timerText: controller.formattedElapsedTimer,
+        onEndSession: controller.endSession,
+        onCancelSession: controller.cancelSession,
+        isGenerating: controller.isAiGenerating.value,
+        isConversationMode: isConversationMode,
+        onSendMessage: controller.sendUserMessage,
+        textController: controller.textInputController,
+        textFocusNode: controller.textInputFocusNode,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
@@ -211,59 +345,16 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                             padding: const EdgeInsets.all(AppSpacing.lg),
                             child: Column(
                               children: [
-                                Obx(
-                                  () {
-                                    final activeQuestion = controller.currentQuestionText.value.isNotEmpty
-                                        ? controller.currentQuestionText.value
-                                        : controller.latestAiQuestion;
-
-                                    final isLoadingQuestion = controller.isAiGenerating.value ||
-                                        (activeQuestion.isEmpty &&
-                                            controller.questionErrorMessage.value.isEmpty);
-
-                                    return InterviewMainPanel(
-                                      selectedModulesText: marqueeText,
-                                      elapsedTimeText: controller.formattedElapsedTimer,
-                                      questionText: activeQuestion,
-                                      isLoadingQuestion: isLoadingQuestion,
-                                      questionErrorMessage: controller.questionErrorMessage.value.isNotEmpty
-                                          ? controller.questionErrorMessage.value
-                                          : null,
-                                      onRetryQuestion: controller.retryQuestion,
-                                      interviewerRole: controller.interviewerRole.value.isNotEmpty
-                                          ? controller.interviewerRole.value
-                                          : activeRole,
-                                      questionNumber: controller.questionNumber.value,
-                                      totalQuestions: controller.totalQuestions.value,
-                                      isListening: controller.isListening.value,
-                                      isTranscribing: controller.isTranscribing.value,
-                                      selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                          WhisperLanguage.auto,
-                                      onLanguageChanged: controller.setSttLanguage,
-                                      isModelReady: controller.stt?.isModelReady.value ?? false,
-                                      isDownloadingModel:
-                                          controller.stt?.isDownloadingModel.value ?? false,
-                                      downloadProgress:
-                                          controller.stt?.downloadProgress.value ?? 0.0,
-                                      onDownloadModel: controller.downloadModel,
-                                      onMicToggle: controller.toggleListening,
-                                    );
-                                  },
+                                _buildMainPanelSection(
+                                  marqueeText,
+                                  activeRole,
+                                  isEnglish,
                                 ),
                                 AppSpacing.h16,
                                 SizedBox(
                                   height: 480,
-                                  child: Obx(
-                                    () => InterviewTranscriptPanel(
-                                      isListening: controller.isListening.value,
-                                      isTranscribing: controller.isTranscribing.value,
-                                      messages: controller.transcriptMessages.toList(),
-                                      timerText: controller.formattedElapsedTimer,
-                                      onEndSession: controller.endSession,
-                                      onCancelSession: controller.cancelSession,
-                                      isGenerating: controller.isAiGenerating.value,
-                                      onSendMessage: controller.sendUserMessage,
-                                    ),
+                                  child: _buildTranscriptPanelSection(
+                                    isEnglish,
                                   ),
                                 ),
                               ],
@@ -278,61 +369,16 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
                             children: [
                               Expanded(
                                 flex: 6,
-                                child: Obx(
-                                  () {
-                                    final activeQuestion = controller.currentQuestionText.value.isNotEmpty
-                                        ? controller.currentQuestionText.value
-                                        : controller.latestAiQuestion;
-
-                                    final isLoadingQuestion = controller.isAiGenerating.value ||
-                                        (activeQuestion.isEmpty &&
-                                            controller.questionErrorMessage.value.isEmpty);
-
-                                    return InterviewMainPanel(
-                                      selectedModulesText: marqueeText,
-                                      elapsedTimeText: controller.formattedElapsedTimer,
-                                      questionText: activeQuestion,
-                                      isLoadingQuestion: isLoadingQuestion,
-                                      questionErrorMessage: controller.questionErrorMessage.value.isNotEmpty
-                                          ? controller.questionErrorMessage.value
-                                          : null,
-                                      onRetryQuestion: controller.retryQuestion,
-                                      interviewerRole: controller.interviewerRole.value.isNotEmpty
-                                          ? controller.interviewerRole.value
-                                          : activeRole,
-                                      questionNumber: controller.questionNumber.value,
-                                      totalQuestions: controller.totalQuestions.value,
-                                      isListening: controller.isListening.value,
-                                      isTranscribing: controller.isTranscribing.value,
-                                      selectedLanguage: controller.stt?.selectedLanguage.value ??
-                                          WhisperLanguage.auto,
-                                      onLanguageChanged: controller.setSttLanguage,
-                                      isModelReady: controller.stt?.isModelReady.value ?? false,
-                                      isDownloadingModel:
-                                          controller.stt?.isDownloadingModel.value ?? false,
-                                      downloadProgress:
-                                          controller.stt?.downloadProgress.value ?? 0.0,
-                                      onDownloadModel: controller.downloadModel,
-                                      onMicToggle: controller.toggleListening,
-                                    );
-                                  },
+                                child: _buildMainPanelSection(
+                                  marqueeText,
+                                  activeRole,
+                                  isEnglish,
                                 ),
                               ),
                               AppSpacing.w20,
                               SizedBox(
                                 width: constraints.maxWidth > 1200 ? 380 : 320,
-                                child: Obx(
-                                  () => InterviewTranscriptPanel(
-                                    isListening: controller.isListening.value,
-                                    isTranscribing: controller.isTranscribing.value,
-                                    messages: controller.transcriptMessages.toList(),
-                                    timerText: controller.formattedElapsedTimer,
-                                    onEndSession: controller.endSession,
-                                    onCancelSession: controller.cancelSession,
-                                    isGenerating: controller.isAiGenerating.value,
-                                    onSendMessage: controller.sendUserMessage,
-                                  ),
-                                ),
+                                child: _buildTranscriptPanelSection(isEnglish),
                               ),
                             ],
                           ),

@@ -6,7 +6,6 @@ import '../../../core/constants/app_spacing.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../widgets/english_conversation_form.dart';
 import '../widgets/mock_interview_form.dart';
-import '../widgets/module_selector_card.dart';
 import '../widgets/session_header.dart';
 
 class SessionView extends StatelessWidget {
@@ -39,59 +38,15 @@ class SessionView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SessionHeader(),
-
-                  AppSpacing.h24,
-                  Divider(height: 1, thickness: 1, color: dividerColor),
-                  AppSpacing.h24,
-
                   Obx(() {
-                    final currentModule = controller.selectedModule.value;
-
-                    return LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isNarrow = constraints.maxWidth < 680;
-
-                        final cardMock = ModuleSelectorCard(
-                          module: PracticeModule.mockInterview,
-                          isSelected:
-                              currentModule == PracticeModule.mockInterview,
-                          onTap: () => controller
-                              .selectModule(PracticeModule.mockInterview),
-                        );
-
-                        final cardEnglish = ModuleSelectorCard(
-                          module: PracticeModule.englishConversation,
-                          isSelected:
-                              currentModule == PracticeModule.englishConversation,
-                          onTap: () => controller
-                              .selectModule(PracticeModule.englishConversation),
-                        );
-
-                        if (isNarrow) {
-                          return Column(
-                            children: [
-                              cardMock,
-                              AppSpacing.h16,
-                              cardEnglish,
-                            ],
-                          );
-                        }
-
-                        return IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: cardMock),
-                              AppSpacing.w20,
-                              Expanded(child: cardEnglish),
-                            ],
-                          ),
-                        );
-                      },
+                    return SessionHeader(
+                      selectedModule: controller.selectedModule.value,
+                      onSelectModule: controller.selectModule,
                     );
                   }),
 
+                  AppSpacing.h24,
+                  Divider(height: 1, thickness: 1, color: dividerColor),
                   AppSpacing.h24,
 
                   Obx(() {

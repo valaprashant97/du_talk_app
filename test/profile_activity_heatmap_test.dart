@@ -33,6 +33,8 @@ void main() {
         title: 'Senior Software Engineer Mock',
         module: PracticeModule.mockInterview,
         updatedAt: todaySessionTime.subtract(const Duration(minutes: 30)),
+        startTime: todaySessionTime.subtract(const Duration(minutes: 40)),
+        endTime: todaySessionTime.subtract(const Duration(minutes: 30)),
         score: 90,
         messageCount: 15,
       );
@@ -42,6 +44,8 @@ void main() {
         title: 'Daily Life Small Talk',
         module: PracticeModule.englishConversation,
         updatedAt: todaySessionTime.subtract(const Duration(hours: 1)),
+        startTime: todaySessionTime.subtract(const Duration(hours: 1, minutes: 10)),
+        endTime: todaySessionTime.subtract(const Duration(hours: 1)),
         score: 85,
         messageCount: 12,
       );
@@ -51,6 +55,8 @@ void main() {
         title: 'System Design Mock',
         module: PracticeModule.mockInterview,
         updatedAt: todaySessionTime.subtract(const Duration(hours: 2)),
+        startTime: todaySessionTime.subtract(const Duration(hours: 2, minutes: 15)),
+        endTime: todaySessionTime.subtract(const Duration(hours: 2)),
         score: 92,
         messageCount: 18,
       );
@@ -97,12 +103,16 @@ void main() {
         updatedAt: now,
       ));
 
-      // Insert 1 real user session
+      // Insert 1 real completed user session
       await db.chatSessionDao.insertSession(ChatSessionItem(
         id: 'user_actual_session',
         title: 'My Real English Practice',
         module: PracticeModule.englishConversation,
         updatedAt: now,
+        startTime: now.subtract(const Duration(minutes: 5)),
+        endTime: now,
+        score: 88,
+        messageCount: 8,
       ));
 
       final profileCtrl = ProfileController();
@@ -149,7 +159,10 @@ void main() {
         title: 'Dynamic Completed Interview',
         module: PracticeModule.mockInterview,
         updatedAt: now,
+        startTime: now.subtract(const Duration(minutes: 6)),
+        endTime: now,
         score: 95,
+        messageCount: 10,
       );
 
       // Simulate session end
@@ -158,6 +171,67 @@ void main() {
 
       expect(profileCtrl.totalContributions, equals(1));
       expect(profileCtrl.mockInterviewSessionsCount, equals(1));
+    });
+
+    test('Excludes incomplete/un-ended sessions and deduplicates resumed sessions using endTime', () async {
+      final now = DateTime.now();
+      final yesterday = now.subtract(const Duration(days: 1));
+      final profileCtrl = ProfileController();
+      Get.put<ProfileController>(profileCtrl);
+
+      // 1. Un-ended session (endTime == null) -> excluded
+      final unended = ChatSessionItem(
+        id: 'in_progress_1',
+        title: 'Paused Session',
+        module: PracticeModule.mockInterview,
+        updatedAt: now,
+        startTime: now.subtract(const Duration(minutes: 3)),
+        endTime: null,
+        score: 80,
+        messageCount: 6,
+      );
+
+      // 2. Zero-score or zero-message session -> excluded
+      final zeroMsg = ChatSessionItem(
+        id: 'empty_1',
+        title: 'Zero Messages',
+        module: PracticeModule.mockInterview,
+        updatedAt: now,
+        startTime: now.subtract(const Duration(minutes: 2)),
+        endTime: now,
+        score: 75,
+        messageCount: 0,
+      );
+
+      // 3. Same session ID ended yesterday and continued/ended again today -> counts ONCE on today's endTime
+      final firstEnd = ChatSessionItem(
+        id: 'resumed_sess_1',
+        title: 'Software Engineer Mock',
+        module: PracticeModule.mockInterview,
+        updatedAt: yesterday,
+        startTime: yesterday.subtract(const Duration(minutes: 5)),
+        endTime: yesterday,
+        score: 72,
+        messageCount: 6,
+      );
+      final resumedEnd = ChatSessionItem(
+        id: 'resumed_sess_1',
+        title: 'Software Engineer Mock',
+        module: PracticeModule.mockInterview,
+        updatedAt: yesterday, // even if updatedAt was earlier, endTime is today
+        startTime: yesterday.subtract(const Duration(minutes: 5)),
+        endTime: now,
+        score: 86,
+        messageCount: 12,
+      );
+
+      profileCtrl.sessions.assignAll([unended, zeroMsg, firstEnd]);
+      profileCtrl.onSessionCompleted(resumedEnd);
+
+      expect(profileCtrl.totalContributions, equals(1));
+      expect(profileCtrl.getDailySummary(yesterday).totalCount, equals(0));
+      expect(profileCtrl.getDailySummary(now).totalCount, equals(1));
+      expect(profileCtrl.getDailySummary(now).sessions.single.score, equals(86));
     });
   });
 }

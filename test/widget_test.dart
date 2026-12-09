@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:du_talk_app/app/core/constants/app_constants.dart';
 import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
+import 'package:du_talk_app/app/data/models/chat_session_item.dart';
 import 'package:du_talk_app/app/middleware/auth_middleware.dart';
 import 'package:du_talk_app/app/middleware/route_log_middleware.dart';
 import 'package:du_talk_app/app/modules/home/bindings/home_binding.dart';
@@ -357,6 +358,29 @@ void main() {
   test('HomeController chat management operations', () {
     Get.reset();
     final homeCtrl = Get.put(HomeController());
+    final now = DateTime.now();
+    homeCtrl.recentChats.assignAll([
+      ChatSessionItem(
+        id: 'chat_1',
+        title: 'Flutter Developer Interview',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(minutes: 15)),
+        startTime: now.subtract(const Duration(minutes: 32)),
+        endTime: now.subtract(const Duration(minutes: 15)),
+        score: 79,
+        messageCount: 18,
+      ),
+      ChatSessionItem(
+        id: 'chat_2',
+        title: 'Daily Life Conversation',
+        module: PracticeModule.englishConversation,
+        updatedAt: now.subtract(const Duration(hours: 2)),
+        startTime: now.subtract(const Duration(hours: 2, minutes: 20)),
+        endTime: now.subtract(const Duration(hours: 2)),
+        score: 86,
+        messageCount: 20,
+      ),
+    ]);
 
     expect(homeCtrl.recentChats.length, greaterThanOrEqualTo(2));
     final firstId = homeCtrl.recentChats.first.id;

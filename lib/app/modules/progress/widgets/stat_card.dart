@@ -117,7 +117,7 @@ class _StatCardState extends State<StatCard> {
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Middle: Large Value
             Text(
@@ -131,11 +131,10 @@ class _StatCardState extends State<StatCard> {
               ),
             ),
 
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
 
             // Optional horizontal progress indicator for score
             if (widget.progressValue != null) ...[
-              const SizedBox(height: 2),
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
                 child: LinearProgressIndicator(
@@ -149,7 +148,7 @@ class _StatCardState extends State<StatCard> {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
             ],
 
             // Bottom Row: Supporting label + Trend tag

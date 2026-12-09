@@ -3,11 +3,12 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  ffmpeg_kit_flutter_new_min
   flutter_tts
   permission_handler_windows
   record_windows
   screen_retriever_windows
+  url_launcher_windows
+  share_plus
   window_manager
 )
 

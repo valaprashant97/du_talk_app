@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
 import '../../home/controllers/home_controller.dart';
+import '../../progress/controllers/progress_controller.dart';
 import '../../../core/utils/profile_validator.dart';
 import '../models/profile_model.dart';
 
@@ -155,20 +157,45 @@ class ProfileController extends GetxController {
     }
   }
 
-  /// Rebuilds the daily activity map from the loaded sessions.
+  /// Returns true only for genuinely ended, evaluated sessions.
+  static bool isCompletedSessionForActivity(ChatSessionItem s) {
+    if (s.endTime == null) return false;
+    return ProgressController.isValidCompletedSession(s);
+  }
+
+  /// Rebuilds the daily activity map from unique completed sessions,
+  /// keyed by their actual completion date (`endTime`).
   void _rebuildActivityMap() {
+    final Map<String, ChatSessionItem> uniqueCompletedById = {};
+    for (final session in sessions) {
+      if (_isDummySession(session)) continue;
+      if (!isCompletedSessionForActivity(session)) continue;
+
+      final existing = uniqueCompletedById[session.id];
+      if (existing == null) {
+        uniqueCompletedById[session.id] = session;
+      } else {
+        final existingDate = existing.endTime ?? existing.updatedAt;
+        final candidateDate = session.endTime ?? session.updatedAt;
+        if (!candidateDate.isBefore(existingDate)) {
+          uniqueCompletedById[session.id] = session;
+        }
+      }
+    }
+
     final Map<DateTime, List<ChatSessionItem>> grouped = {};
     final now = DateTime.now();
     final todayUtc = DateTime.utc(now.year, now.month, now.day);
     final minUtc = DateTime.utc(minDate.year, minDate.month, minDate.day);
     final maxUtc = DateTime.utc(maxDate.year, maxDate.month, maxDate.day);
 
-    for (final session in sessions) {
-      // Filter out any static / placeholder dummy sessions
-      if (_isDummySession(session)) continue;
-
-      final local = session.updatedAt.toLocal();
-      final dateKey = DateTime.utc(local.year, local.month, local.day);
+    for (final session in uniqueCompletedById.values) {
+      final completionLocal = (session.endTime ?? session.updatedAt).toLocal();
+      final dateKey = DateTime.utc(
+        completionLocal.year,
+        completionLocal.month,
+        completionLocal.day,
+      );
 
       // Only include within the current calendar year range
       if (dateKey.isBefore(minUtc) || dateKey.isAfter(maxUtc)) continue;
@@ -643,44 +670,17 @@ class ProfileController extends GetxController {
                     const SizedBox(width: AppSpacing.sm),
                     ElevatedButton.icon(
                       onPressed: () {
-                        final nameErr = ProfileValidator.validateFullName(nameCtrl.text);
-                        if (nameErr != null) {
-                          Get.snackbar('Validation', nameErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final progErr = ProfileValidator.validateProgramme(progCtrl.text);
-                        if (progErr != null) {
-                          Get.snackbar('Validation', progErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final semErr = ProfileValidator.validateSemester(semCtrl.text);
-                        if (semErr != null) {
-                          Get.snackbar('Validation', semErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final batchErr = ProfileValidator.validateBatch(batchCtrl.text);
-                        if (batchErr != null) {
-                          Get.snackbar('Validation', batchErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final enErr = ProfileValidator.validateEnrollmentNo(enCtrl.text);
-                        if (enErr != null) {
-                          Get.snackbar('Validation', enErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final rollErr = ProfileValidator.validateRollNo(rollCtrl.text);
-                        if (rollErr != null) {
-                          Get.snackbar('Validation', rollErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final emailErr = ProfileValidator.validateEmail(emailCtrl.text);
-                        if (emailErr != null) {
-                          Get.snackbar('Validation', emailErr, snackPosition: SnackPosition.BOTTOM);
-                          return;
-                        }
-                        final phoneErr = ProfileValidator.validatePhoneNumber(phoneCtrl.text);
-                        if (phoneErr != null) {
-                          Get.snackbar('Validation', phoneErr, snackPosition: SnackPosition.BOTTOM);
+                        final validationError =
+                            ProfileValidator.validateFullName(nameCtrl.text) ??
+                            ProfileValidator.validateProgramme(progCtrl.text) ??
+                            ProfileValidator.validateSemester(semCtrl.text) ??
+                            ProfileValidator.validateBatch(batchCtrl.text) ??
+                            ProfileValidator.validateEnrollmentNo(enCtrl.text) ??
+                            ProfileValidator.validateRollNo(rollCtrl.text) ??
+                            ProfileValidator.validateEmail(emailCtrl.text) ??
+                            ProfileValidator.validatePhoneNumber(phoneCtrl.text);
+                        if (validationError != null) {
+                          AppSnackbar.show(validationError);
                           return;
                         }
 
@@ -696,11 +696,7 @@ class ProfileController extends GetxController {
                         );
                         updateProfile(updated);
                         Get.back();
-                        Get.snackbar(
-                          'Profile',
-                          'Academic profile updated successfully.',
-                          snackPosition: SnackPosition.BOTTOM,
-                        );
+                        AppSnackbar.show('Academic profile updated successfully.');
                       },
                       icon: const Icon(Icons.check_rounded, size: 18),
                       label: const Text(

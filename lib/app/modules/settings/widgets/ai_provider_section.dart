@@ -249,13 +249,12 @@ class AiProviderSection extends GetView<SettingsController> {
     final isSuccess = controller.aiService?.lastConnectionSuccess.value == true;
     final statusText = controller.aiService?.lastConnectionStatus.value ?? '';
 
-    final bgColor = isSuccess
-        ? Colors.green.withValues(alpha: 0.1)
-        : Colors.red.withValues(alpha: 0.1);
-    final borderColor = isSuccess
-        ? Colors.green.withValues(alpha: 0.3)
-        : Colors.red.withValues(alpha: 0.3);
-    final iconColor = isSuccess ? Colors.green : Colors.red;
+    final isDark = AppColors.isDark(context);
+    final statusAccent =
+        isSuccess ? AppColors.successFor(isDark) : AppColors.error;
+    final bgColor = statusAccent.withValues(alpha: 0.1);
+    final borderColor = statusAccent.withValues(alpha: 0.3);
+    final iconColor = statusAccent;
 
     return Container(
       width: double.infinity,

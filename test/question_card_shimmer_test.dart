@@ -139,6 +139,7 @@ void main() {
         });
 
         // Simulate new session starting with AI generating
+        interviewController.questionErrorMessage.value = '';
         interviewController.currentQuestionText.value = '';
         interviewController.transcriptMessages.clear();
         interviewController.isAiGenerating.value = true;
@@ -152,6 +153,8 @@ void main() {
           ),
         );
         await tester.pump();
+        interviewController.questionErrorMessage.value = '';
+        interviewController.isAiGenerating.value = true;
         await tester.pump(const Duration(milliseconds: 300));
 
         // Shimmer placeholder must be visible

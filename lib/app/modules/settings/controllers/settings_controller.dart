@@ -7,6 +7,7 @@ import '../../../data/enums/ai_provider.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../services/ai_service.dart';
 import '../../../services/tts_service.dart';
+import '../../../services/whisper_stt_service.dart';
 
 class SettingsController extends GetxController {
   static SettingsController get to => Get.find<SettingsController>();
@@ -29,6 +30,24 @@ class SettingsController extends GetxController {
   final RxBool isPlayingTestVoice = false.obs;
 
   Worker? _ttsWorker;
+  Worker? _sttWorker;
+
+  // --- Whisper STT Model (WhisperSttService Integrated) ---
+  WhisperSttService? get sttService =>
+      Get.isRegistered<WhisperSttService>() ? WhisperSttService.to : null;
+
+  final Rx<WhisperSttModel> selectedWhisperModel = WhisperSttModel.baseEn.obs;
+  final RxMap<WhisperSttModel, bool> downloadedWhisperModels =
+      <WhisperSttModel, bool>{
+    WhisperSttModel.baseEn: false,
+    WhisperSttModel.smallEn: false,
+  }.obs;
+  final RxBool isWhisperModelReady = false.obs;
+  final RxBool isWhisperModelLoading = false.obs;
+  final RxBool isWhisperModelDownloading = false.obs;
+  final RxDouble whisperDownloadProgress = 0.0.obs;
+  final RxString whisperStatusMessage = ''.obs;
+  final RxnString whisperErrorMessage = RxnString();
 
   static const String samplePhrase =
       "Hello! I'm your DuTalk AI speech coach. Let's practice your pronunciation and pacing together.";
@@ -50,7 +69,58 @@ class SettingsController extends GetxController {
     super.onInit();
     _initTtsSync();
     _initAiSync();
+    _initSttSync();
     _loadSettingsFromDb();
+  }
+
+  void _initSttSync() {
+    if (!Get.isRegistered<WhisperSttService>()) {
+      final stt = WhisperSttService();
+      Get.put<WhisperSttService>(stt, permanent: true);
+      stt.initSync();
+    }
+
+    final stt = WhisperSttService.to;
+    _syncFromSttService(stt);
+
+    _sttWorker = everAll([
+      stt.selectedModel,
+      stt.downloadedModels,
+      stt.isModelReady,
+      stt.isLoadingModel,
+      stt.isDownloadingModel,
+      stt.downloadProgress,
+      stt.statusMessage,
+      stt.errorMessage,
+    ], (_) => _syncFromSttService(stt));
+  }
+
+  void _syncFromSttService(WhisperSttService stt) {
+    selectedWhisperModel.value = stt.selectedModel.value;
+    downloadedWhisperModels.assignAll(stt.downloadedModels);
+    isWhisperModelReady.value = stt.isModelReady.value;
+    isWhisperModelLoading.value = stt.isLoadingModel.value;
+    isWhisperModelDownloading.value = stt.isDownloadingModel.value;
+    whisperDownloadProgress.value = stt.downloadProgress.value;
+    whisperStatusMessage.value = stt.statusMessage.value;
+    whisperErrorMessage.value = stt.errorMessage.value;
+  }
+
+  Future<void> setWhisperModel(WhisperSttModel model) async {
+    selectedWhisperModel.value = model;
+    await sttService?.selectModel(model);
+  }
+
+  Future<void> downloadSelectedWhisperModel() async {
+    await sttService?.downloadModel(selectedWhisperModel.value);
+  }
+
+  Future<bool> deleteSelectedWhisperModel() async {
+    return await sttService?.deleteModel(selectedWhisperModel.value) ?? false;
+  }
+
+  void cancelWhisperModelDownload() {
+    sttService?.cancelDownload();
   }
 
   void _initTtsSync() {
@@ -314,6 +384,7 @@ class SettingsController extends GetxController {
     setThemeMode(ThemeMode.system);
     resetVoiceSettings();
     resetAiSettings();
+    setWhisperModel(WhisperSttModel.baseEn);
   }
 
   bool get _isTestEnv =>
@@ -362,6 +433,7 @@ class SettingsController extends GetxController {
   @override
   void onClose() {
     _ttsWorker?.dispose();
+    _sttWorker?.dispose();
     stopTestVoice();
     ollamaBaseUrlController.dispose();
     ollamaModelController.dispose();

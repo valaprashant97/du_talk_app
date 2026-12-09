@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:du_talk_app/app/core/theme/app_theme.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
+import 'package:du_talk_app/app/data/models/chat_session_item.dart';
 import 'package:du_talk_app/app/modules/home/bindings/home_binding.dart';
 import 'package:du_talk_app/app/modules/home/controllers/home_controller.dart';
 import 'package:du_talk_app/app/modules/review_feedback/bindings/review_feedback_binding.dart';
@@ -138,6 +139,19 @@ void main() {
 
     HomeBinding().dependencies();
     final homeCtrl = Get.find<HomeController>();
+    final now = DateTime.now();
+    homeCtrl.recentChats.assignAll([
+      ChatSessionItem(
+        id: 'chat_1',
+        title: 'Flutter Developer Interview',
+        module: PracticeModule.mockInterview,
+        updatedAt: now.subtract(const Duration(minutes: 15)),
+        startTime: now.subtract(const Duration(minutes: 32)),
+        endTime: now.subtract(const Duration(minutes: 15)),
+        score: 79,
+        messageCount: 18,
+      ),
+    ]);
     final session = homeCtrl.recentChats.firstWhere((c) => c.id == 'chat_1');
 
     await tester.pumpWidget(
@@ -182,6 +196,19 @@ void main() {
 
     HomeBinding().dependencies();
     final homeCtrl = Get.find<HomeController>();
+    final now = DateTime.now();
+    homeCtrl.recentChats.assignAll([
+      ChatSessionItem(
+        id: 'chat_2',
+        title: 'Daily Life Conversation',
+        module: PracticeModule.englishConversation,
+        updatedAt: now.subtract(const Duration(hours: 2)),
+        startTime: now.subtract(const Duration(hours: 2, minutes: 20)),
+        endTime: now.subtract(const Duration(hours: 2)),
+        score: 86,
+        messageCount: 20,
+      ),
+    ]);
     final session = homeCtrl.recentChats.firstWhere((c) => c.id == 'chat_2');
 
     await tester.pumpWidget(
@@ -211,5 +238,58 @@ void main() {
     expect(reviewCtrl.improvementTips.isNotEmpty, isTrue);
 
     expect(find.text('Daily Life Conversation'), findsWidgets);
+  });
+
+  testWidgets('Remaining Session button is disabled when opened from historical feedback (Progress), and enabled only after ending an active session', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final historicalSession = ChatSessionItem(
+      id: 'chat_hist_1',
+      title: 'Backend Mock',
+      module: PracticeModule.mockInterview,
+      updatedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      startTime: DateTime.now().subtract(const Duration(hours: 1, minutes: 8)),
+      endTime: DateTime.now().subtract(const Duration(hours: 1)),
+      score: 82,
+      messageCount: 10,
+    );
+
+    // 1. Opened from Progress (canContinueSession: false) -> disabled
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialBinding: HomeBinding(),
+        getPages: AppPages.routes,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        home: const ReviewFeedbackView(),
+        initialRoute: '/review-feedback',
+      ),
+    );
+    ReviewFeedbackBinding().dependencies();
+    final reviewCtrl = Get.find<ReviewFeedbackController>();
+    reviewCtrl.loadSessionFeedback(historicalSession);
+    await tester.pumpAndSettle();
+
+    expect(reviewCtrl.canContinueSession.value, isFalse);
+    final disabledBtn = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Remaining Session').first,
+    );
+    expect(disabledBtn.onPressed, isNull);
+
+    // Calling viewSessionChat() programmatically is a no-op when disabled
+    reviewCtrl.viewSessionChat();
+    await tester.pump();
+    expect(Get.currentRoute, equals('/review-feedback'));
+
+    // 2. Opened immediately after ending active session (canContinueSession: true) -> enabled
+    reviewCtrl.canContinueSession.value = true;
+    await tester.pumpAndSettle();
+
+    final enabledBtn = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Remaining Session').first,
+    );
+    expect(enabledBtn.onPressed, isNotNull);
   });
 }

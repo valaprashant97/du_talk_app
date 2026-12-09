@@ -1,213 +1,160 @@
+import 'dart:io';
+import 'package:du_talk_app/app/modules/settings/controllers/settings_controller.dart';
+import 'package:du_talk_app/app/modules/settings/widgets/whisper_stt_section.dart';
+import 'package:du_talk_app/app/services/whisper_stt_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:du_talk_app/app/services/whisper_stt_service.dart';
-import 'package:du_talk_app/app/modules/interview_session/controllers/interview_session_controller.dart';
-import 'package:du_talk_app/app/data/models/transcript_message.dart';
+import 'package:whisper_ggml/whisper_ggml.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    Get.reset();
+    Get.testMode = true;
   });
 
   tearDown(() {
-    if (Get.isRegistered<WhisperSttService>()) {
-      Get.find<WhisperSttService>().onClose();
-    }
-    if (Get.isRegistered<InterviewSessionController>()) {
-      Get.find<InterviewSessionController>().onClose();
-    }
     Get.reset();
   });
 
-  group('WhisperLanguage Unit Tests', () {
-    test('WhisperLanguage has auto detection and specific codes for Hindi, English, and Gujarati', () {
-      expect(WhisperLanguage.values.length, equals(4));
-      expect(WhisperLanguage.auto.code, equals('auto'));
-      expect(WhisperLanguage.auto.isAuto, isTrue);
-      expect(WhisperLanguage.english.code, equals('en'));
-      expect(WhisperLanguage.hindi.code, equals('hi'));
-      expect(WhisperLanguage.gujarati.code, equals('gu'));
+  group('WhisperSttModel', () {
+    test('defines Base (base.en) and Small (small.en) models', () {
+      expect(WhisperSttModel.baseEn.id, equals('base.en'));
+      expect(WhisperSttModel.baseEn.label, equals('Base (base.en)'));
+      expect(WhisperSttModel.baseEn.whisperModel, equals(WhisperModel.baseEn));
+      expect(WhisperSttModel.baseEn.fileName, equals('ggml-base.en.bin'));
+
+      expect(WhisperSttModel.smallEn.id, equals('small.en'));
+      expect(WhisperSttModel.smallEn.label, equals('Small (small.en)'));
+      expect(WhisperSttModel.smallEn.whisperModel, equals(WhisperModel.smallEn));
+      expect(WhisperSttModel.smallEn.fileName, equals('ggml-small.en.bin'));
     });
 
-    test('WhisperLanguage fromCode parses valid and unknown codes correctly', () {
-      expect(WhisperLanguage.fromCode('auto'), equals(WhisperLanguage.auto));
-      expect(WhisperLanguage.fromCode('en'), equals(WhisperLanguage.english));
-      expect(WhisperLanguage.fromCode('hi'), equals(WhisperLanguage.hindi));
-      expect(WhisperLanguage.fromCode('gu'), equals(WhisperLanguage.gujarati));
-      // Unknown fallback defaults to auto
-      expect(WhisperLanguage.fromCode('fr'), equals(WhisperLanguage.auto));
-      expect(WhisperLanguage.fromCode(''), equals(WhisperLanguage.auto));
-    });
-
-    test('WhisperLanguage labels and locales are correctly formatted', () {
-      expect(WhisperLanguage.auto.label, equals('Auto Detect'));
-      expect(WhisperLanguage.english.label, equals('English'));
-      expect(WhisperLanguage.hindi.label, contains('Hindi'));
-      expect(WhisperLanguage.gujarati.label, contains('Gujarati'));
-
-      expect(WhisperLanguage.english.locale, equals('en-IN'));
-      expect(WhisperLanguage.hindi.locale, equals('hi-IN'));
-      expect(WhisperLanguage.gujarati.locale, equals('gu-IN'));
+    test('fromId defaults to baseEn for unknown values', () {
+      expect(WhisperSttModel.fromId('base.en'), equals(WhisperSttModel.baseEn));
+      expect(
+        WhisperSttModel.fromId('small.en'),
+        equals(WhisperSttModel.smallEn),
+      );
+      expect(WhisperSttModel.fromId('unknown'), equals(WhisperSttModel.baseEn));
+      expect(WhisperSttModel.fromId(null), equals(WhisperSttModel.baseEn));
     });
   });
 
-  group('SttState Unit Tests', () {
-    test('SttState getters reflect busy states accurately', () {
-      expect(SttState.idle.isBusy, isFalse);
-      expect(SttState.idle.isRecording, isFalse);
-      expect(SttState.idle.isTranscribing, isFalse);
+  group('WhisperSttService', () {
+    test('switches between Base and Small models and updates status', () async {
+      final service = WhisperSttService();
+      Get.put<WhisperSttService>(service);
+      service.initSync();
 
-      expect(SttState.recording.isBusy, isTrue);
-      expect(SttState.recording.isRecording, isTrue);
-      expect(SttState.recording.isTranscribing, isFalse);
+      expect(service.selectedModel.value, equals(WhisperSttModel.baseEn));
 
-      expect(SttState.transcribing.isBusy, isTrue);
-      expect(SttState.transcribing.isRecording, isFalse);
-      expect(SttState.transcribing.isTranscribing, isTrue);
+      await service.selectModel(WhisperSttModel.smallEn);
+      expect(service.selectedModel.value, equals(WhisperSttModel.smallEn));
+      expect(service.statusMessage.value, contains('Small (small.en)'));
 
-      expect(SttState.success.isBusy, isFalse);
-      expect(SttState.error.isBusy, isFalse);
+      await service.selectModel(WhisperSttModel.baseEn);
+      expect(service.selectedModel.value, equals(WhisperSttModel.baseEn));
+      expect(service.statusMessage.value, contains('Base (base.en)'));
+    });
+
+    test('getModelPath returns model-specific filename', () async {
+      final service = WhisperSttService();
+      final basePath = await service.getModelPath(WhisperSttModel.baseEn);
+      final smallPath = await service.getModelPath(WhisperSttModel.smallEn);
+
+      expect(basePath, endsWith('ggml-base.en.bin'));
+      expect(smallPath, endsWith('ggml-small.en.bin'));
+      expect(File(basePath).path, isNot(equals(File(smallPath).path)));
     });
   });
 
-  group('WhisperSttService Unit Tests', () {
-    test('Initializes with default Whisper Base configuration and Auto Detect', () {
+  group('WhisperSttSection Widget', () {
+    testWidgets('renders Base and Small options and allows switching', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       final stt = WhisperSttService();
       Get.put<WhisperSttService>(stt);
+      stt.initSync();
 
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.auto));
-      expect(stt.sttState.value, equals(SttState.idle));
-      expect(stt.isDownloadingModel.value, isFalse);
-      expect(stt.downloadProgress.value, equals(0.0));
-      expect(stt.recordingDuration.value, equals(Duration.zero));
+      final settingsCtrl = SettingsController();
+      Get.put<SettingsController>(settingsCtrl);
 
-      expect(WhisperSttService.modelFileName, equals('ggml-base.bin'));
-      expect(WhisperSttService.minValidModelSizeBytes, equals(100 * 1024 * 1024));
-      expect(WhisperSttService.modelDownloadUrl, contains('ggml-base.bin'));
-    });
-
-    test('detectLanguage detects Hindi, Gujarati, and English accurately', () {
-      final stt = WhisperSttService();
-      Get.put<WhisperSttService>(stt);
-
-      // 1. Devanagari Hindi
-      expect(
-        stt.detectLanguage('नमस्ते, मेरा नाम राहुल है और मैं फ़्लटर डेवलपर हूँ।'),
-        equals(WhisperLanguage.hindi),
-      );
-
-      // 2. Gujarati script
-      expect(
-        stt.detectLanguage('નમસ્તે, મારું નામ રોહન છે અને હું ડેવલપર છું.'),
-        equals(WhisperLanguage.gujarati),
-      );
-
-      // 3. English
-      expect(
-        stt.detectLanguage('Hello, I am a Flutter mobile app developer.'),
-        equals(WhisperLanguage.english),
-      );
-
-      // 4. Romanized / Hinglish keywords
-      expect(
-        stt.detectLanguage('namaste mera naam rahul hai'),
-        equals(WhisperLanguage.hindi),
-      );
-
-      // 5. Romanized Gujarati keywords
-      expect(
-        stt.detectLanguage('kem cho maru naam harsh chhe'),
-        equals(WhisperLanguage.gujarati),
-      );
-
-      // 6. Mixed technical interview words with Hindi script
-      expect(
-        stt.detectLanguage('Flutter में StatelessWidget और StatefulWidget के बीच क्या अंतर है?'),
-        equals(WhisperLanguage.hindi),
-      );
-
-      // 7. Mixed technical interview words with Gujarati script
-      expect(
-        stt.detectLanguage('Flutter માં StatelessWidget અને StatefulWidget વચ્ચે શું તફાવત છે?'),
-        equals(WhisperLanguage.gujarati),
-      );
-
-      // 8. Empty input defaults to English
-      expect(stt.detectLanguage('   '), equals(WhisperLanguage.english));
-    });
-
-    test('Language mutator changes selected language reactively', () {
-      final stt = WhisperSttService();
-      Get.put<WhisperSttService>(stt);
-
-      stt.setLanguage(WhisperLanguage.hindi);
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.hindi));
-
-      stt.setLanguage(WhisperLanguage.gujarati);
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.gujarati));
-
-      stt.setLanguage(WhisperLanguage.english);
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.english));
-
-      stt.setLanguage(WhisperLanguage.auto);
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.auto));
-    });
-
-    test('cancelDownload resets downloading state', () {
-      final stt = WhisperSttService();
-      Get.put<WhisperSttService>(stt);
-
-      stt.isDownloadingModel.value = true;
-      stt.cancelDownload();
-
-      expect(stt.isDownloadingModel.value, isFalse);
-      expect(stt.statusMessage.value, equals('Download cancelled'));
-    });
-  });
-
-  group('InterviewSessionController with Whisper STT Integration', () {
-    test('Controller handles STT state changes and message addition', () {
-      final stt = WhisperSttService();
-      Get.put<WhisperSttService>(stt);
-
-      final controller = InterviewSessionController();
-      Get.put<InterviewSessionController>(controller);
-
-      expect(controller.stt, isNotNull);
-      expect(controller.isListening.value, isFalse);
-      expect(controller.isTranscribing.value, isFalse);
-      expect(controller.transcriptMessages.length, greaterThanOrEqualTo(2));
-
-      // Test adding transcript message
-      final countBefore = controller.transcriptMessages.length;
-      controller.transcriptMessages.add(
-        const TranscriptMessage(
-          id: 'test-1',
-          isAi: false,
-          senderName: 'Candidate',
-          text: 'This is an offline test response.',
-          timestamp: '10:30 AM',
+      await tester.pumpWidget(
+        const GetMaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WhisperSttSection(),
+            ),
+          ),
         ),
       );
+      await tester.pumpAndSettle();
 
-      expect(controller.transcriptMessages.length, equals(countBefore + 1));
-      expect(controller.transcriptMessages.last.text, equals('This is an offline test response.'));
+      expect(find.text('Voice Recognition'), findsOneWidget);
+      expect(find.text('Low'), findsOneWidget);
+      expect(find.text('High'), findsOneWidget);
+
+      await tester.tap(find.text('High'));
+      await tester.pumpAndSettle();
+
+      expect(
+        settingsCtrl.selectedWhisperModel.value,
+        equals(WhisperSttModel.smallEn),
+      );
+      expect(stt.selectedModel.value, equals(WhisperSttModel.smallEn));
     });
 
-    test('Controller setSttLanguage updates WhisperSttService language', () {
+    testWidgets('shows Delete when ready and deletes model on tap', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       final stt = WhisperSttService();
       Get.put<WhisperSttService>(stt);
+      stt.initSync();
 
-      final controller = InterviewSessionController();
-      Get.put<InterviewSessionController>(controller);
+      // Simulate an already-downloaded Low model in UI state
+      stt.isModelReady.value = true;
+      stt.downloadedModels[WhisperSttModel.baseEn] = true;
 
-      controller.setSttLanguage(WhisperLanguage.hindi);
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.hindi));
+      final settingsCtrl = SettingsController();
+      Get.put<SettingsController>(settingsCtrl);
 
-      controller.setSttLanguage(WhisperLanguage.gujarati);
-      expect(stt.selectedLanguage.value, equals(WhisperLanguage.gujarati));
+      await tester.pumpWidget(
+        const GetMaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WhisperSttSection(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Download'), findsNothing);
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(stt.isModelReady.value, isFalse);
+      expect(stt.downloadedModels[WhisperSttModel.baseEn], isFalse);
+      expect(find.text('Download'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
     });
   });
 }

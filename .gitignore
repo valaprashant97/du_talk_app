@@ -50,9 +50,6 @@ app.*.map.json
 .env.*
 
 # Large ML/STT Models & Audio Recordings
-assets/stt_modal/ggml-base.bin
-assets/stt_modal/*
-!assets/stt_modal/.gitkeep
 assets/models/
 assets/*.bin
 assets/*.gguf
@@ -64,4 +61,3 @@ assets/*.gguf
 *.m4a
 *.mp3
 *.aac
-
