@@ -394,7 +394,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
   }
 
   Widget _buildScoreBadges(
-    Color scoreColor,
     Color borderColor,
     bool isDark,
   ) {
@@ -406,22 +405,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: scoreColor.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-            border: Border.all(color: scoreColor.withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            controller.overallGrade.value,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: scoreColor,
-            ),
-          ),
-        ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
@@ -531,7 +514,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildScoreBadges(scoreColor, borderColor, isDark),
+        _buildScoreBadges(borderColor, isDark),
         const SizedBox(height: 10),
         Text(
           controller.sessionRoleOrTopic.value,
@@ -551,18 +534,6 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
             color: secondaryTextColor,
           ),
         ),
-        if (controller.performanceSummary.value.trim().isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            controller.performanceSummary.value,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-              height: 1.45,
-              color: primaryTextColor,
-            ),
-          ),
-        ],
       ],
     );
   }
