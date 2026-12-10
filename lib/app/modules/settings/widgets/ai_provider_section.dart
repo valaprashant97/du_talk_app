@@ -1,9 +1,9 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/settings_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../../core/widgets/app_dropdown.dart';
 import '../../../data/enums/ai_provider.dart';
 import 'settings_card.dart';
 import 'settings_section_header.dart';
@@ -59,12 +59,12 @@ class AiProviderSection extends GetView<SettingsController> {
                   ),
                   AppSpacing.h16,
 
-                  // Model Name Dropdown + Refresh Button
+                  // Model Name Editable Combo Box + Refresh Button
                   _buildFieldLabel(
                     context,
                     label: 'Model Name',
                     helper:
-                        'Select an installed Ollama model from /api/tags',
+                        'Select an installed Ollama model or enter a model tag (e.g. llama3.2:1b)',
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -113,7 +113,6 @@ class AiProviderSection extends GetView<SettingsController> {
                       ),
                     ],
                   ),
-                  _buildOllamaModelStatusNote(context, isDark),
                 ] else ...[
                   // If OpenRouter is selected: show API Key only
                   _buildFieldLabel(
@@ -303,140 +302,24 @@ class AiProviderSection extends GetView<SettingsController> {
     final selected = ai?.ollamaModel.value.trim() ?? '';
     final isFetching = ai?.isFetchingModels.value ?? false;
 
-    String? matchedValue;
-    if (selected.isNotEmpty) {
-      for (final m in installed) {
-        if (m.toLowerCase() == selected.toLowerCase()) {
-          matchedValue = m;
-          break;
-        }
-      }
-    }
-
-    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightCard;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    final String hintLabel;
+    final String hintText;
     if (isFetching && installed.isEmpty) {
-      hintLabel = 'Loading installed models...';
+      hintText = 'Loading installed models...';
     } else if (installed.isEmpty) {
-      hintLabel = 'No installed models found';
-    } else if (selected.isNotEmpty && matchedValue == null) {
-      hintLabel = '$selected (not installed)';
+      hintText = 'Enter model name (e.g. llama3.2:1b)';
     } else {
-      hintLabel = 'Select an installed model';
+      hintText = 'Select or type model name (e.g. llama3.2:1b)';
     }
 
-    final items = <DropdownMenuItem<String>>[];
-    if (installed.isEmpty) {
-      items.add(
-        DropdownMenuItem<String>(
-          value: '',
-          child: Text(
-            hintLabel,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: mutedColor),
-          ),
-        ),
-      );
-    } else {
-      if (matchedValue == null) {
-        items.add(
-          DropdownMenuItem<String>(
-            value: selected,
-            child: Text(
-              hintLabel,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: mutedColor),
-            ),
-          ),
-        );
-      }
-      for (final modelName in installed) {
-        items.add(
-          DropdownMenuItem<String>(
-            value: modelName,
-            child: Text(
-              modelName,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        );
-      }
-    }
-
-    final effectiveValue =
-        installed.isEmpty ? '' : (matchedValue ?? selected);
-
-    return AppDropdown<String>(
-      key: const Key('ollama_model_dropdown'),
-      value: effectiveValue,
-      items: items,
-      leadingIcon: Icons.psychology_outlined,
-      height: 44,
-      maxMenuHeight: 240,
-      backgroundColor: bgColor,
-      onChanged: (value) {
-        if (value != null &&
-            value.isNotEmpty &&
-            installed.contains(value)) {
-          controller.setOllamaModel(value);
-        }
-      },
+    return _EditableOllamaModelField(
+      textController: controller.ollamaModelController,
+      installedModels: installed,
+      selectedModel: selected,
+      hintText: hintText,
+      isDark: isDark,
+      onChanged: (val) => controller.aiService?.setOllamaModel(val),
+      onSelectModel: (model) => controller.setOllamaModel(model),
     );
-  }
-
-  Widget _buildOllamaModelStatusNote(BuildContext context, bool isDark) {
-    final ai = controller.aiService;
-    final installed = ai?.availableOllamaModels ?? <String>[];
-    final isFetching = ai?.isFetchingModels.value ?? false;
-    final fetchError = controller.ollamaModelsError.value;
-    final selected = ai?.ollamaModel.value.trim() ?? '';
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    if (fetchError != null && fetchError.isNotEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          fetchError,
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: AppColors.error,
-            height: 1.35,
-          ),
-        ),
-      );
-    }
-
-    if (!isFetching && installed.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          'No installed models found. Run `ollama pull llama3.2:1b` and click Refresh.',
-          style: TextStyle(fontSize: 11.5, color: mutedColor, height: 1.35),
-        ),
-      );
-    }
-
-    if (selected.isNotEmpty &&
-        installed.isNotEmpty &&
-        !installed.any((m) => m.toLowerCase() == selected.toLowerCase())) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          'Configured model "$selected" is not installed. Select an available model above or run `ollama pull $selected`.',
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: Color(0xFFF59E0B),
-            height: 1.35,
-          ),
-        ),
-      );
-    }
-
-    return const SizedBox.shrink();
   }
 
   Widget _buildProviderTabs(
@@ -559,6 +442,301 @@ class _ProviderTabItemState extends State<_ProviderTabItem> {
                 letterSpacing: -0.1,
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditableOllamaModelField extends StatefulWidget {
+  final TextEditingController textController;
+  final List<String> installedModels;
+  final String selectedModel;
+  final String hintText;
+  final bool isDark;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSelectModel;
+
+  const _EditableOllamaModelField({
+    required this.textController,
+    required this.installedModels,
+    required this.selectedModel,
+    required this.hintText,
+    required this.isDark,
+    required this.onChanged,
+    required this.onSelectModel,
+  });
+
+  @override
+  State<_EditableOllamaModelField> createState() =>
+      _EditableOllamaModelFieldState();
+}
+
+class _EditableOllamaModelFieldState extends State<_EditableOllamaModelField> {
+  final LayerLink _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
+  bool _isOpen = false;
+
+  @override
+  void dispose() {
+    _removeOverlay(notify: false);
+    super.dispose();
+  }
+
+  void _toggleMenu() {
+    if (_isOpen) {
+      _removeOverlay();
+    } else {
+      _showOverlay();
+    }
+  }
+
+  void _removeOverlay({bool notify = true}) {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+    if (_isOpen) {
+      _isOpen = false;
+      if (notify && mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  void _showOverlay() {
+    if (_overlayEntry != null || widget.installedModels.isEmpty) return;
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.hasSize) return;
+
+    final size = renderBox.size;
+    final position = renderBox.localToGlobal(Offset.zero);
+    final screenHeight = MediaQuery.of(context).size.height;
+    final spaceBelow = screenHeight - (position.dy + size.height) - 16;
+    final maxHeight = math.min(
+      240.0,
+      math.max(96.0, spaceBelow),
+    );
+
+    final isDark = widget.isDark;
+    final surfaceColor = isDark ? AppColors.darkCard : AppColors.lightSurface;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+
+    _isOpen = true;
+    if (mounted) setState(() {});
+
+    _overlayEntry = OverlayEntry(
+      builder: (overlayContext) {
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _removeOverlay,
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _layerLink,
+              showWhenUnlinked: false,
+              targetAnchor: Alignment.bottomLeft,
+              followerAnchor: Alignment.topLeft,
+              offset: const Offset(0, 6),
+              child: Material(
+                color: Colors.transparent,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: size.width,
+                    maxWidth: size.width,
+                    maxHeight: maxHeight,
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                      border: Border.all(color: borderColor, width: 1),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDark ? 0.45 : 0.12,
+                          ),
+                          blurRadius: 16,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        shrinkWrap: true,
+                        itemCount: widget.installedModels.length,
+                        itemBuilder: (ctx, index) {
+                          final modelName = widget.installedModels[index];
+                          final isSelected =
+                              modelName.toLowerCase() ==
+                              widget.selectedModel.toLowerCase();
+                          return _EditableOllamaModelOptionTile(
+                            modelName: modelName,
+                            isSelected: isSelected,
+                            isDark: isDark,
+                            onTap: () {
+                              _removeOverlay();
+                              widget.onSelectModel(modelName);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    Overlay.of(context).insert(_overlayEntry!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final fillBg = isDark ? AppColors.darkBackground : AppColors.lightCard;
+    final textColor =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final mutedColor =
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: SizedBox(
+        height: 44,
+        child: TextField(
+          key: const Key('ollama_model_text_field'),
+          controller: widget.textController,
+          onChanged: widget.onChanged,
+          style: TextStyle(fontSize: 13, color: textColor),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: widget.hintText,
+            hintStyle: TextStyle(fontSize: 12.5, color: mutedColor),
+            prefixIcon: Icon(
+              Icons.psychology_outlined,
+              size: 16,
+              color: AppColors.lightTextMuted,
+            ),
+            suffixIcon: IconButton(
+              key: const Key('ollama_model_dropdown'),
+              tooltip: 'Select installed model',
+              onPressed:
+                  widget.installedModels.isEmpty ? null : _toggleMenu,
+              icon: Icon(
+                _isOpen
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: mutedColor,
+              ),
+            ),
+            filled: true,
+            fillColor: fillBg,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.5,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditableOllamaModelOptionTile extends StatefulWidget {
+  final String modelName;
+  final bool isSelected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _EditableOllamaModelOptionTile({
+    required this.modelName,
+    required this.isSelected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  State<_EditableOllamaModelOptionTile> createState() =>
+      _EditableOllamaModelOptionTileState();
+}
+
+class _EditableOllamaModelOptionTileState
+    extends State<_EditableOllamaModelOptionTile> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    final selectedBg = isDark
+        ? AppColors.darkActiveItemBg
+        : AppColors.primary.withValues(alpha: 0.1);
+    final hoverBg = isDark
+        ? Colors.white.withValues(alpha: 0.05)
+        : Colors.black.withValues(alpha: 0.04);
+    final textColor = widget.isSelected
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
+        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          color: widget.isSelected
+              ? selectedBg
+              : (_isHovered ? hoverBg : Colors.transparent),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.modelName,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight:
+                        widget.isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              if (widget.isSelected) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.check_rounded,
+                  size: 15,
+                  color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
+                ),
+              ],
+            ],
           ),
         ),
       ),

@@ -257,6 +257,8 @@ void main() {
           find.textContaining('Connected to Ollama. Model "gemma3:1b" is installed and ready'),
           findsOneWidget,
         );
+        // Advance past the 4s Snackbar timer so testWidgets has no pending timers
+        await tester.pump(const Duration(seconds: 5));
       },
     );
 
@@ -305,9 +307,9 @@ void main() {
         final sessionCtrl = Get.put(SessionController());
         final interviewCtrl = Get.put(InterviewSessionController());
 
-        // First attempt with missing model fails and sets error
-        await interviewCtrl.submitUserMessage('Hi, I am ready.');
-        expect(requestedModels.last, equals('missing:model'));
+        // Wait for initial question generation (which uses 'missing:model' and fails)
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(requestedModels, contains('missing:model'));
         expect(interviewCtrl.questionErrorMessage.value, isNotEmpty);
 
         // User updates selected model to llama3.2:1b and clicks Retry Question
