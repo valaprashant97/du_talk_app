@@ -34,7 +34,7 @@ enum AiProvider {
   String get defaultModel {
     switch (this) {
       case AiProvider.ollama:
-        return 'llama3.2';
+        return '';
       case AiProvider.openRouter:
         return 'google/gemma-4-26b-a4b-it:free';
     }

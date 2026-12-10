@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/settings_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/widgets/app_dropdown.dart';
 import '../../../data/enums/ai_provider.dart';
 import 'settings_card.dart';
 import 'settings_section_header.dart';
@@ -58,19 +59,61 @@ class AiProviderSection extends GetView<SettingsController> {
                   ),
                   AppSpacing.h16,
 
-                  // Model Name Field
+                  // Model Name Dropdown + Refresh Button
                   _buildFieldLabel(
                     context,
                     label: 'Model Name',
-                    helper: 'Enter or select local model (e.g. llama3.2, mistral, deepseek-r1)',
+                    helper:
+                        'Select an installed Ollama model from /api/tags',
                   ),
                   const SizedBox(height: 6),
-                  _buildTextField(
-                    context,
-                    controller: controller.ollamaModelController,
-                    hintText: 'e.g. llama3.2, mistral, deepseek-r1',
-                    prefixIcon: Icons.psychology_outlined,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildOllamaModelDropdown(context, isDark),
+                      ),
+                      AppSpacing.w8,
+                      Tooltip(
+                        message: 'Refresh installed models from Ollama',
+                        child: SizedBox(
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            key: const Key('refresh_ollama_models_btn'),
+                            onPressed:
+                                (controller.aiService?.isFetchingModels.value ??
+                                        false)
+                                    ? null
+                                    : () => controller.fetchAiModels(),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppSpacing.radiusSm,
+                                ),
+                              ),
+                            ),
+                            icon: (controller.aiService?.isFetchingModels.value ??
+                                    false)
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text(
+                              'Refresh',
+                              style: TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  _buildOllamaModelStatusNote(context, isDark),
                 ] else ...[
                   // If OpenRouter is selected: show API Key only
                   _buildFieldLabel(
@@ -165,12 +208,6 @@ class AiProviderSection extends GetView<SettingsController> {
                     ),
                   ],
                 ),
-
-                // Status Banner
-                if (controller.aiService?.lastConnectionStatus.value != null) ...[
-                  AppSpacing.h16,
-                  _buildStatusBanner(context),
-                ],
               ],
             );
           }),
@@ -218,6 +255,7 @@ class AiProviderSection extends GetView<SettingsController> {
     required IconData prefixIcon,
     bool obscureText = false,
     Widget? suffixIcon,
+    ValueChanged<String>? onChanged,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
@@ -226,6 +264,7 @@ class AiProviderSection extends GetView<SettingsController> {
     return TextField(
       controller: controller,
       obscureText: obscureText,
+      onChanged: onChanged,
       style: TextStyle(
         fontSize: 13,
         color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
@@ -258,49 +297,148 @@ class AiProviderSection extends GetView<SettingsController> {
     );
   }
 
-  Widget _buildStatusBanner(BuildContext context) {
-    final isSuccess = controller.aiService?.lastConnectionSuccess.value == true;
-    final statusText = controller.aiService?.lastConnectionStatus.value ?? '';
+  Widget _buildOllamaModelDropdown(BuildContext context, bool isDark) {
+    final ai = controller.aiService;
+    final installed = ai?.availableOllamaModels.toList() ?? <String>[];
+    final selected = ai?.ollamaModel.value.trim() ?? '';
+    final isFetching = ai?.isFetchingModels.value ?? false;
 
-    final isDark = AppColors.isDark(context);
-    final statusAccent =
-        isSuccess ? AppColors.successFor(isDark) : AppColors.error;
-    final bgColor = statusAccent.withValues(alpha: 0.1);
-    final borderColor = statusAccent.withValues(alpha: 0.3);
-    final iconColor = statusAccent;
+    String? matchedValue;
+    if (selected.isNotEmpty) {
+      for (final m in installed) {
+        if (m.toLowerCase() == selected.toLowerCase()) {
+          matchedValue = m;
+          break;
+        }
+      }
+    }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(color: borderColor),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            isSuccess ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-            size: 18,
-            color: iconColor,
+    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightCard;
+    final mutedColor =
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+    final String hintLabel;
+    if (isFetching && installed.isEmpty) {
+      hintLabel = 'Loading installed models...';
+    } else if (installed.isEmpty) {
+      hintLabel = 'No installed models found';
+    } else if (selected.isNotEmpty && matchedValue == null) {
+      hintLabel = '$selected (not installed)';
+    } else {
+      hintLabel = 'Select an installed model';
+    }
+
+    final items = <DropdownMenuItem<String>>[];
+    if (installed.isEmpty) {
+      items.add(
+        DropdownMenuItem<String>(
+          value: '',
+          child: Text(
+            hintLabel,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, color: mutedColor),
           ),
-          const SizedBox(width: 8),
-          Expanded(
+        ),
+      );
+    } else {
+      if (matchedValue == null) {
+        items.add(
+          DropdownMenuItem<String>(
+            value: selected,
             child: Text(
-              statusText,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.35,
-                fontWeight: FontWeight.w500,
-                color: iconColor,
-              ),
+              hintLabel,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, color: mutedColor),
             ),
           ),
-        ],
-      ),
+        );
+      }
+      for (final modelName in installed) {
+        items.add(
+          DropdownMenuItem<String>(
+            value: modelName,
+            child: Text(
+              modelName,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        );
+      }
+    }
+
+    final effectiveValue =
+        installed.isEmpty ? '' : (matchedValue ?? selected);
+
+    return AppDropdown<String>(
+      key: const Key('ollama_model_dropdown'),
+      value: effectiveValue,
+      items: items,
+      leadingIcon: Icons.psychology_outlined,
+      height: 44,
+      maxMenuHeight: 240,
+      backgroundColor: bgColor,
+      onChanged: (value) {
+        if (value != null &&
+            value.isNotEmpty &&
+            installed.contains(value)) {
+          controller.setOllamaModel(value);
+        }
+      },
     );
   }
+
+  Widget _buildOllamaModelStatusNote(BuildContext context, bool isDark) {
+    final ai = controller.aiService;
+    final installed = ai?.availableOllamaModels ?? <String>[];
+    final isFetching = ai?.isFetchingModels.value ?? false;
+    final fetchError = controller.ollamaModelsError.value;
+    final selected = ai?.ollamaModel.value.trim() ?? '';
+    final mutedColor =
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+    if (fetchError != null && fetchError.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          fetchError,
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: AppColors.error,
+            height: 1.35,
+          ),
+        ),
+      );
+    }
+
+    if (!isFetching && installed.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          'No installed models found. Run `ollama pull llama3.2:1b` and click Refresh.',
+          style: TextStyle(fontSize: 11.5, color: mutedColor, height: 1.35),
+        ),
+      );
+    }
+
+    if (selected.isNotEmpty &&
+        installed.isNotEmpty &&
+        !installed.any((m) => m.toLowerCase() == selected.toLowerCase())) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          'Configured model "$selected" is not installed. Select an available model above or run `ollama pull $selected`.',
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: Color(0xFFF59E0B),
+            height: 1.35,
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
   Widget _buildProviderTabs(
       BuildContext context, bool isDark, AiProvider active) {
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;

@@ -671,7 +671,11 @@ class InterviewSessionController extends GetxController {
         throw AiException(
           provider == AiProvider.openRouter
               ? 'OpenRouter API key is missing. Please enter your API key in Settings.'
-              : 'AI service is not configured. Configure an AI provider in Settings.',
+              : (aiService != null &&
+                      provider == AiProvider.ollama &&
+                      aiService.ollamaModel.value.trim().isEmpty
+                  ? 'No Ollama model is selected. Open Settings, refresh installed models, and select an available model.'
+                  : 'AI service is not configured. Configure an AI provider in Settings.'),
           provider: provider,
         );
       }
@@ -1293,8 +1297,16 @@ class InterviewSessionController extends GetxController {
     try {
       final aiService = ai;
       if (aiService == null || !aiService.isConfigured) {
-        throw StateError(
-          'AI service is not configured. Configure an AI provider in Settings.',
+        final provider = aiService?.activeProvider.value;
+        throw AiException(
+          provider == AiProvider.openRouter
+              ? 'OpenRouter API key is missing. Please enter your API key in Settings.'
+              : (aiService != null &&
+                      provider == AiProvider.ollama &&
+                      aiService.ollamaModel.value.trim().isEmpty
+                  ? 'No Ollama model is selected. Open Settings, refresh installed models, and select an available model.'
+                  : 'AI service is not configured. Configure an AI provider in Settings.'),
+          provider: provider,
         );
       }
 

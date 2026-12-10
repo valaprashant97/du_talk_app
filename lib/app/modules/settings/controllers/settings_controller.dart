@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/enums/ai_provider.dart';
 import '../../../data/enums/practice_enums.dart';
@@ -57,6 +58,7 @@ class SettingsController extends GetxController {
 
   final Rx<AiProvider> activeAiProvider = AiProvider.ollama.obs;
   final RxBool isOpenRouterKeyVisible = false.obs;
+  final RxnString ollamaModelsError = RxnString();
 
   late final TextEditingController ollamaBaseUrlController;
   late final TextEditingController ollamaModelController;
@@ -117,11 +119,40 @@ class SettingsController extends GetxController {
   }
 
   Future<void> downloadSelectedWhisperModel() async {
-    await sttService?.downloadModel(selectedWhisperModel.value);
+    final stt = sttService;
+    if (stt == null || stt.isDownloadingModel.value) return;
+    final model = selectedWhisperModel.value;
+    final ok = await stt.downloadModel(model);
+    if (ok) {
+      AppSnackbar.show('${model.label} downloaded and ready.');
+    } else if (stt.statusMessage.value == 'Download cancelled') {
+      AppSnackbar.show('${model.label} download cancelled.');
+    } else {
+      final err = stt.errorMessage.value?.trim();
+      AppSnackbar.show(
+        (err != null && err.isNotEmpty)
+            ? err
+            : 'Failed to download ${model.label}.',
+      );
+    }
   }
 
   Future<bool> deleteSelectedWhisperModel() async {
-    return await sttService?.deleteModel(selectedWhisperModel.value) ?? false;
+    final stt = sttService;
+    if (stt == null) return false;
+    final model = selectedWhisperModel.value;
+    final deleted = await stt.deleteModel(model);
+    if (deleted) {
+      AppSnackbar.show('${model.label} deleted.');
+    } else {
+      final err = stt.errorMessage.value?.trim();
+      AppSnackbar.show(
+        (err != null && err.isNotEmpty)
+            ? err
+            : 'Failed to delete ${model.label}.',
+      );
+    }
+    return deleted;
   }
 
   void cancelWhisperModelDownload() {
@@ -161,6 +192,11 @@ class SettingsController extends GetxController {
         TextEditingController(text: ai.openRouterApiKey.value);
     openRouterModelController =
         TextEditingController(text: ai.openRouterModel.value);
+
+    final isTestEnv = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    if (!isTestEnv && activeAiProvider.value == AiProvider.ollama) {
+      fetchAiModels();
+    }
   }
 
   
@@ -181,6 +217,12 @@ class SettingsController extends GetxController {
   void setAiProvider(AiProvider provider) {
     activeAiProvider.value = provider;
     aiService?.setActiveProvider(provider);
+    final isTestEnv = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    if (!isTestEnv &&
+        provider == AiProvider.ollama &&
+        (aiService?.availableOllamaModels.isEmpty ?? true)) {
+      fetchAiModels();
+    }
   }
 
   void setOllamaModel(String model) {
@@ -220,21 +262,40 @@ class SettingsController extends GetxController {
       ai.setOpenRouterApiKey(openRouterApiKeyController.text);
     }
 
-    await ai.testConnection(provider: activeAiProvider.value);
+    final result = await ai.testConnection(provider: activeAiProvider.value);
+    if (activeAiProvider.value == AiProvider.ollama &&
+        ai.ollamaModel.value.isNotEmpty &&
+        ollamaModelController.text != ai.ollamaModel.value) {
+      ollamaModelController.text = ai.ollamaModel.value;
+    }
+    AppSnackbar.show(
+      result.message,
+      duration: const Duration(seconds: 4),
+    );
   }
 
   Future<void> fetchAiModels() async {
     final ai = aiService;
     if (ai == null) return;
 
+    ollamaModelsError.value = null;
     if (activeAiProvider.value == AiProvider.ollama) {
       ai.setOllamaBaseUrl(ollamaBaseUrlController.text);
     }
 
     try {
       await ai.fetchAvailableModels(provider: activeAiProvider.value);
-    } catch (_) {
-      // Handled in UI via inline status or model list state
+      if (activeAiProvider.value == AiProvider.ollama &&
+          ai.ollamaModel.value.isNotEmpty &&
+          ollamaModelController.text.trim() != ai.ollamaModel.value) {
+        ollamaModelController.text = ai.ollamaModel.value;
+      }
+    } catch (e) {
+      if (activeAiProvider.value == AiProvider.ollama) {
+        ollamaModelsError.value = e is AiException
+            ? e.message
+            : 'Unable to reach Ollama at ${ai.ollamaBaseUrl.value}. Ensure Ollama is running (`ollama serve`) and click Refresh.';
+      }
     }
   }
 

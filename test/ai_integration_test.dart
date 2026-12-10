@@ -87,9 +87,8 @@ void main() {
         AiProvider.ollama.defaultBaseUrl,
         equals('http://localhost:11434'),
       );
-      expect(AiProvider.ollama.defaultModel, equals('llama3.2'));
+      expect(AiProvider.ollama.defaultModel, equals(''));
       expect(AiProvider.ollama.requiresApiKey, isFalse);
-      expect(AiProvider.ollama.recommendedModels, contains('llama3.2'));
 
       expect(AiProvider.openRouter.displayName, equals('OpenRouter'));
       expect(
@@ -120,7 +119,11 @@ void main() {
 
       expect(ai.activeProvider.value, equals(AiProvider.ollama));
       expect(ai.currentBaseUrl, equals('http://localhost:11434'));
-      expect(ai.currentModel, equals('llama3.2'));
+      expect(ai.currentModel, equals(''));
+      expect(ai.isConfigured, isFalse);
+
+      ai.setOllamaModel('llama3.2:1b');
+      expect(ai.currentModel, equals('llama3.2:1b'));
       expect(ai.isConfigured, isTrue);
     });
 
@@ -147,14 +150,15 @@ void main() {
       final ai = AiService();
       Get.put<AiService>(ai);
       ai.initSync();
+      ai.setOllamaModel('llama3.2:1b');
       ai.setDio(
         Dio()
           ..httpClientAdapter = TestHttpAdapter((options) async {
             if (options.path.contains('/api/tags')) {
               return TestHttpAdapter.json({
                 'models': [
-                  {'name': 'llama3.2'},
-                  {'name': 'mistral:latest'},
+                  {'name': 'llama3.2:1b'},
+                  {'name': 'qwen3.5:4b'},
                 ],
               }, 200);
             }
@@ -164,6 +168,8 @@ void main() {
 
       final result = await ai.testConnection();
       expect(result.isSuccess, isTrue);
+      expect(result.isServerReachable, isTrue);
+      expect(result.isModelAvailable, isTrue);
       expect(ai.lastConnectionSuccess.value, isTrue);
     });
 
@@ -177,8 +183,9 @@ void main() {
             if (options.path.contains('/api/tags')) {
               return TestHttpAdapter.json({
                 'models': [
-                  {'name': 'llama3.2'},
+                  {'name': 'llama3.2:1b'},
                   {'name': 'qwen3.5:4b'},
+                  {'name': 'gemma3:1b'},
                 ],
               }, 200);
             }
@@ -187,15 +194,16 @@ void main() {
       );
 
       final models = await ai.fetchAvailableModels(provider: AiProvider.ollama);
-      expect(models, isNotEmpty);
-      expect(ai.availableOllamaModels, isNotEmpty);
-      expect(models, contains('llama3.2'));
+      expect(models, equals(['llama3.2:1b', 'qwen3.5:4b', 'gemma3:1b']));
+      expect(ai.availableOllamaModels, equals(models));
+      expect(ai.currentModel, equals('llama3.2:1b'));
     });
 
     test('Generates conversational response using active provider', () async {
       final ai = AiService();
       Get.put<AiService>(ai);
       ai.initSync();
+      ai.setOllamaModel('llama3.2:1b');
       ai.setDio(
         Dio()
           ..httpClientAdapter = TestHttpAdapter((options) async {
@@ -232,6 +240,7 @@ void main() {
         final ai = AiService();
         Get.put<AiService>(ai);
         ai.initSync();
+        ai.setOllamaModel('llama3.2:1b');
         ai.setDio(
           Dio()
             ..httpClientAdapter = TestHttpAdapter((options) async {
@@ -286,7 +295,7 @@ void main() {
         settingsCtrl.ollamaBaseUrlController.text,
         equals('http://localhost:11434'),
       );
-      expect(settingsCtrl.ollamaModelController.text, equals('llama3.2'));
+      expect(settingsCtrl.ollamaModelController.text, equals(''));
 
       // Switch to OpenRouter
       settingsCtrl.setAiProvider(AiProvider.openRouter);

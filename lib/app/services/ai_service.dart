@@ -39,16 +39,21 @@ import 'transcript_evaluator.dart'
 /// Result returned from testing an AI Provider connection.
 class AiConnectionResult {
   final bool isSuccess;
+  final bool isServerReachable;
+  final bool isModelAvailable;
   final String message;
   final int? latencyMs;
   final List<String> availableModels;
 
   const AiConnectionResult({
     required this.isSuccess,
+    bool? isServerReachable,
+    bool? isModelAvailable,
     required this.message,
     this.latencyMs,
     this.availableModels = const [],
-  });
+  })  : isServerReachable = isServerReachable ?? isSuccess,
+        isModelAvailable = isModelAvailable ?? isSuccess;
 
   factory AiConnectionResult.success({
     required String message,
@@ -57,14 +62,39 @@ class AiConnectionResult {
   }) {
     return AiConnectionResult(
       isSuccess: true,
+      isServerReachable: true,
+      isModelAvailable: true,
       message: message,
       latencyMs: latencyMs,
       availableModels: models,
     );
   }
 
-  factory AiConnectionResult.failure(String message) {
-    return AiConnectionResult(isSuccess: false, message: message);
+  factory AiConnectionResult.partial({
+    required String message,
+    int? latencyMs,
+    List<String> models = const [],
+  }) {
+    return AiConnectionResult(
+      isSuccess: false,
+      isServerReachable: true,
+      isModelAvailable: false,
+      message: message,
+      latencyMs: latencyMs,
+      availableModels: models,
+    );
+  }
+
+  factory AiConnectionResult.failure(
+    String message, {
+    bool isServerReachable = false,
+  }) {
+    return AiConnectionResult(
+      isSuccess: false,
+      isServerReachable: isServerReachable,
+      isModelAvailable: false,
+      message: message,
+    );
   }
 }
 
@@ -341,7 +371,7 @@ class AiService extends GetxService {
 
   // Ollama configuration
   final RxString ollamaBaseUrl = 'http://localhost:11434'.obs;
-  final RxString ollamaModel = 'llama3.2'.obs;
+  final RxString ollamaModel = ''.obs;
   final RxString ollamaEvalModel = ''.obs;
   final RxString ollamaApiKey = ''.obs;
 
@@ -357,6 +387,8 @@ class AiService extends GetxService {
   final RxBool isGenerating = false.obs;
   final RxnString lastConnectionStatus = RxnString();
   final RxnBool lastConnectionSuccess = RxnBool();
+  final RxnBool lastServerConnected = RxnBool();
+  final RxnBool lastModelAvailable = RxnBool();
   final RxnString lastErrorMessage = RxnString();
 
   final RxList<String> availableOllamaModels = <String>[].obs;
@@ -393,6 +425,14 @@ class AiService extends GetxService {
     _initStorage();
     _loadSettings();
     await loadSettingsFromDatabase();
+    if (!_isTestEnv &&
+        activeProvider.value == AiProvider.ollama &&
+        ollamaBaseUrl.value.trim().isNotEmpty) {
+      unawaited(
+        fetchAvailableModels(provider: AiProvider.ollama)
+            .catchError((_) => <String>[]),
+      );
+    }
     return this;
   }
 
@@ -640,6 +680,8 @@ class AiService extends GetxService {
     }
     lastConnectionStatus.value = null;
     lastConnectionSuccess.value = null;
+    lastServerConnected.value = null;
+    lastModelAvailable.value = null;
     _saveSettings();
   }
 
@@ -686,6 +728,8 @@ class AiService extends GetxService {
     lastConnectionStatus.value =
         'Testing connection to ${targetProvider.shortLabel}...';
     lastConnectionSuccess.value = null;
+    lastServerConnected.value = null;
+    lastModelAvailable.value = null;
 
     try {
       final stopwatch = Stopwatch()..start();
@@ -700,25 +744,56 @@ class AiService extends GetxService {
 
         final models = await _fetchOllamaModels(targetUrl);
         stopwatch.stop();
+        availableOllamaModels.assignAll(models);
 
-        final hasTargetModel =
-            targetModel.isNotEmpty &&
-            (models.contains(targetModel) ||
-                models.any((m) => m.startsWith(targetModel)));
-        final modelNote = models.isEmpty
-            ? ' (No local models found yet. Pull one via `ollama pull ${targetModel.isNotEmpty ? targetModel : "llama3.2"}`)'
-            : (hasTargetModel
-                  ? ' • Model "$targetModel" is installed'
-                  : ' • ${models.length} model(s) installed');
+        final trimmedTarget = targetModel.trim();
+        final exactMatch = trimmedTarget.isEmpty
+            ? null
+            : _findExactOllamaModel(trimmedTarget, models);
 
-        final result = AiConnectionResult.success(
-          message:
-              'Connected to Ollama in ${stopwatch.elapsedMilliseconds}ms$modelNote',
-          latencyMs: stopwatch.elapsedMilliseconds,
-          models: models,
-        );
+        final AiConnectionResult result;
+        if (models.isEmpty) {
+          final pullTarget =
+              trimmedTarget.isNotEmpty ? trimmedTarget : 'llama3.2:1b';
+          result = AiConnectionResult.partial(
+            message:
+                'Connected to Ollama, but no models are installed. Run `ollama pull $pullTarget` and click Refresh.',
+            latencyMs: stopwatch.elapsedMilliseconds,
+            models: models,
+          );
+        } else if (trimmedTarget.isEmpty) {
+          result = AiConnectionResult.partial(
+            message:
+                'Connected to Ollama (${models.length} model(s) installed), but no model is selected. Select an installed model below.',
+            latencyMs: stopwatch.elapsedMilliseconds,
+            models: models,
+          );
+        } else if (exactMatch == null) {
+          final preview = models.take(5).join(', ');
+          result = AiConnectionResult.partial(
+            message:
+                'Connected to Ollama, but model "$trimmedTarget" is not installed. Available: $preview. Run `ollama pull $trimmedTarget` or select an installed model.',
+            latencyMs: stopwatch.elapsedMilliseconds,
+            models: models,
+          );
+        } else {
+          if (exactMatch != ollamaModel.value &&
+              targetProvider == activeProvider.value) {
+            ollamaModel.value = exactMatch;
+            _saveSettings();
+          }
+          result = AiConnectionResult.success(
+            message:
+                'Connected to Ollama. Model "$exactMatch" is installed and ready',
+            latencyMs: stopwatch.elapsedMilliseconds,
+            models: models,
+          );
+        }
+
         lastConnectionStatus.value = result.message;
-        lastConnectionSuccess.value = true;
+        lastConnectionSuccess.value = result.isSuccess;
+        lastServerConnected.value = result.isServerReachable;
+        lastModelAvailable.value = result.isModelAvailable;
         return result;
       } else {
         if (targetKey.isEmpty) {
@@ -735,27 +810,35 @@ class AiService extends GetxService {
 
         final result = AiConnectionResult.success(
           message:
-              'Connected to OpenRouter in ${stopwatch.elapsedMilliseconds}ms (${models.length} models accessible)',
+              'Connected to OpenRouter (${models.length} models accessible)',
           latencyMs: stopwatch.elapsedMilliseconds,
           models: models,
         );
         lastConnectionStatus.value = result.message;
         lastConnectionSuccess.value = true;
+        lastServerConnected.value = true;
+        lastModelAvailable.value = true;
         return result;
       }
     } on AiException catch (e) {
       lastConnectionStatus.value = e.message;
       lastConnectionSuccess.value = false;
+      lastServerConnected.value = false;
+      lastModelAvailable.value = false;
       return AiConnectionResult.failure(e.message);
     } on DioException catch (e) {
       final friendlyMsg = _formatDioError(e, targetProvider, targetUrl);
       lastConnectionStatus.value = friendlyMsg;
       lastConnectionSuccess.value = false;
+      lastServerConnected.value = false;
+      lastModelAvailable.value = false;
       return AiConnectionResult.failure(friendlyMsg);
     } catch (e) {
       final msg = 'Connection error: $e';
       lastConnectionStatus.value = msg;
       lastConnectionSuccess.value = false;
+      lastServerConnected.value = false;
+      lastModelAvailable.value = false;
       return AiConnectionResult.failure(msg);
     } finally {
       isTestingConnection.value = false;
@@ -807,8 +890,9 @@ class AiService extends GetxService {
         providerName: provider.displayName,
         failureReason: AiVerificationFailureReason.modelUnreachable,
         errorMessage: 'No AI model has been selected.',
-        suggestion:
-            'Please select a model in Settings before starting a session.',
+        suggestion: provider == AiProvider.ollama
+            ? 'Open Settings, refresh installed Ollama models, and select an available model (or install one via `ollama pull llama3.2:1b`).'
+            : 'Please select a model in Settings before starting a session.',
       );
     }
 
@@ -825,40 +909,39 @@ class AiService extends GetxService {
 
       try {
         final models = await _fetchOllamaModels(url);
+        availableOllamaModels.assignAll(models);
         if (models.isEmpty) {
           return AiVerificationResult.failure(
             providerName: 'Ollama',
             modelName: model,
             failureReason: AiVerificationFailureReason.modelUnreachable,
-            errorMessage: 'No models found in local Ollama instance.',
+            errorMessage: 'Ollama is connected, but no models are installed.',
             suggestion:
-                'Install $model with `ollama pull $model` or choose another installed model in Settings.',
+                'Install $model with `ollama pull $model` and click Refresh in Settings.',
           );
         }
 
-        final targetLower = model.toLowerCase();
-        final hasModel = models.any((m) {
-          final mLower = m.toLowerCase().trim();
-          return mLower == targetLower ||
-              mLower.startsWith('$targetLower:') ||
-              targetLower.startsWith('$mLower:') ||
-              mLower.startsWith(targetLower);
-        });
-
-        if (!hasModel) {
+        final exactMatch = _findExactOllamaModel(model, models);
+        if (exactMatch == null) {
+          final availablePreview = models.take(5).join(', ');
           return AiVerificationResult.failure(
             providerName: 'Ollama',
             modelName: model,
             failureReason: AiVerificationFailureReason.modelUnreachable,
             errorMessage: 'Model "$model" is not installed in Ollama.',
             suggestion:
-                'Run `ollama pull $model` or choose an installed model in Settings.',
+                'Run `ollama pull $model` or select an available model in Settings ($availablePreview).',
           );
+        }
+
+        if (exactMatch != ollamaModel.value) {
+          ollamaModel.value = exactMatch;
+          _saveSettings();
         }
 
         return AiVerificationResult.success(
           providerName: 'Ollama',
-          modelName: model,
+          modelName: exactMatch,
         );
       } on DioException catch (e) {
         final isTimeout =
@@ -1052,6 +1135,19 @@ class AiService extends GetxService {
       if (targetProvider == AiProvider.ollama) {
         final models = await _fetchOllamaModels(ollamaBaseUrl.value);
         availableOllamaModels.assignAll(models);
+        if (models.isNotEmpty) {
+          final current = ollamaModel.value.trim();
+          if (current.isEmpty) {
+            ollamaModel.value = models.first;
+            _saveSettings();
+          } else {
+            final exact = _findExactOllamaModel(current, models);
+            if (exact != null && exact != ollamaModel.value) {
+              ollamaModel.value = exact;
+              _saveSettings();
+            }
+          }
+        }
         return models;
       } else {
         if (openRouterApiKey.value.trim().isEmpty) {
@@ -1073,6 +1169,24 @@ class AiService extends GetxService {
     }
   }
 
+  /// Matches [targetModel] strictly against [installedModels] preserving the
+  /// exact tag returned by Ollama's `/api/tags`.
+  String? _findExactOllamaModel(
+    String targetModel,
+    List<String> installedModels,
+  ) {
+    final trimmed = targetModel.trim();
+    if (trimmed.isEmpty) return null;
+    for (final m in installedModels) {
+      if (m.trim() == trimmed) return m.trim();
+    }
+    final targetLower = trimmed.toLowerCase();
+    for (final m in installedModels) {
+      if (m.trim().toLowerCase() == targetLower) return m.trim();
+    }
+    return null;
+  }
+
   Future<List<String>> _fetchOllamaModels(String baseUrl) async {
     final clean = _normalizeUrl(baseUrl);
     try {
@@ -1083,15 +1197,17 @@ class AiService extends GetxService {
       if (response.statusCode == 200 && response.data is Map) {
         final rawModels = response.data['models'];
         if (rawModels is List) {
-          return rawModels
-              .map((item) {
-                if (item is Map && item['name'] != null) {
-                  return item['name'].toString();
-                }
-                return '';
-              })
-              .where((name) => name.isNotEmpty)
-              .toList();
+          final seen = <String>{};
+          final parsed = <String>[];
+          for (final item in rawModels) {
+            if (item is Map) {
+              final rawName = (item['name'] ?? item['model'])?.toString().trim() ?? '';
+              if (rawName.isNotEmpty && seen.add(rawName)) {
+                parsed.add(rawName);
+              }
+            }
+          }
+          return parsed;
         }
       }
     } on DioException catch (e) {

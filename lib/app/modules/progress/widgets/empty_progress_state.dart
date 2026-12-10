@@ -55,7 +55,7 @@ class EmptyProgressState extends StatelessWidget {
               ),
             ),
             child: Icon(
-              Icons.auto_awesome_outlined,
+              Icons.analytics_outlined,
               size: 26,
               color: isDark ? AppColors.primaryLight : AppColors.primary,
             ),

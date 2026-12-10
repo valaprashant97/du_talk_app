@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
@@ -75,6 +74,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
   late AnimationController _pulseController;
   late AnimationController _waveController;
   late AnimationController _holdController;
+  final ScrollController _questionScrollController = ScrollController();
   Timer? _modeHoldTimer;
 
   @override
@@ -120,6 +120,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     _pulseController.dispose();
     _waveController.dispose();
     _holdController.dispose();
+    _questionScrollController.dispose();
     super.dispose();
   }
 
@@ -180,57 +181,60 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final minHeight = constraints.hasBoundedHeight
-                ? math.max(500.0, constraints.maxHeight - (AppSpacing.xl * 2))
-                : 500.0;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xxl,
-                vertical: AppSpacing.xl,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: minHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _buildAiAvatarSection(
-                        isDark,
-                        primaryTextColor,
-                        secondaryTextColor,
-                      ),
-                      _LoopingMarqueeSubtitle(
-                        text:
-                            widget.selectedModulesText ??
-                            'Mock Interview • Software Engineer • Technical • Intermediate • Flutter, Dart',
-                        isDark: isDark,
-                      ),
-                      _buildQuestionCard(
-                        isDark,
-                        borderColor,
-                        primaryTextColor,
-                        secondaryTextColor,
-                      ),
-                      _buildListeningStateVisualizer(
-                        isDark,
-                        primaryTextColor,
-                        secondaryTextColor,
-                      ),
-                      _buildMicrophoneButton(isDark),
-                      _buildInstructions(
-                        isDark,
-                        secondaryTextColor,
-                        mutedTextColor,
-                      ),
-                    ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.lg,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            height: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildAiAvatarSection(
+                  isDark,
+                  primaryTextColor,
+                  secondaryTextColor,
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: _buildQuestionCard(
+                      isDark,
+                      borderColor,
+                      primaryTextColor,
+                      secondaryTextColor,
+                      expandVertically: true,
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+                const SizedBox(height: 16),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _buildListeningStateVisualizer(
+                      isDark,
+                      primaryTextColor,
+                      secondaryTextColor,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildMicrophoneButton(isDark),
+                    const SizedBox(height: 14),
+                    _buildInstructions(
+                      isDark,
+                      secondaryTextColor,
+                      mutedTextColor,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -321,53 +325,80 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     bool isDark,
     Color borderColor,
     Color primaryTextColor,
-    Color secondaryTextColor,
-  ) {
+    Color secondaryTextColor, {
+    bool expandVertically = false,
+  }) {
     final bool showShimmer = widget.isLoadingQuestion ||
         (widget.questionText.trim().isEmpty &&
             (widget.questionErrorMessage == null ||
                 widget.questionErrorMessage!.isEmpty));
 
+    final cardContent = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      child: showShimmer
+          ? _QuestionCardShimmer(
+              key: const ValueKey('question_shimmer_placeholder'),
+              isDark: isDark,
+            )
+          : (widget.questionErrorMessage != null &&
+                  widget.questionErrorMessage!.isNotEmpty)
+              ? _buildErrorContent(
+                  isDark,
+                  primaryTextColor,
+                  secondaryTextColor,
+                )
+              : _buildKaraokeQuestionText(isDark, primaryTextColor),
+    );
+
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(maxWidth: 680),
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      constraints: const BoxConstraints(
+        maxWidth: 780,
+        minHeight: 110,
+      ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: Border.all(color: borderColor),
-        boxShadow: isDark
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+        border: Border.all(
+          color: borderColor.withValues(alpha: isDark ? 0.85 : 1.0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        child: showShimmer
-            ? _QuestionCardShimmer(
-                key: const ValueKey('question_shimmer_placeholder'),
-                isDark: isDark,
-              )
-            : (widget.questionErrorMessage != null &&
-                    widget.questionErrorMessage!.isNotEmpty)
-                ? _buildErrorContent(
-                    isDark,
-                    primaryTextColor,
-                    secondaryTextColor,
-                  )
-                : _buildKaraokeQuestionText(isDark, primaryTextColor),
-      ),
+      child: expandVertically
+          ? LayoutBuilder(
+              builder: (context, innerConstraints) {
+                return Scrollbar(
+                  controller: _questionScrollController,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _questionScrollController,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 22,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(
+                          0.0,
+                          innerConstraints.maxHeight - 44,
+                        ),
+                      ),
+                      child: Center(child: cardContent),
+                    ),
+                  ),
+                );
+              },
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+              child: Center(child: cardContent),
+            ),
     );
   }
 
@@ -528,23 +559,24 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
 
   Widget _buildAnimatedDotStatusPill(String label, Color accentColor) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      duration: const Duration(milliseconds: 220),
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.12),
+        color: accentColor.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        border: Border.all(color: accentColor.withValues(alpha: 0.4)),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: accentColor,
             ),
           ),
@@ -568,41 +600,53 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     }
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      duration: const Duration(milliseconds: 220),
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: _isListening
-            ? AppColors.error.withValues(alpha: 0.08)
-            : (isDark ? AppColors.darkCard : AppColors.lightCard),
+            ? AppColors.error.withValues(alpha: 0.09)
+            : (isDark
+                  ? AppColors.darkCard.withValues(alpha: 0.75)
+                  : AppColors.lightCard),
         borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
         border: Border.all(
           color: _isListening
-              ? AppColors.error.withValues(alpha: 0.3)
-              : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              ? AppColors.error.withValues(alpha: 0.35)
+              : (isDark
+                    ? AppColors.darkBorder.withValues(alpha: 0.8)
+                    : AppColors.lightBorder),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (_isListening) ...[
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
+            AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, _) {
+                return Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(
+                      alpha: 0.55 + (_pulseController.value * 0.45),
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'Listening',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: AppColors.error,
-                shape: BoxShape.circle,
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'Listening...',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.error,
-              ),
-            ),
-            const SizedBox(width: 14),
             _buildSoundWaveEqualizer(isDark),
           ] else if (widget.isDownloadingModel) ...[
             SizedBox(
@@ -687,15 +731,15 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       builder: (context, child) {
         return Row(
           mainAxisSize: MainAxisSize.min,
-          children: List.generate(7, (index) {
+          children: List.generate(5, (index) {
             final wavePhase =
-                (_waveController.value * 2 * math.pi) + (index * 0.8);
-            final height = 6.0 + (math.sin(wavePhase).abs() * 16.0);
+                (_waveController.value * 2 * math.pi) + (index * 0.9);
+            final height = 4.0 + (math.sin(wavePhase).abs() * 12.0);
 
             return Container(
-              width: 3.5,
+              width: 3,
               height: height,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
               decoration: BoxDecoration(
                 color: AppColors.error,
                 borderRadius: BorderRadius.circular(2),
@@ -730,19 +774,41 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             onLongPressEnd: (_) => _cancelModeHold(),
             onLongPressCancel: _cancelModeHold,
             child: SizedBox(
-              width: 76,
-              height: 76,
+              width: 82,
+              height: 82,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
+                  if (_isListening)
+                    AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, _) {
+                        final scale = 1.0 + (_pulseController.value * 0.16);
+                        return Transform.scale(
+                          scale: scale,
+                          child: Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.error.withValues(
+                                alpha: 0.18 - (_pulseController.value * 0.12),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: 76,
-                    height: 76,
+                    width: 68,
+                    height: 68,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isBusy
-                          ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
+                          ? (isDark
+                                ? AppColors.darkActiveItemBg
+                                : AppColors.primary.withValues(alpha: 0.6))
                           : (_isListening
                                 ? AppColors.error
                                 : (isDark
@@ -758,36 +824,38 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                                   ? AppColors.darkBorderSelected
                                   : AppColors.lightBorderSelected)
                             : (_isListening
-                                  ? AppColors.error.withValues(alpha: 0.6)
-                                  : (isDark
-                                        ? AppColors.darkBorder
-                                        : AppColors.lightBorder)),
-                        width: 2.0,
+                                  ? AppColors.error.withValues(alpha: 0.65)
+                                  : (_isMicHovered
+                                        ? accentColor.withValues(alpha: 0.6)
+                                        : (isDark
+                                              ? AppColors.darkBorder
+                                              : AppColors.lightBorder))),
+                        width: 1.5,
                       ),
                       boxShadow: _isListening
                           ? [
                               BoxShadow(
-                                color: AppColors.error.withValues(alpha: 0.45),
-                                blurRadius: 24,
-                                spreadRadius: 4,
+                                color: AppColors.error.withValues(alpha: 0.35),
+                                blurRadius: 18,
+                                spreadRadius: 2,
                               ),
                             ]
                           : [
                               BoxShadow(
                                 color: isDark
-                                    ? Colors.black.withValues(alpha: 0.5)
+                                    ? Colors.black.withValues(alpha: 0.4)
                                     : AppColors.primary.withValues(
-                                        alpha: _isMicHovered ? 0.35 : 0.2,
+                                        alpha: _isMicHovered ? 0.3 : 0.16,
                                       ),
-                                blurRadius: _isMicHovered ? 18 : 12,
-                                offset: const Offset(0, 4),
+                                blurRadius: _isMicHovered ? 14 : 8,
+                                offset: const Offset(0, 3),
                               ),
                             ],
                     ),
                     child: Center(
                       child: Icon(
                         _isListening ? Icons.stop_rounded : Icons.mic_rounded,
-                        size: 34,
+                        size: 30,
                         color: isBusy
                             ? Colors.white.withValues(alpha: 0.55)
                             : Colors.white,
@@ -801,17 +869,16 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                           _holdController.value <= 0) {
                         return const SizedBox.shrink();
                       }
-                      return Positioned.fill(
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: CircularProgressIndicator(
-                            value: _holdController.value,
-                            strokeWidth: 3.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white.withValues(alpha: 0.92),
-                            ),
-                            backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      return SizedBox(
+                        width: 72,
+                        height: 72,
+                        child: CircularProgressIndicator(
+                          value: _holdController.value,
+                          strokeWidth: 3,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white.withValues(alpha: 0.92),
                           ),
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
                         ),
                       );
                     },
@@ -821,86 +888,51 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
             ),
           ),
         ),
-        AppSpacing.h8,
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: widget.modeSwitchFeedback != null
-              ? Container(
-                  key: ValueKey<String>('mode_toast_${widget.modeSwitchFeedback}'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                    border: Border.all(
-                      color: accentColor.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isAutoMode
-                            ? Icons.auto_awesome_rounded
-                            : Icons.touch_app_rounded,
-                        size: 13,
-                        color: accentColor,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Switched to ${widget.modeSwitchFeedback}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: accentColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : Container(
-                  key: ValueKey<String>('mode_badge_${widget.microphoneMode.name}'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isAutoMode
-                        ? accentColor.withValues(alpha: 0.10)
-                        : (isDark ? AppColors.darkCard : AppColors.lightCard),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                    border: Border.all(
-                      color: isAutoMode
-                          ? accentColor.withValues(alpha: 0.35)
-                          : (isDark
-                                ? AppColors.darkBorder
-                                : AppColors.lightBorder),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isAutoMode
-                            ? Icons.auto_awesome_rounded
-                            : Icons.touch_app_rounded,
-                        size: 12,
-                        color: isAutoMode ? accentColor : secondaryTextColor,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        widget.microphoneMode.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isAutoMode ? accentColor : secondaryTextColor,
-                        ),
-                      ),
-                    ],
+        const SizedBox(height: 10),
+        InkWell(
+          key: ValueKey<String>('mode_badge_${widget.microphoneMode.name}'),
+          onTap: isBusy ? null : widget.onMicrophoneModeSwitch,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 4,
+            ),
+            decoration: BoxDecoration(
+              color: isAutoMode
+                  ? accentColor.withValues(alpha: 0.10)
+                  : (isDark ? AppColors.darkCard : AppColors.lightCard),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+              border: Border.all(
+                color: isAutoMode
+                    ? accentColor.withValues(alpha: 0.35)
+                    : (isDark
+                          ? AppColors.darkBorder
+                          : AppColors.lightBorder),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isAutoMode
+                      ? Icons.auto_awesome_rounded
+                      : Icons.touch_app_rounded,
+                  size: 12,
+                  color: isAutoMode ? accentColor : secondaryTextColor,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  widget.microphoneMode.label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isAutoMode ? accentColor : secondaryTextColor,
                   ),
                 ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -911,170 +943,13 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
     Color secondaryTextColor,
     Color mutedTextColor,
   ) {
-    final isAutoMode = widget.microphoneMode == MicrophoneMode.auto;
-    final instructionText = _isListening
-        ? (isAutoMode
-              ? 'Listening... Pause when finished to send automatically.'
-              : 'Speaking... Click the stop button when you finish your answer.')
-        : (widget.isGenerating
-              ? 'Please wait while the AI finishes its response...'
-              : (isAutoMode
-                    ? 'Auto Mode active. Speak naturally after the AI finishes.'
-                    : 'Click the microphone to start answering. Speak clearly and take your time.'));
-    return Column(
-      children: [
-        Text(
-          instructionText,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w500,
-            color: _isListening ? AppColors.error : secondaryTextColor,
-          ),
-        ),
-        AppSpacing.h8,
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCard : AppColors.lightCard,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
-          ),
-          child: Text(
-            'Tip: Hold mic or Space 2s to switch mode • Space to toggle • Esc to end',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w400,
-              color: mutedTextColor,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _LoopingMarqueeSubtitle extends StatefulWidget {
-  final String text;
-  final bool isDark;
-
-  const _LoopingMarqueeSubtitle({required this.text, required this.isDark});
-
-  @override
-  State<_LoopingMarqueeSubtitle> createState() =>
-      _LoopingMarqueeSubtitleState();
-}
-
-class _LoopingMarqueeSubtitleState extends State<_LoopingMarqueeSubtitle>
-    with SingleTickerProviderStateMixin {
-  late final ScrollController _scrollController;
-  late final Ticker _ticker;
-  double _offset = 0.0;
-  Duration _lastElapsed = Duration.zero;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    _ticker = createTicker((Duration elapsed) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final dt = (elapsed - _lastElapsed).inMicroseconds / 1000000.0;
-      _lastElapsed = elapsed;
-      if (dt <= 0 || dt > 0.1) return;
-      _offset += dt * 36.0;
-      _scrollController.jumpTo(_offset);
-    })..start();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LoopingMarqueeSubtitle oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
-      _offset = 0.0;
-      _lastElapsed = Duration.zero;
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = widget.isDark;
-    final textStyle = TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: isDark
-          ? AppColors.darkTextSecondary
-          : AppColors.lightTextSecondary,
-    );
-
-    final screenWidth = MediaQuery.of(context).size.width;
-    final maxPillWidth = (screenWidth * 0.72).clamp(240.0, 680.0);
-
-    return Container(
-      constraints: BoxConstraints(maxWidth: maxPillWidth),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.darkCard.withValues(alpha: 0.75)
-            : AppColors.lightCard.withValues(alpha: 0.90),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          width: 1,
-        ),
-      ),
-      child: SizedBox(
-        height: 20,
-        child: ClipRect(
-          child: ShaderMask(
-            shaderCallback: (Rect bounds) {
-              return const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Colors.transparent,
-                  Colors.black,
-                  Colors.black,
-                  Colors.transparent,
-                ],
-                stops: [0.0, 0.07, 0.93, 1.0],
-              ).createShader(bounds);
-            },
-            blendMode: BlendMode.dstIn,
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(
-                context,
-              ).copyWith(scrollbars: false),
-              child: ListView.builder(
-                controller: _scrollController,
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                itemBuilder: (context, index) {
-                  return Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(widget.text, style: textStyle, maxLines: 1),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6.0),
-                          child: Text('•', style: textStyle),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
+    return Text(
+      'Tip : Hold mic or Space 2s to switch mode • Space to toggle • Esc to end',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w400,
+        color: mutedTextColor.withValues(alpha: 0.85),
       ),
     );
   }
