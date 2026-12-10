@@ -1,4 +1,11 @@
 import 'dart:math' as math;
+import '../ai/ai_client.dart';
+import '../ai/configs/english_config.dart';
+import '../ai/configs/interview_config.dart';
+import '../ai/memory/english_memory.dart';
+import '../ai/memory/interview_memory.dart';
+import '../ai/prompts/english_prompt_builder.dart';
+import '../ai/prompts/interview_prompt_builder.dart';
 import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
 import 'transcript_evaluator.dart' show SpeakingMetricsSummary;
@@ -46,247 +53,117 @@ class InterviewFlowState {
   });
 }
 
-/// Centralized prompt templates, model parameters, option mappings,
-/// rolling summary builder, and deterministic interview flow controls.
-///
-/// All LLM prompts in DuTalk live in this single file for easy tuning.
+/// Centralized prompt defaults and backward-compatible facade delegating to
+/// [InterviewPromptBuilder] and [EnglishPromptBuilder].
 class PromptTemplates {
   PromptTemplates._();
 
   // --- Model & Token Optimization Defaults ---
   static const String defaultInterviewerName = 'Alex';
-  static const int conversationMaxTokens = 75;
+  static const int conversationMaxTokens = 160;
   static const double conversationTemperature = 0.65;
   static const double evaluationTemperature = 0.2;
-  static const int evaluationMaxTokens = 650;
-  static const int ollamaNumCtx = 2048;
-  static const String ollamaKeepAlive = '10m';
-  static const int recentHistoryMessageLimit = 6;
+  static const int evaluationMaxTokens = 1000;
+  static const int ollamaNumCtx = AiClient.ollamaNumCtx;
+  static const String ollamaKeepAlive = AiClient.ollamaKeepAlive;
+  static const int recentHistoryMessageLimit = 14;
 
   static const List<String> conversationStopSequences = [
     'Candidate:',
     'User:',
     'Learner:',
+    'Interviewer:',
+    'Partner:',
     '\n\n',
   ];
 
   static const String placeholderRetryInstruction =
-      'Reply again with no placeholders, brackets or emojis, in 1-2 sentences.';
+      'Reply again with no placeholders, brackets or emojis, in 1-3 short spoken sentences.';
 
   static const String connectionTestPrompt =
       'Reply with "DuTalk is ready." in 4 words.';
 
-  /// OpenRouter free model fallback priority list used when a `:free` model hits 429/rate limits.
-  static const List<String> openRouterFreeFallbacks = [
-    'google/gemma-4-26b-a4b-it:free',
-    'google/gemma-4-31b-it:free',
-    'meta-llama/llama-3.3-70b-instruct:free',
-    'meta-llama/llama-3.1-8b-instruct:free',
-    'openrouter/free',
-  ];
+  /// Live OpenRouter free fallback priority list used when a `:free` model hits 429/rate limits.
+  static const List<String> openRouterFreeFallbacks =
+      AiClient.openRouterFreeFallbacks;
 
-  /// Canned spoken lines when STT returns empty or low-confidence output.
+  /// Legacy list referenced by tests verifying empty STT does NOT emit canned replies.
   static const List<String> emptySttCannedReplies = [
     "Sorry, I didn't catch that. Could you please say that again?",
     "I couldn't hear you clearly. Please try speaking again.",
   ];
 
-  // --- Few-shot examples strictly under 60 tokens for small local models (<= 3B) ---
-  static const String _smallModelInterviewExample =
-      'Example:\n'
-      'Candidate: I built a Flutter app with GetX for state management.\n'
-      'Interviewer: Got it. Why did you choose GetX over Bloc for that app?';
-
-  static const String _smallModelConversationExample =
-      'Example:\n'
-      'Learner: Yesterday I go to market with my friend.\n'
-      'Partner: Just a small tip, we say I went to the market. What did you buy there?';
-
   /// Estimates token count conservatively for prompt budget checks.
   static int estimateTokenCount(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return 0;
-    final words = trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final words =
+        trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
     final byWords = (words * 1.32).ceil();
     final byChars = (trimmed.length / 4.0).ceil();
     return math.max(byWords, byChars);
   }
 
-  /// Detects whether a local Ollama model is small (3B parameters or fewer)
-  /// so a compact few-shot example can be included.
   static bool isSmallLocalModel(String modelName) {
     final normalized = modelName.trim().toLowerCase();
     if (normalized.isEmpty) return false;
 
-    // Explicit parameter size in tag/name (e.g., 0.5b, 1b, 1.5b, 2b, 3b, 4b, 9b, 27b)
     final sizeMatch = RegExp(
       r'(?::|[-_ /])(\d+(?:\.\d+)?)b(?=$|[^a-z0-9])',
       caseSensitive: false,
     ).firstMatch(normalized);
     if (sizeMatch != null) {
       final sizeB = double.tryParse(sizeMatch.group(1)!);
-      if (sizeB != null) {
-        return sizeB <= 3.0;
-      }
+      if (sizeB != null) return sizeB <= 3.0;
     }
 
-    // Known <= 3B untagged Ollama model names
     final baseName = normalized.split(':').first;
-    if (baseName == 'llama3.2' ||
+    return baseName == 'llama3.2' ||
         baseName == 'tinyllama' ||
         baseName == 'smollm' ||
         baseName == 'smollm2' ||
-        baseName == 'orca-mini') {
-      return true;
-    }
-
-    return false;
+        baseName == 'orca-mini';
   }
 
-  /// Sanitizes template input values so `{`, `}`, `[`, `]` never enter a prompt.
-  static String _cleanField(String? value) {
-    if (value == null) return '';
-    return value
-        .replaceAll(RegExp(r'[\{\}\[\]<>]'), '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-  }
+  static String _cleanField(String? value) => sanitizePromptField(value);
 
-  /// Resolves a candidate's display name from profile; returns empty if unset/default.
-  static String resolveCandidateName(String? rawProfileName) {
-    final clean = _cleanField(rawProfileName);
-    if (clean.isEmpty) return '';
-    final lower = clean.toLowerCase();
-    if (lower == 'student user' ||
-        lower == 'not set' ||
-        lower == 'not specified' ||
-        lower == '-') {
-      return '';
-    }
-    return clean;
-  }
+  static String resolveCandidateName(String? rawProfileName) =>
+      resolveStudentName(rawProfileName);
 
-  /// Resolves optional company name, defaulting to `'our company'`.
-  static String resolveCompanyName(String? rawCompany) {
-    final clean = _cleanField(rawCompany);
-    return clean.isEmpty ? 'our company' : clean;
-  }
+  static String resolveCompanyName(String? rawCompany) =>
+      _cleanField(rawCompany);
 
-  // --- Option Mapping Helpers (1 short sentence per option) ---
+  // --- Option Mapping Delegations ---
 
-  static String mapDifficultyForInterview(DifficultyLevel level) {
-    switch (level) {
-      case DifficultyLevel.beginner:
-        return 'Ask basic concepts.';
-      case DifficultyLevel.intermediate:
-        return 'Ask practical scenarios.';
-      case DifficultyLevel.advanced:
-        return 'Ask design, trade-offs, and edge cases.';
-    }
-  }
+  static String mapDifficultyForInterview(DifficultyLevel level) =>
+      InterviewPromptBuilder.mapDifficultyBehavior(level);
 
   static String mapInterviewTypeFocus(
     InterviewType type, {
     String? customLabel,
-  }) {
-    final labelLower = _cleanField(customLabel).toLowerCase();
-    if (labelLower.contains('behavioral') || labelLower.contains('behavioural')) {
-      return 'Behavioral STAR-style questions.';
-    }
-    switch (type) {
-      case InterviewType.technical:
-        return 'Concepts and problem-solving in the selected stack.';
-      case InterviewType.hr:
-        return 'Motivation, strengths, teamwork, and goals.';
-      case InterviewType.nonTechnical:
-        return 'Behavioral STAR-style questions.';
-      case InterviewType.internshipPlacement:
-        return 'Fundamentals, projects, and STAR behavior.';
-    }
-  }
+  }) =>
+      InterviewPromptBuilder.mapInterviewTypeBehavior(type);
 
-  static String mapDifficultyForEnglish(DifficultyLevel level) {
-    switch (level) {
-      case DifficultyLevel.beginner:
-        return 'Use simple words and short sentences.';
-      case DifficultyLevel.intermediate:
-        return 'Use natural everyday English.';
-      case DifficultyLevel.advanced:
-        return 'Use rich vocabulary and natural idioms.';
-    }
-  }
+  static String mapDifficultyForEnglish(DifficultyLevel level) =>
+      EnglishPromptBuilder.mapLevelBehavior(level);
 
-  static String mapPersonalityInstruction(AiPersonality personality) {
-    switch (personality) {
-      case AiPersonality.friendly:
-        return 'Be warm and encouraging.';
-      case AiPersonality.professional:
-        return 'Be polite and articulate.';
-      case AiPersonality.teacher:
-        return 'Be patient and clear like a coach.';
-      case AiPersonality.casual:
-        return 'Be relaxed like a close friend.';
-      case AiPersonality.motivational:
-        return 'Be upbeat and confidence-boosting.';
-    }
-  }
+  static String mapPersonalityInstruction(AiPersonality personality) =>
+      EnglishPromptBuilder.mapPersonalityBehavior(personality);
 
-  static String mapDialectInstruction(LanguageDialect dialect) {
-    switch (dialect) {
-      case LanguageDialect.english:
-        return 'Speak in standard English.';
-      case LanguageDialect.hinglish:
-        return 'Speak mostly English with light Hinglish only if natural.';
-      case LanguageDialect.gujaratiEnglish:
-        return 'Speak mostly English with simple phrasing.';
-    }
-  }
+  static String mapDialectInstruction(LanguageDialect dialect) =>
+      EnglishPromptBuilder.mapDialectLanguage(dialect);
 
-  static String mapCorrectionInstruction(CorrectionMode mode) {
-    switch (mode) {
-      case CorrectionMode.everyMistake:
-        return 'Fix any clear grammar slip briefly: Just a small tip, we say X instead of Y.';
-      case CorrectionMode.importantMistakes:
-        return 'Correct only mistakes that hurt meaning: Just a small tip, we say X instead of Y.';
-      case CorrectionMode.feedbackLater:
-        return 'Do not correct mistakes now; keep the chat flowing.';
-    }
-  }
+  static String mapCorrectionInstruction(CorrectionMode mode) =>
+      EnglishPromptBuilder.mapCorrectionBehavior(mode);
 
-  static String mapConversationStyleInstruction(ConversationStyle style) {
-    switch (style) {
-      case ConversationStyle.normal:
-        return 'Keep a natural daily chat.';
-      case ConversationStyle.askQuestions:
-        return 'Lead with engaging questions.';
-      case ConversationStyle.debate:
-        return 'Take a polite opposite view.';
-      case ConversationStyle.rolePlay:
-        return 'Stay in a realistic role-play.';
-      case ConversationStyle.storytelling:
-        return 'Build a shared story step by step.';
-      case ConversationStyle.situationBased:
-        return 'Practice a real-life situation step by step.';
-    }
-  }
+  static String mapConversationStyleInstruction(ConversationStyle style) =>
+      EnglishPromptBuilder.mapStyleBehavior(style);
 
-  static String mapResponseStyleInstruction(AiResponseStyle style) {
-    switch (style) {
-      case AiResponseStyle.shortSimple:
-        return 'Keep replies extra short and simple.';
-      case AiResponseStyle.natural:
-        return 'Keep replies natural and spoken.';
-      case AiResponseStyle.detailed:
-        return 'Give two crisp sentences before one question.';
-      case AiResponseStyle.professional:
-        return 'Use polite workplace phrasing.';
-    }
-  }
+  static String mapResponseStyleInstruction(AiResponseStyle style) =>
+      EnglishPromptBuilder.mapResponseStyleBehavior(style);
 
-  // --- Interview Stage Tracking (controlled in code) ---
+  // --- Interview Stage Tracking ---
 
-  /// Computes the current mock interview stage and 1-line turn directive
-  /// from [aiTurnCount] (how many AI turns already happened) and [totalTarget].
   static InterviewFlowState computeInterviewFlowState({
     required int aiTurnCount,
     int totalTarget = 8,
@@ -294,7 +171,7 @@ class PromptTemplates {
     List<String> technicalSkills = const [],
     List<String> softSkills = const [],
   }) {
-    final safeTarget = totalTarget.clamp(6, 8);
+    final safeTarget = totalTarget.clamp(6, 10);
     final nextNumber = math.min(safeTarget, aiTurnCount + 1);
 
     if (aiTurnCount <= 0) {
@@ -305,7 +182,7 @@ class PromptTemplates {
         focusTopic: 'Introduction',
         followUpIndex: 0,
         stageDirective:
-            'Stage 1/$safeTarget (Greeting): Greet briefly and ask the candidate to introduce themselves.',
+            'Stage 1/$safeTarget (Greeting): Greet briefly and ask a warm opening question.',
       );
     }
 
@@ -320,7 +197,7 @@ class PromptTemplates {
         focusTopic: warmupFocus,
         followUpIndex: 0,
         stageDirective:
-            'Stage $nextNumber/$safeTarget (Warm-up on $warmupFocus): React briefly to their intro, then ask 1 simple warm-up question.',
+            'Stage $nextNumber/$safeTarget (Background on $warmupFocus): React to their answer and ask about their relevant background.',
       );
     }
 
@@ -332,11 +209,10 @@ class PromptTemplates {
         focusTopic: 'Closing',
         followUpIndex: 0,
         stageDirective:
-            'Stage $safeTarget/$safeTarget (Closing): React briefly, then ask 1 polite closing question.',
+            'Stage $safeTarget/$safeTarget (Closing): Wrap up politely and invite any final thoughts.',
       );
     }
 
-    // Core topics pool ordered by interview type & selected skills
     final topics = <String>[];
     if (interviewType == InterviewType.hr ||
         interviewType == InterviewType.nonTechnical) {
@@ -349,44 +225,34 @@ class PromptTemplates {
     if (topics.isEmpty) {
       topics.addAll(switch (interviewType) {
         InterviewType.hr => const ['Motivation', 'Teamwork', 'Strengths'],
-        InterviewType.nonTechnical => const ['Problem Solving', 'Teamwork', 'Adaptability'],
-        InterviewType.internshipPlacement => const ['Projects', 'Fundamentals', 'Teamwork'],
-        InterviewType.technical => const ['Core Architecture', 'Debugging', 'System Trade-offs'],
+        InterviewType.nonTechnical =>
+          const ['Problem Solving', 'Teamwork', 'Adaptability'],
+        InterviewType.internshipPlacement =>
+          const ['Projects', 'Fundamentals', 'Teamwork'],
+        InterviewType.technical =>
+          const ['Core Architecture', 'Debugging', 'System Trade-offs'],
       });
     }
 
-    // Alternate core question and 1 follow-up per core topic
-    final coreStep = aiTurnCount - 2; // 0-based after warm-up
+    final coreStep = aiTurnCount - 2;
     final topicIndex = (coreStep ~/ 2) % topics.length;
     final topic = topics[topicIndex];
     final isFollowUp = coreStep.isOdd;
 
-    if (isFollowUp) {
-      return InterviewFlowState(
-        stage: InterviewStage.followUp,
-        currentQuestionNumber: nextNumber,
-        totalQuestions: safeTarget,
-        focusTopic: topic,
-        followUpIndex: 1,
-        stageDirective:
-            'Stage $nextNumber/$safeTarget (Follow-up on $topic): React briefly, then ask 1 deeper follow-up on their last answer.',
-      );
-    }
-
     return InterviewFlowState(
-      stage: InterviewStage.coreQuestion,
+      stage: isFollowUp ? InterviewStage.followUp : InterviewStage.coreQuestion,
       currentQuestionNumber: nextNumber,
       totalQuestions: safeTarget,
       focusTopic: topic,
-      followUpIndex: 0,
-      stageDirective:
-          'Stage $nextNumber/$safeTarget (Core topic: $topic): React briefly, then ask 1 new question about $topic.',
+      followUpIndex: isFollowUp ? 1 : 0,
+      stageDirective: isFollowUp
+          ? 'Stage $nextNumber/$safeTarget (Follow-up on $topic): Probe deeper based on their previous answer.'
+          : 'Stage $nextNumber/$safeTarget (Core topic: $topic): Ask 1 focused question about $topic.',
     );
   }
 
-  // --- System Prompt Builders (< 150 tokens base) ---
+  // --- System Prompt Builders ---
 
-  /// Builds the concise, placeholder-free Mock Interview system prompt.
   static String buildMockInterviewSystemPrompt({
     required String role,
     String? education,
@@ -401,78 +267,20 @@ class PromptTemplates {
     bool includeSmallModelExample = false,
     String? stageDirective,
   }) {
-    final cleanInterviewer = _cleanField(interviewerName).isNotEmpty
-        ? _cleanField(interviewerName)
-        : defaultInterviewerName;
-    final cleanRole = _cleanField(role).isNotEmpty
-        ? _cleanField(role)
-        : 'Software Engineer';
-    final company = resolveCompanyName(targetCompany);
-    final cleanCandidate = resolveCandidateName(candidateName);
-    final cleanEdu = _cleanField(education);
-    final hasValidEdu = cleanEdu.isNotEmpty &&
-        cleanEdu.toLowerCase() != 'not specified' &&
-        cleanEdu != '-';
-    final typeLabel = _cleanField(interviewTypeLabelOverride).isNotEmpty
-        ? _cleanField(interviewTypeLabelOverride)
-        : interviewType.label;
-
-    final cleanTech = technicalSkills
-        .map(_cleanField)
-        .where((s) => s.isNotEmpty)
-        .take(4)
-        .toList();
-    final cleanSoft = softSkills
-        .map(_cleanField)
-        .where((s) => s.isNotEmpty)
-        .take(3)
-        .toList();
-
-    final intro = StringBuffer(
-      'You are $cleanInterviewer at $company for ${difficulty.label} $typeLabel $cleanRole.',
+    final config = InterviewConfig(
+      candidateName: candidateName,
+      education: education,
+      interviewType: interviewType,
+      jobRole: role,
+      targetCompany: targetCompany,
+      technicalSkills: technicalSkills,
+      softSkills: softSkills,
+      difficulty: difficulty,
     );
-    if (cleanCandidate.isNotEmpty) {
-      intro.write(' Candidate: $cleanCandidate.');
-    }
-    if (hasValidEdu) {
-      intro.write(' Ed: $cleanEdu.');
-    }
-    if (cleanTech.isNotEmpty) {
-      intro.write(' Tech: ${cleanTech.join(", ")}.');
-    }
-    if (cleanSoft.isNotEmpty) {
-      intro.write(' Soft: ${cleanSoft.join(", ")}.');
-    }
-
-    final diffRule = mapDifficultyForInterview(difficulty);
-    final focusRule = mapInterviewTypeFocus(
-      interviewType,
-      customLabel: interviewTypeLabelOverride,
-    );
-
-    final buffer = StringBuffer()
-      ..writeln(intro.toString())
-      ..writeln('Rules:')
-      ..writeln('- Plain spoken English, max 2 short sentences: brief reaction, 1 question.')
-      ..writeln('- 1 question only; no scores or feedback now.')
-      ..writeln('- No emojis, markdown, brackets, or placeholders.')
-      ..writeln('- Never narrate actions or say "Okay, here we go".')
-      ..writeln('- Probe vague answers, else advance; no repeats.')
-      ..writeln('- $diffRule $focusRule');
-
-    final cleanStage = _cleanField(stageDirective);
-    if (cleanStage.isNotEmpty) {
-      buffer.writeln(cleanStage);
-    }
-
-    if (includeSmallModelExample) {
-      buffer.writeln(_smallModelInterviewExample);
-    }
-
-    return buffer.toString().trim();
+    final memory = InterviewMemory(config);
+    return const InterviewPromptBuilder().buildSystemPrompt(config, memory);
   }
 
-  /// Builds the concise, placeholder-free English Conversation system prompt.
   static String buildEnglishConversationSystemPrompt({
     required String topic,
     DifficultyLevel difficulty = DifficultyLevel.intermediate,
@@ -484,35 +292,20 @@ class PromptTemplates {
     String? candidateName,
     bool includeSmallModelExample = false,
   }) {
-    final cleanTopic = _cleanField(topic).isNotEmpty
-        ? _cleanField(topic)
-        : 'Daily Life';
-    final cleanCandidate = resolveCandidateName(candidateName);
-    final learnerNote = cleanCandidate.isNotEmpty ? ' Learner: $cleanCandidate.' : '';
-
-    final buffer = StringBuffer()
-      ..writeln(
-        'You are a ${personality.label} English partner.$learnerNote Topic: $cleanTopic (${difficulty.label}).',
-      )
-      ..writeln('Rules:')
-      ..writeln('- Plain spoken English: max 2 short sentences plus ONE simple question.')
-      ..writeln('- ${mapDifficultyForEnglish(difficulty)} ${mapPersonalityInstruction(personality)}')
-      ..writeln('- ${mapDialectInstruction(dialect)} ${mapConversationStyleInstruction(conversationStyle)}')
-      ..writeln('- ${mapResponseStyleInstruction(responseStyle)} ${mapCorrectionInstruction(correctionMode)}')
-      ..writeln('- No emojis, markdown, brackets, lists, placeholders, or parroting.');
-
-    if (includeSmallModelExample) {
-      buffer.writeln(_smallModelConversationExample);
-    }
-
-    return buffer.toString().trim();
+    final config = EnglishConfig(
+      learnerName: candidateName,
+      topic: topic,
+      personality: personality,
+      dialect: dialect,
+      correctionMode: correctionMode,
+      conversationStyle: conversationStyle,
+      responseStyle: responseStyle,
+      difficulty: difficulty,
+    );
+    final memory = EnglishMemory(config);
+    return const EnglishPromptBuilder().buildSystemPrompt(config, memory);
   }
 
-  // --- Dynamic Opening Turn Prompt (No Static Greetings) ---
-
-  /// Builds the internal user-role trigger sent to the AI provider to generate
-  /// the opening greeting and first question dynamically.
-  /// Never shown in the transcript.
   static String buildInitialUserTrigger({
     required PracticeModule module,
     String? role,
@@ -520,41 +313,31 @@ class PromptTemplates {
     String? targetCompany,
     String? candidateName,
   }) {
-    final cleanName = resolveCandidateName(candidateName);
     if (module == PracticeModule.mockInterview) {
-      final cleanRole = _cleanField(role);
-      final cleanCompany = _cleanField(targetCompany);
-      final contextParts = <String>[
-        if (cleanRole.isNotEmpty) 'for the $cleanRole role',
-        if (cleanCompany.isNotEmpty) 'at $cleanCompany',
-        if (cleanName.isNotEmpty) 'with candidate $cleanName',
-      ];
-      final contextSuffix =
-          contextParts.isEmpty ? '' : ' ${contextParts.join(' ')}';
-      return 'Begin the interview$contextSuffix now. Give a brief natural greeting and ask your first opening question in 1-2 sentences.';
+      final cfg = InterviewConfig(
+        candidateName: candidateName,
+        jobRole: role,
+        targetCompany: targetCompany,
+      );
+      return const InterviewPromptBuilder().buildOpeningTrigger(cfg);
     }
-
-    final cleanTopic = _cleanField(topic).isNotEmpty
-        ? _cleanField(topic)
-        : 'Daily Life';
-    final namePart = cleanName.isNotEmpty ? ' with $cleanName' : '';
-    return 'Start the English conversation$namePart about $cleanTopic now. Greet warmly in 1 short sentence and ask 1 natural opening question.';
+    final cfg = EnglishConfig(
+      learnerName: candidateName,
+      topic: topic,
+    );
+    return const EnglishPromptBuilder().buildOpeningTrigger(cfg);
   }
 
   // --- Rolling Window & Rule-Based History Summarizer ---
 
-  /// Builds the minimal message list for an AI turn:
-  /// optional 1-2 line local summary of older turns + last [recentLimit] turns + [currentUserInput].
   static List<Map<String, String>> buildConversationMessages({
     required List<TranscriptMessage> transcriptHistory,
     required String currentUserInput,
     int recentLimit = recentHistoryMessageLimit,
   }) {
-    final cleanedHistory = transcriptHistory
-        .where((m) => m.text.trim().isNotEmpty)
-        .toList();
+    final cleanedHistory =
+        transcriptHistory.where((m) => m.text.trim().isNotEmpty).toList();
 
-    // Avoid duplicating currentUserInput if caller already appended it
     final historyWithoutCurrent = (cleanedHistory.isNotEmpty &&
             !cleanedHistory.last.isAi &&
             cleanedHistory.last.text.trim() == currentUserInput.trim())
@@ -563,26 +346,22 @@ class PromptTemplates {
 
     final messages = <Map<String, String>>[];
 
-    if (historyWithoutCurrent.length > recentLimit) {
-      final splitAt = historyWithoutCurrent.length - recentLimit;
-      final older = historyWithoutCurrent.sublist(0, splitAt);
+    final sliceStart = historyWithoutCurrent.length > recentLimit
+        ? historyWithoutCurrent.length - recentLimit
+        : 0;
+    if (sliceStart > 0) {
+      final older = historyWithoutCurrent.sublist(0, sliceStart);
       final summary = summarizeOlderTurnsLocally(older);
       if (summary.isNotEmpty) {
         messages.add({'role': 'system', 'content': summary});
       }
-      for (final item in historyWithoutCurrent.sublist(splitAt)) {
-        messages.add({
-          'role': item.isAi ? 'assistant' : 'user',
-          'content': _cleanField(item.text),
-        });
-      }
-    } else {
-      for (final item in historyWithoutCurrent) {
-        messages.add({
-          'role': item.isAi ? 'assistant' : 'user',
-          'content': _cleanField(item.text),
-        });
-      }
+    }
+
+    for (final item in historyWithoutCurrent.sublist(sliceStart)) {
+      messages.add({
+        'role': item.isAi ? 'assistant' : 'user',
+        'content': _cleanField(item.text),
+      });
     }
 
     messages.add({
@@ -593,8 +372,6 @@ class PromptTemplates {
     return messages;
   }
 
-  /// Deterministically summarizes older conversation turns into 1-2 short lines
-  /// without making any AI call.
   static String summarizeOlderTurnsLocally(List<TranscriptMessage> olderTurns) {
     if (olderTurns.isEmpty) return '';
 
@@ -678,7 +455,6 @@ class PromptTemplates {
         norm.contains("didn't catch that");
   }
 
-  /// Simplifies [lastAiMessage] locally without calling the AI.
   static String buildSimplifiedRepeatReply(
     String lastAiMessage, {
     required String userInput,
@@ -686,21 +462,24 @@ class PromptTemplates {
     final lowerUser = userInput.toLowerCase();
     final didNotUnderstand = lowerUser.contains('understand');
 
-    // Extract the question sentence from the last AI reply
     final cleanLast = _cleanField(lastAiMessage);
     final qMatches = RegExp(r'[^.?!]*\?').allMatches(cleanLast).toList();
-    var coreQuestion = qMatches.isNotEmpty
-        ? qMatches.last.group(0)!.trim()
-        : cleanLast;
+    var coreQuestion =
+        qMatches.isNotEmpty ? qMatches.last.group(0)!.trim() : cleanLast;
 
-    // Simplify overly formal phrasings for clarity
     coreQuestion = coreQuestion
         .replaceFirst(
-          RegExp(r'^(?:could|would) you (?:please )?(?:tell me|explain|describe)\s+', caseSensitive: false),
+          RegExp(
+            r'^(?:could|would) you (?:please )?(?:tell me|explain|describe)\s+',
+            caseSensitive: false,
+          ),
           'Please explain ',
         )
         .replaceFirst(
-          RegExp(r'^(?:can|could|would) you (?:please )?walk me through\s+', caseSensitive: false),
+          RegExp(
+            r'^(?:can|could|would) you (?:please )?walk me through\s+',
+            caseSensitive: false,
+          ),
           'Please explain ',
         )
         .replaceFirst(
@@ -713,19 +492,15 @@ class PromptTemplates {
       return 'Sure. Please share your answer whenever you are ready.';
     }
 
-    // Capitalize first letter
     coreQuestion = coreQuestion[0].toUpperCase() + coreQuestion.substring(1);
 
-    final prefix = didNotUnderstand
-        ? 'Let me ask simply.'
-        : 'Sure, here it is again.';
+    final prefix =
+        didNotUnderstand ? 'Let me ask simply.' : 'Sure, here it is again.';
     return '$prefix $coreQuestion';
   }
 
-  // --- End-of-Session Evaluation Prompt (Single Strict JSON Call) ---
+  // --- End-of-Session Evaluation Prompt ---
 
-  /// Builds system + user prompts for the single end-of-session JSON evaluation call,
-  /// feeding code-computed speaking metrics and a compact transcript.
   static ({String systemPrompt, String userPrompt}) buildEvaluationPrompts({
     required PracticeModule module,
     required List<TranscriptMessage> transcriptHistory,
@@ -737,73 +512,31 @@ class PromptTemplates {
     List<String> softSkills = const [],
     String? targetCompany,
   }) {
-    final isInterview = module == PracticeModule.mockInterview;
-    final modeTitle = isInterview ? 'mock interview' : 'English conversation';
-
-    final systemPrompt = '''
-Evaluate this $modeTitle strictly from the transcript and metrics below.
-Return ONLY valid JSON with no markdown or prose:
-{
-  "overall_score": <0-100>,
-  "overall_grade": "<short grade>",
-  "summary": "<1-2 concise sentences>",
-  "communication": <0-100>,
-  "fluency": <0-100>,
-  "grammar": <0-100>,
-  "confidence": <0-100>,
-  "technical_relevance": <0-100>,
-  "strengths": ["<s1>", "<s2>", "<s3>"],
-  "improvements": ["<i1>", "<i2>", "<i3>"],
-  "improved_sample_answer": "<1 concise upgraded version of the candidate's weakest answer>",
-  "next_steps": ["<step 1>", "<step 2>"]
-}''';
-
-    final details = StringBuffer()
-      ..writeln('Mode: ${module.title} | Level: ${difficulty.label}');
-    if (isInterview) {
-      final cleanRole = _cleanField(role);
-      if (cleanRole.isNotEmpty) details.writeln('Role: $cleanRole');
-      final cleanCo = _cleanField(targetCompany);
-      if (cleanCo.isNotEmpty) details.writeln('Company: $cleanCo');
-      if (technicalSkills.isNotEmpty) {
-        details.writeln('Tech: ${technicalSkills.map(_cleanField).join(", ")}');
-      }
-      if (softSkills.isNotEmpty) {
-        details.writeln('Soft: ${softSkills.map(_cleanField).join(", ")}');
-      }
-    } else {
-      final cleanTopic = _cleanField(topic);
-      if (cleanTopic.isNotEmpty) details.writeln('Topic: $cleanTopic');
+    if (module == PracticeModule.mockInterview) {
+      final cfg = InterviewConfig(
+        jobRole: role,
+        targetCompany: targetCompany,
+        difficulty: difficulty,
+        technicalSkills: technicalSkills,
+        softSkills: softSkills,
+      );
+      final mem = InterviewMemory(cfg)..loadFromTranscript(transcriptHistory);
+      return const InterviewPromptBuilder().buildFeedbackReportPrompts(
+        config: cfg,
+        memory: mem,
+        transcriptHistory: transcriptHistory,
+        metrics: metrics,
+      );
     }
 
-    details.writeln(
-      'Code Metrics: wpm=${metrics.wordsPerMinute.round()}, '
-      'fillers=${metrics.fillerCount}, '
-      'answers=${metrics.answerCount}, '
-      'avg_words=${metrics.avgAnswerWords.round()}, '
-      'min_words=${metrics.minAnswerWords}, '
-      'max_words=${metrics.maxAnswerWords}',
+    final cfg = EnglishConfig(
+      topic: topic,
+      difficulty: difficulty,
     );
-    if (metrics.weakestAnswer.isNotEmpty) {
-      details.writeln('Weakest Answer: "${_cleanField(metrics.weakestAnswer)}"');
-    }
-
-    // Compact transcript (cap each turn cleanly so small context windows never overflow)
-    final compactLines = <String>[];
-    int qIdx = 1;
-    int aIdx = 1;
-    for (final m in transcriptHistory) {
-      final clean = _cleanField(m.text);
-      if (clean.isEmpty) continue;
-      final prefix = m.isAi ? 'Q${qIdx++}' : 'A${aIdx++}';
-      compactLines.add('$prefix: ${_truncateWords(clean, 55)}');
-    }
-
-    final userPrompt = '''
-$details
-Transcript:
-${compactLines.join('\n')}''';
-
-    return (systemPrompt: systemPrompt.trim(), userPrompt: userPrompt.trim());
+    return const EnglishPromptBuilder().buildFeedbackReportPrompts(
+      config: cfg,
+      transcriptHistory: transcriptHistory,
+      metrics: metrics,
+    );
   }
 }

@@ -5,6 +5,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../ai/ai_client.dart';
+import '../../../ai/agents/english_partner_agent.dart';
+import '../../../ai/agents/interview_agent.dart';
+import '../../../ai/conversation_agent.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_spacing.dart';
@@ -91,6 +95,51 @@ class InterviewSessionController extends GetxController {
 
   AiService? get ai => Get.isRegistered<AiService>() ? AiService.to : null;
   final RxBool isAiGenerating = false.obs;
+
+  ConversationAgent? _agent;
+  int _turnEpoch = 0;
+
+  bool get _useCustomAiServiceOverride =>
+      ai != null && ai!.runtimeType != AiService;
+
+  ConversationAgent? _ensureAgent({
+    SessionController? sessionCtrl,
+    String? candidateName,
+  }) {
+    final aiService = ai;
+    if (aiService == null || _useCustomAiServiceOverride) return null;
+
+    final session = sessionCtrl ??
+        (Get.isRegistered<SessionController>()
+            ? Get.find<SessionController>()
+            : null);
+    final targetModule =
+        session?.selectedModule.value ?? PracticeModule.mockInterview;
+
+    if (_agent != null && _agent!.module != targetModule) {
+      unawaited(_agent!.close());
+      _agent = null;
+    }
+
+    if (_agent == null) {
+      _agent = aiService.createConversationAgent(
+        sessionController: session,
+        candidateName: candidateName,
+        totalTargetTurns: totalQuestions.value,
+        sessionCacheKey: activeSessionId.isNotEmpty ? activeSessionId : null,
+      );
+      if (transcriptMessages.isNotEmpty) {
+        _agent!.loadTranscript(transcriptMessages.toList());
+      }
+    }
+    return _agent;
+  }
+
+  void _cancelActiveAiTurn() {
+    _turnEpoch++;
+    _agent?.cancelActiveRequest();
+    isAiGenerating.value = false;
+  }
 
   @override
   void onInit() {
@@ -195,6 +244,8 @@ class InterviewSessionController extends GetxController {
     });
 
     // Cancel any active listening session cleanly before activating the new mode
+    _cancelActiveAiTurn();
+    stopSpeech();
     if (isListening.value || (stt?.sttState.value.isRecording ?? false)) {
       _micSessionGeneration++;
       _cancelPendingMicStart = true;
@@ -339,6 +390,12 @@ class InterviewSessionController extends GetxController {
 
   Future<void> initNewSession() async {
     _sessionInitGeneration++;
+    _cancelActiveAiTurn();
+    stopSpeech();
+    if (_agent != null) {
+      unawaited(_agent!.close());
+      _agent = null;
+    }
     activeSessionId = 'chat_${DateTime.now().millisecondsSinceEpoch}';
     final sessionCtrl = Get.isRegistered<SessionController>()
         ? Get.find<SessionController>()
@@ -354,10 +411,235 @@ class InterviewSessionController extends GetxController {
     questionNumber.value = 1;
     transcriptMessages.clear();
     currentQuestionText.value = '';
+    currentQuestionUtteranceId.value = null;
     questionErrorMessage.value = '';
     startSession();
 
     await _generateInitialQuestion();
+  }
+
+  void _upsertStreamingAiMessage({
+    required String aiMsgId,
+    required String text,
+    required String timestamp,
+  }) {
+    final msg = TranscriptMessage(
+      id: aiMsgId,
+      isAi: true,
+      senderName: 'DuTalk AI',
+      text: text,
+      timestamp: timestamp,
+    );
+    final idx = transcriptMessages.indexWhere((m) => m.id == aiMsgId);
+    if (idx != -1) {
+      transcriptMessages[idx] = msg;
+    } else {
+      transcriptMessages.add(msg);
+    }
+    currentQuestionText.value = text;
+    currentQuestionUtteranceId.value = aiMsgId;
+  }
+
+  Future<void> _streamAiTurn({
+    required Stream<String> stream,
+    required String aiMsgId,
+    required int turnEpoch,
+    required Future<String> Function(String rawReply) onPlaceholderRetry,
+    required bool isInitialTurn,
+    String? failedUserInput,
+  }) async {
+    final msgTimestamp = DateTimeUtils.formatTime(DateTime.now());
+    final tts = Get.isRegistered<TtsService>() ? TtsService.to : null;
+    final streamSanitizer = StreamingTextSanitizer();
+    var visibleText = '';
+    var hasStartedTtsQueue = false;
+    var hasQueuedAnySentence = false;
+
+    try {
+      await for (final chunk in stream) {
+        if (turnEpoch != _turnEpoch ||
+            isClosed ||
+            isEndingSession.value ||
+            sessionEndTime.value != null) {
+          if (visibleText.isNotEmpty) {
+            _agent?.commitAssistantReply(
+              visibleText,
+              interrupted: true,
+              messageId: aiMsgId,
+              timestamp: msgTimestamp,
+            );
+          } else {
+            transcriptMessages.removeWhere((m) => m.id == aiMsgId);
+          }
+          return;
+        }
+
+        final completedSentences = streamSanitizer.addChunk(chunk);
+        final liveText = streamSanitizer.currentLiveDisplayText;
+
+        if (liveText.isNotEmpty) {
+          visibleText = liveText;
+          _upsertStreamingAiMessage(
+            aiMsgId: aiMsgId,
+            text: liveText,
+            timestamp: msgTimestamp,
+          );
+          if (tts != null) {
+            if (!hasStartedTtsQueue) {
+              hasStartedTtsQueue = true;
+              await tts.beginTurnSpeech(
+                utteranceId: aiMsgId,
+                displayText: liveText,
+              );
+              if (turnEpoch != _turnEpoch || isClosed) return;
+            } else {
+              tts.updateTurnDisplayText(liveText, utteranceId: aiMsgId);
+            }
+          }
+        }
+
+        if (tts != null && completedSentences.isNotEmpty) {
+          if (!hasStartedTtsQueue) {
+            hasStartedTtsQueue = true;
+            await tts.beginTurnSpeech(
+              utteranceId: aiMsgId,
+              displayText: visibleText,
+            );
+            if (turnEpoch != _turnEpoch || isClosed) return;
+          }
+          for (final sentence in completedSentences) {
+            hasQueuedAnySentence = true;
+            unawaited(tts.enqueueSentence(sentence, utteranceId: aiMsgId));
+          }
+        }
+      }
+
+      if (turnEpoch != _turnEpoch ||
+          isClosed ||
+          isEndingSession.value ||
+          sessionEndTime.value != null) {
+        if (visibleText.isNotEmpty) {
+          _agent?.commitAssistantReply(
+            visibleText,
+            interrupted: true,
+            messageId: aiMsgId,
+            timestamp: msgTimestamp,
+          );
+        }
+        return;
+      }
+
+      final finished = streamSanitizer.finish();
+      var finalReply = finished.fullSanitizedText.trim();
+      var usedPlaceholderRetry = false;
+
+      if (TextSanitizer.hasPlaceholderPattern(streamSanitizer.rawText)) {
+        try {
+          final retried = await onPlaceholderRetry(streamSanitizer.rawText);
+          if (turnEpoch != _turnEpoch || isClosed) return;
+          final sanitizedRetry = TextSanitizer.sanitize(retried).trim();
+          if (sanitizedRetry.isNotEmpty) {
+            finalReply = sanitizedRetry;
+            usedPlaceholderRetry = true;
+          }
+        } catch (e) {
+          debugPrint('[InterviewSessionController] Placeholder retry note: $e');
+        }
+      }
+
+      if (finalReply.isEmpty) {
+        throw AiException(
+          isInitialTurn
+              ? 'AI returned an empty opening question. Please retry.'
+              : 'AI returned empty response.',
+        );
+      }
+
+      _upsertStreamingAiMessage(
+        aiMsgId: aiMsgId,
+        text: finalReply,
+        timestamp: msgTimestamp,
+      );
+      if (!isInitialTurn) {
+        questionNumber.value = math.min(
+          totalQuestions.value,
+          questionNumber.value + 1,
+        );
+      }
+      isAiGenerating.value = false;
+
+      _agent?.commitAssistantReply(
+        finalReply,
+        interrupted: false,
+        messageId: aiMsgId,
+        timestamp: msgTimestamp,
+      );
+
+      if (tts != null) {
+        if (usedPlaceholderRetry || !hasStartedTtsQueue) {
+          playAiResponse(
+            finalReply,
+            utteranceId: aiMsgId,
+            notifyOnComplete: true,
+          );
+        } else {
+          tts.updateTurnDisplayText(finalReply, utteranceId: aiMsgId);
+          for (final sentence in finished.finalSentences) {
+            hasQueuedAnySentence = true;
+            unawaited(tts.enqueueSentence(sentence, utteranceId: aiMsgId));
+          }
+          if (!hasQueuedAnySentence) {
+            unawaited(tts.enqueueSentence(finalReply, utteranceId: aiMsgId));
+          }
+          tts.endTurnSpeech();
+        }
+      }
+    } catch (e) {
+      if (e is AiClientException && e.isCancelled) {
+        if (visibleText.isNotEmpty) {
+          _agent?.commitAssistantReply(
+            visibleText,
+            interrupted: true,
+            messageId: aiMsgId,
+            timestamp: msgTimestamp,
+          );
+        } else {
+          transcriptMessages.removeWhere((m) => m.id == aiMsgId);
+        }
+        return;
+      }
+      if (turnEpoch != _turnEpoch || isClosed) {
+        return;
+      }
+
+      debugPrint('[InterviewSessionController] Error generating AI turn: $e');
+      if (hasStartedTtsQueue) {
+        await tts?.stop();
+      }
+      if (visibleText.isEmpty) {
+        transcriptMessages.removeWhere((m) => m.id == aiMsgId);
+        currentQuestionText.value = '';
+      }
+      if (failedUserInput != null) {
+        _lastFailedUserMessage = failedUserInput;
+        _lastSubmittedNormalizedText = null;
+        _lastSubmittedAt = null;
+      }
+      final errorText = e is AiException
+          ? e.message
+          : (e is AiClientException
+              ? e.message
+              : e.toString().replaceFirst('Exception: ', '').trim());
+      questionErrorMessage.value = errorText.isNotEmpty
+          ? errorText
+          : (isInitialTurn
+              ? 'Failed to generate opening question. Please retry.'
+              : 'Failed to generate AI response. Please retry.');
+    } finally {
+      if (turnEpoch == _turnEpoch) {
+        isAiGenerating.value = false;
+      }
+    }
   }
 
   Future<void> _generateInitialQuestion() async {
@@ -380,6 +662,7 @@ class InterviewSessionController extends GetxController {
     currentQuestionText.value = '';
 
     final aiMsgId = 'ai_${DateTime.now().millisecondsSinceEpoch}';
+    final turnEpoch = ++_turnEpoch;
 
     try {
       final aiService = ai;
@@ -393,60 +676,47 @@ class InterviewSessionController extends GetxController {
         );
       }
 
-      // Collect the full AI response before updating UI or starting TTS
-      final streamSanitizer = StreamingTextSanitizer();
-      await for (final chunk in aiService.streamInitialQuestion(
-        sessionController: sessionCtrl,
+      final agent = _ensureAgent(
+        sessionCtrl: sessionCtrl,
         candidateName: candidateName,
-        totalTarget: totalQuestions.value,
-      )) {
-        if (isClosed || isEndingSession.value || sessionEndTime.value != null) {
-          return;
-        }
-        streamSanitizer.addChunk(chunk);
-      }
+      );
 
-      if (isClosed || isEndingSession.value || sessionEndTime.value != null) {
-        return;
-      }
+      final Stream<String> stream = agent != null
+          ? agent.open()
+          : aiService.streamInitialQuestion(
+              sessionController: sessionCtrl,
+              candidateName: candidateName,
+              totalTarget: totalQuestions.value,
+            );
 
-      final finished = streamSanitizer.finish();
-      final finalReply = finished.fullSanitizedText.trim();
-
-      if (finalReply.isEmpty) {
-        throw const AiException(
-          'AI returned an empty opening question. Please retry.',
-        );
-      }
-
-      if (!transcriptMessages.any((m) => m.id == aiMsgId)) {
-        transcriptMessages.add(
-          TranscriptMessage(
-            id: aiMsgId,
-            isAi: true,
-            senderName: 'DuTalk AI',
-            text: finalReply,
-            timestamp: DateTimeUtils.formatTime(DateTime.now()),
-          ),
-        );
-      }
-      currentQuestionText.value = finalReply;
-      isAiGenerating.value = false;
-
-      playAiResponse(
-        finalReply,
-        utteranceId: aiMsgId,
-        notifyOnComplete: true,
+      await _streamAiTurn(
+        stream: stream,
+        aiMsgId: aiMsgId,
+        turnEpoch: turnEpoch,
+        isInitialTurn: true,
+        onPlaceholderRetry: (raw) async {
+          if (agent != null) {
+            return agent.retryWithoutPlaceholders(
+              rawReply: raw,
+              userInput: 'Begin the session.',
+            );
+          }
+          return raw;
+        },
       );
     } catch (e) {
-      debugPrint('[InterviewSessionController] Error generating initial question: $e');
+      if (turnEpoch != _turnEpoch || isClosed) return;
+      debugPrint(
+        '[InterviewSessionController] Error generating initial question: $e',
+      );
       final errorText = e is AiException
           ? e.message
-          : e.toString().replaceFirst('Exception: ', '').trim();
+          : (e is AiClientException
+              ? e.message
+              : e.toString().replaceFirst('Exception: ', '').trim());
       questionErrorMessage.value = errorText.isNotEmpty
           ? errorText
           : 'Failed to generate opening question. Please retry.';
-    } finally {
       isAiGenerating.value = false;
     }
   }
@@ -993,6 +1263,12 @@ class InterviewSessionController extends GetxController {
         );
         transcriptMessages.add(repeatMsg);
         currentQuestionText.value = simplified;
+        _agent?.commitAssistantReply(
+          simplified,
+          interrupted: false,
+          messageId: repeatMsg.id,
+          timestamp: repeatMsg.timestamp,
+        );
         playAiResponse(
           simplified,
           utteranceId: repeatMsg.id,
@@ -1002,6 +1278,7 @@ class InterviewSessionController extends GetxController {
       }
     }
 
+    _cancelActiveAiTurn();
     isAiGenerating.value = true;
     questionErrorMessage.value = '';
     currentQuestionText.value = '';
@@ -1011,6 +1288,7 @@ class InterviewSessionController extends GetxController {
       transcriptMessages.length - 1,
     );
     final aiMsgId = 'ai_${DateTime.now().millisecondsSinceEpoch}';
+    final turnEpoch = ++_turnEpoch;
 
     try {
       final aiService = ai;
@@ -1023,89 +1301,65 @@ class InterviewSessionController extends GetxController {
       final sessionCtrl = Get.isRegistered<SessionController>()
           ? Get.find<SessionController>()
           : null;
+      final candidateName = Get.isRegistered<ProfileController>()
+          ? Get.find<ProfileController>().fullName
+          : null;
 
-      // Collect the complete AI response before displaying in UI or starting TTS
-      final streamSanitizer = StreamingTextSanitizer();
-      await for (final chunk in aiService.streamSessionReply(
-        userInput: sanitizedInput,
-        transcriptHistory: historyBeforeTurn,
-        sessionController: sessionCtrl,
-        totalTarget: totalQuestions.value,
-      )) {
-        if (isClosed || isEndingSession.value || sessionEndTime.value != null) {
-          return;
-        }
-        streamSanitizer.addChunk(chunk);
-      }
+      final agent = _ensureAgent(
+        sessionCtrl: sessionCtrl,
+        candidateName: candidateName,
+      );
 
-      if (isClosed || isEndingSession.value || sessionEndTime.value != null) {
-        return;
-      }
+      final Stream<String> stream = agent != null
+          ? agent.reply(
+              sanitizedInput,
+              messageId: userMessage.id,
+              timestamp: userMessage.timestamp,
+            )
+          : aiService.streamSessionReply(
+              userInput: sanitizedInput,
+              transcriptHistory: historyBeforeTurn,
+              sessionController: sessionCtrl,
+              totalTarget: totalQuestions.value,
+            );
 
-      final finished = streamSanitizer.finish();
-      var finalReply = finished.fullSanitizedText.trim();
-
-      // Single silent retry if raw streamed output contained unresolved placeholders
-      if (TextSanitizer.hasPlaceholderPattern(streamSanitizer.rawText)) {
-        try {
-          final retried = await aiService.retryReplyWithoutPlaceholders(
-            rawReply: streamSanitizer.rawText,
+      await _streamAiTurn(
+        stream: stream,
+        aiMsgId: aiMsgId,
+        turnEpoch: turnEpoch,
+        isInitialTurn: false,
+        failedUserInput: sanitizedInput,
+        onPlaceholderRetry: (raw) async {
+          if (agent != null) {
+            return agent.retryWithoutPlaceholders(
+              rawReply: raw,
+              userInput: sanitizedInput,
+            );
+          }
+          return aiService.retryReplyWithoutPlaceholders(
+            rawReply: raw,
             userInput: sanitizedInput,
             transcriptHistory: historyBeforeTurn,
             sessionController: sessionCtrl,
             totalTarget: totalQuestions.value,
           );
-          final sanitizedRetry = TextSanitizer.sanitize(retried).trim();
-          if (sanitizedRetry.isNotEmpty) {
-            finalReply = sanitizedRetry;
-          }
-        } catch (e) {
-          debugPrint('[InterviewSessionController] Placeholder retry note: $e');
-        }
-      }
-
-      if (finalReply.isEmpty) {
-        throw Exception('AI returned empty response.');
-      }
-
-      if (!transcriptMessages.any((m) => m.id == aiMsgId)) {
-        transcriptMessages.add(
-          TranscriptMessage(
-            id: aiMsgId,
-            isAi: true,
-            senderName: 'DuTalk AI',
-            text: finalReply,
-            timestamp: DateTimeUtils.formatTime(DateTime.now()),
-          ),
-        );
-      }
-      currentQuestionText.value = finalReply;
-      questionNumber.value = math.min(
-        totalQuestions.value,
-        questionNumber.value + 1,
-      );
-      isAiGenerating.value = false;
-
-      // Start TTS playback only after the full AI response is generated and displayed
-      playAiResponse(
-        finalReply,
-        utteranceId: aiMsgId,
-        notifyOnComplete: true,
+        },
       );
     } catch (e) {
-      debugPrint('[InterviewSessionController] Error generating AI question: $e');
+      if (turnEpoch != _turnEpoch || isClosed) return;
+      debugPrint('[InterviewSessionController] Error generating AI turn: $e');
       isAiGenerating.value = false;
       _lastFailedUserMessage = sanitizedInput;
       _lastSubmittedNormalizedText = null;
       _lastSubmittedAt = null;
       final errorText = e is AiException
           ? e.message
-          : e.toString().replaceFirst('Exception: ', '').trim();
+          : (e is AiClientException
+              ? e.message
+              : e.toString().replaceFirst('Exception: ', '').trim());
       questionErrorMessage.value = errorText.isNotEmpty
           ? errorText
           : 'Failed to generate AI response. Please retry.';
-    } finally {
-      isAiGenerating.value = false;
     }
   }
 
@@ -1149,6 +1403,11 @@ class InterviewSessionController extends GetxController {
     if (isEndingSession.value) return;
     _micSessionGeneration++;
     _cancelPendingMicStart = true;
+    _cancelActiveAiTurn();
+    if (_agent != null) {
+      unawaited(_agent!.close());
+      _agent = null;
+    }
     stopSpeech();
     unawaited(stt?.cancelRecording() ?? Future<void>.value());
     stt?.cancelActiveTranscription();
@@ -1191,6 +1450,7 @@ class InterviewSessionController extends GetxController {
     isEndingSession.value = true;
     _micSessionGeneration++;
     _cancelPendingMicStart = true;
+    _cancelActiveAiTurn();
 
     stopSpeech();
     unawaited(stt?.cancelRecording() ?? Future<void>.value());
@@ -1205,7 +1465,7 @@ class InterviewSessionController extends GetxController {
     final progressController = AppProgressDialogController(
       title: 'Analyzing your session...',
       message: 'Extracting conversation transcript and language patterns...',
-      progress: 0.20,
+      progress: 0.25,
       currentStageIndex: 0,
       stages: const [
         'Analyzing session',
@@ -1214,7 +1474,6 @@ class InterviewSessionController extends GetxController {
       ],
     );
 
-    // Show the animated progress dialog between Chat and Feedback screens
     if (Get.overlayContext != null || Get.context != null) {
       Get.dialog(
         AppProgressDialog(controller: progressController),
@@ -1223,17 +1482,6 @@ class InterviewSessionController extends GetxController {
     }
 
     try {
-      final isTest =
-          !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
-      final stepDelay = isTest
-          ? Duration.zero
-          : const Duration(milliseconds: 400);
-
-      if (stepDelay > Duration.zero) {
-        await Future.delayed(stepDelay);
-      }
-
-      // Stage 2: AI Feedback Generation
       progressController.updateStage(
         title: 'Generating AI Feedback...',
         message: 'Evaluating answer quality, fluency, and technical depth...',
@@ -1260,30 +1508,56 @@ class InterviewSessionController extends GetxController {
       SessionEvaluationResult? evaluation;
       if (ai != null && ai!.isConfigured) {
         try {
-          evaluation = await ai!.generateSessionEvaluation(
-            transcriptHistory: transcriptMessages,
-            module: module,
-            role: sessionCtrl?.targetJobRole.value,
-            topic: sessionCtrl?.selectedTopic.value,
-            difficulty: isEnglish
-                ? (sessionCtrl?.englishDifficulty.value ??
-                DifficultyLevel.intermediate)
-                : (sessionCtrl?.mockDifficulty.value ??
-                DifficultyLevel.intermediate),
-            interviewType: sessionCtrl?.selectedInterviewType.value,
-            technicalSkills:
-            sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
-            softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
-            targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
-            education: sessionCtrl?.selectedEducation.value,
-            sessionDuration: elapsedDuration.value,
-          );
+          if (_agent != null && !_useCustomAiServiceOverride) {
+            if (_agent is InterviewAgent) {
+              evaluation = await (_agent as InterviewAgent)
+                  .generateFeedbackReport(
+                sessionDuration: elapsedDuration.value,
+                transcriptOverride: transcriptMessages.toList(),
+              );
+            } else if (_agent is EnglishPartnerAgent) {
+              evaluation = await (_agent as EnglishPartnerAgent)
+                  .generateFeedbackReport(
+                sessionDuration: elapsedDuration.value,
+                transcriptOverride: transcriptMessages.toList(),
+              );
+            } else {
+              evaluation = await _agent!.generateFeedbackReport(
+                sessionDuration: elapsedDuration.value,
+              );
+            }
+          } else {
+            evaluation = await ai!.generateSessionEvaluation(
+              transcriptHistory: transcriptMessages,
+              module: module,
+              role: sessionCtrl?.targetJobRole.value,
+              topic: sessionCtrl?.selectedTopic.value,
+              difficulty: isEnglish
+                  ? (sessionCtrl?.englishDifficulty.value ??
+                      DifficultyLevel.intermediate)
+                  : (sessionCtrl?.mockDifficulty.value ??
+                      DifficultyLevel.intermediate),
+              interviewType: sessionCtrl?.selectedInterviewType.value,
+              technicalSkills:
+                  sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+              softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
+              targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
+              education: sessionCtrl?.selectedEducation.value,
+              sessionDuration: elapsedDuration.value,
+            );
+          }
         } catch (e) {
           debugPrint('[InterviewSessionController] AI evaluation error: $e');
         }
       }
 
-      // Fallback evaluation if AI generation was unavailable or threw
+      // Reset agent memory once session report has been generated
+      if (_agent != null) {
+        unawaited(_agent!.close());
+        _agent = null;
+      }
+
+      // Deterministic local NLP fallback only if AI evaluation was unavailable or failed
       evaluation ??= TranscriptEvaluator.evaluate(
         transcriptHistory: transcriptMessages,
         module: module,
@@ -1291,22 +1565,17 @@ class InterviewSessionController extends GetxController {
         topic: sessionCtrl?.selectedTopic.value,
         difficulty: isEnglish
             ? (sessionCtrl?.englishDifficulty.value ??
-            DifficultyLevel.intermediate)
+                DifficultyLevel.intermediate)
             : (sessionCtrl?.mockDifficulty.value ??
-            DifficultyLevel.intermediate),
+                DifficultyLevel.intermediate),
         interviewType: sessionCtrl?.selectedInterviewType.value,
         technicalSkills:
-        sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
+            sessionCtrl?.selectedTechnicalSkills.toList() ?? const [],
         softSkills: sessionCtrl?.selectedSoftSkills.toList() ?? const [],
         targetCompany: sessionCtrl?.targetCompanyController.text.trim(),
         education: sessionCtrl?.selectedEducation.value,
       );
 
-      if (stepDelay > Duration.zero) {
-        await Future.delayed(stepDelay);
-      }
-
-      // Stage 3: Saving session & database persistence
       progressController.updateStage(
         title: 'Saving session data...',
         message: 'Writing session metrics, scores, and history to database...',
@@ -1342,20 +1611,13 @@ class InterviewSessionController extends GetxController {
         ProgressController.to.onSessionCompleted(sessionItem);
       }
 
-      // Keep dialog visible until database saving is fully completed
       await _persistCompleteSession(sessionItem, evaluation);
 
-      // Finalize progress
       progressController.complete(
         title: 'Feedback Ready!',
         message: 'Opening your detailed review...',
       );
 
-      if (stepDelay > Duration.zero) {
-        await Future.delayed(const Duration(milliseconds: 250));
-      }
-
-      // Dismiss dialog
       if (Get.isDialogOpen == true) {
         Get.back();
       }
@@ -1371,7 +1633,6 @@ class InterviewSessionController extends GetxController {
       };
 
       stopSpeech();
-      // Navigate to the Feedback Screen only after successful completion
       Get.toNamed(AppRoutes.reviewFeedback, arguments: navigationArgs);
     } catch (e, stack) {
       debugPrint(
@@ -1471,6 +1732,11 @@ class InterviewSessionController extends GetxController {
   void onClose() {
     _micSessionGeneration++;
     _cancelPendingMicStart = true;
+    _cancelActiveAiTurn();
+    if (_agent != null) {
+      unawaited(_agent!.close());
+      _agent = null;
+    }
     if (Get.isRegistered<TtsService>()) {
       final tts = TtsService.to;
       tts.onBeforeSpeak = null;

@@ -91,7 +91,20 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                               secondaryTextColor,
                             ),
 
-                             AppSpacing.h16,
+                            if (controller.skillAssessments.isNotEmpty ||
+                                controller.strongAnswers.isNotEmpty ||
+                                controller.weakAnswerUpgrades.isNotEmpty) ...[
+                              AppSpacing.h24,
+                              _buildDetailedBreakdownSection(
+                                isDark,
+                                cardBg,
+                                borderColor,
+                                primaryTextColor,
+                                secondaryTextColor,
+                              ),
+                            ],
+
+                            AppSpacing.h16,
                           ],
                         );
                       }),
@@ -538,6 +551,18 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
             color: secondaryTextColor,
           ),
         ),
+        if (controller.performanceSummary.value.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            controller.performanceSummary.value,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+              color: primaryTextColor,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -807,6 +832,169 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDetailedBreakdownSection(
+    bool isDark,
+    Color cardBg,
+    Color borderColor,
+    Color primaryTextColor,
+    Color secondaryTextColor,
+  ) {
+    final accentColor = isDark ? AppColors.primaryLight : AppColors.primary;
+    final skills = controller.skillAssessments;
+    final strong = controller.strongAnswers;
+    final weak = controller.weakAnswerUpgrades;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (skills.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Selected Skills Assessment',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: primaryTextColor,
+                  ),
+                ),
+                AppSpacing.h12,
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: skills.map((s) {
+                    final badgeText = s.assessed
+                        ? '${s.skill}: ${s.score ?? 0}% (${s.note})'
+                        : '${s.skill}: not assessed';
+                    final badgeColor = s.assessed
+                        ? AppColors.successFor(isDark)
+                        : secondaryTextColor;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                        border: Border.all(
+                          color: badgeColor.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: s.assessed ? primaryTextColor : secondaryTextColor,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          AppSpacing.h16,
+        ],
+        if (strong.isNotEmpty) ...[
+          _buildInsightCard(
+            title: 'Strong Answers',
+            icon: Icons.verified_outlined,
+            accentColor: AppColors.successFor(isDark),
+            items: strong,
+            isDark: isDark,
+            cardBg: cardBg,
+            borderColor: borderColor,
+            primaryTextColor: primaryTextColor,
+            secondaryTextColor: secondaryTextColor,
+          ),
+          AppSpacing.h16,
+        ],
+        if (weak.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                      ),
+                      child: Icon(
+                        Icons.auto_fix_high_rounded,
+                        size: 18,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Weak Answers & Better Versions',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: primaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+                AppSpacing.h16,
+                ...weak.map(
+                  (w) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (w.weakPoint.isNotEmpty)
+                          Text(
+                            'Needs improvement: ${w.weakPoint}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: primaryTextColor,
+                            ),
+                          ),
+                        if (w.betterVersion.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Better version: ${w.betterVersion}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: AppColors.successFor(isDark),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

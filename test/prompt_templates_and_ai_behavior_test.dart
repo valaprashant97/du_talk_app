@@ -55,7 +55,7 @@ void main() {
   });
 
   group('PromptTemplates Budget, Placeholders & Option Coverage Tests', () {
-    test('Mock Interview prompts cover all InterviewType x Difficulty combinations with zero brackets/braces and <=150 base tokens', () {
+    test('Mock Interview prompts cover all InterviewType x Difficulty combinations with zero brackets/braces and compact token budget', () {
       for (final type in InterviewType.values) {
         for (final diff in DifficultyLevel.values) {
           final promptWithCompany = PromptTemplates.buildMockInterviewSystemPrompt(
@@ -80,7 +80,7 @@ void main() {
           expect(promptWithCompany, contains('Flutter Developer'));
           expect(
             PromptTemplates.estimateTokenCount(promptWithCompany),
-            lessThanOrEqualTo(150),
+            lessThanOrEqualTo(520),
           );
 
           // Missing optional company, missing skills, default profile name 'Student User'
@@ -100,17 +100,16 @@ void main() {
           expect(minimalPrompt, isNot(contains('}')));
           expect(minimalPrompt, isNot(contains('[')));
           expect(minimalPrompt, isNot(contains(']')));
-          expect(minimalPrompt, contains('our company'));
           expect(minimalPrompt, isNot(contains('Student User')));
           expect(
             PromptTemplates.estimateTokenCount(minimalPrompt),
-            lessThanOrEqualTo(150),
+            lessThanOrEqualTo(460),
           );
         }
       }
     });
 
-    test('English Conversation prompts cover all UI options cleanly under ~150 tokens with zero braces/brackets', () {
+    test('English Conversation prompts cover all UI options cleanly under compact budget with zero braces/brackets', () {
       for (final personality in AiPersonality.values) {
         for (final diff in DifficultyLevel.values) {
           for (final mode in CorrectionMode.values) {
@@ -133,7 +132,7 @@ void main() {
             expect(prompt, isNot(contains('Student User')));
             expect(
               PromptTemplates.estimateTokenCount(prompt),
-              lessThanOrEqualTo(150),
+              lessThanOrEqualTo(420),
             );
           }
         }
@@ -222,7 +221,7 @@ void main() {
 
     test('Rolling summary + recent window caps prompt history tightly', () {
       final longHistory = List.generate(
-        10,
+        20,
         (i) => TranscriptMessage(
           id: 'm_$i',
           isAi: i.isEven,
@@ -239,8 +238,8 @@ void main() {
         currentUserInput: 'Here is my latest answer.',
       );
 
-      // 1 local summary message + 6 recent turns + 1 current user turn = 8 max
-      expect(messages.length, lessThanOrEqualTo(8));
+      // 1 local summary message + 14 recent turns + 1 current user turn = 16 max
+      expect(messages.length, lessThanOrEqualTo(16));
       expect(messages.first['role'], equals('system'));
       expect(messages.first['content'], contains('Asked earlier:'));
       expect(messages.first['content'], contains('User shared:'));
@@ -365,8 +364,8 @@ void main() {
 
       expect(attemptedModels.length, equals(3));
       expect(attemptedModels[0], equals('google/gemma-4-26b-a4b-it:free'));
-      expect(attemptedModels[1], equals('google/gemma-4-31b-it:free'));
-      expect(attemptedModels[2], equals('meta-llama/llama-3.3-70b-instruct:free'));
+      expect(attemptedModels[1], equals('nvidia/nemotron-3.5-lightning:free'));
+      expect(attemptedModels[2], equals('google/gemma-4-31b-it:free'));
       expect(reply, equals('Good start! What tech stack do you use daily?'));
     });
 

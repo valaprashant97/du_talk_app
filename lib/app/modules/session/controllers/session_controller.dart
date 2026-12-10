@@ -9,8 +9,6 @@ import '../../../services/ai_service.dart';
 import '../../../services/whisper_stt_service.dart';
 import '../../home/controllers/home_controller.dart';
 import '../widgets/ai_connection_error_dialog.dart';
-import '../../profile/controllers/profile_controller.dart';
-import '../../../data/models/profile_model.dart';
 
 class SessionController extends GetxController {
   static SessionController get to => Get.find<SessionController>();
@@ -93,7 +91,6 @@ class SessionController extends GetxController {
     'Travel',
     'Technology',
     'Job & Career',
-    'Interview',
     'Business',
     'Random Conversation',
     'Custom Topic',
@@ -118,23 +115,6 @@ class SessionController extends GetxController {
     super.onInit();
     targetCompanyController = TextEditingController();
     customTopicController = TextEditingController();
-    _syncEducationFromProfile();
-  }
-
-  void _syncEducationFromProfile() {
-    if (Get.isRegistered<ProfileController>()) {
-      syncWithProfile(ProfileController.to.profile.value);
-      ever(ProfileController.to.profile, (ProfileModel updated) {
-        syncWithProfile(updated);
-      });
-    }
-  }
-
-  void syncWithProfile(ProfileModel p) {
-    final prog = p.programme.trim();
-    if (prog.isNotEmpty && prog != 'Not Specified' && prog != '-') {
-      selectedEducation.value = prog;
-    }
   }
 
   void selectModule(PracticeModule module) {
@@ -258,8 +238,6 @@ class SessionController extends GetxController {
     return items.join(' • ');
   }
 
-  Timer? _startTimer;
-
   bool validateConfiguration() {
     if (selectedModule.value == PracticeModule.mockInterview) {
       if (targetJobRole.value.trim().isEmpty) {
@@ -313,17 +291,14 @@ class SessionController extends GetxController {
         return;
       }
 
-      _startTimer?.cancel();
-      _startTimer = Timer(const Duration(milliseconds: 300), () {
-        isStarting.value = false;
-        Get.toNamed(
-          AppRoutes.interviewSession,
-          arguments: {
-            'isNewSession': true,
-            'module': selectedModule.value,
-          },
-        );
-      });
+      isStarting.value = false;
+      Get.toNamed(
+        AppRoutes.interviewSession,
+        arguments: {
+          'isNewSession': true,
+          'module': selectedModule.value,
+        },
+      );
     } catch (e) {
       isStarting.value = false;
       _showAiUnavailableDialog(
@@ -375,7 +350,6 @@ class SessionController extends GetxController {
 
   @override
   void onClose() {
-    _startTimer?.cancel();
     targetCompanyController.dispose();
     customTopicController.dispose();
     super.onClose();

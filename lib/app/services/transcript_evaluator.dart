@@ -23,6 +23,30 @@ class SpeakingMetricsSummary {
   });
 }
 
+class SkillAssessmentItem {
+  final String skill;
+  final bool assessed;
+  final int? score;
+  final String note;
+
+  const SkillAssessmentItem({
+    required this.skill,
+    required this.assessed,
+    this.score,
+    required this.note,
+  });
+}
+
+class WeakAnswerUpgrade {
+  final String weakPoint;
+  final String betterVersion;
+
+  const WeakAnswerUpgrade({
+    required this.weakPoint,
+    required this.betterVersion,
+  });
+}
+
 class SessionEvaluationResult {
   final int overallScore;
   final String overallGrade;
@@ -33,6 +57,9 @@ class SessionEvaluationResult {
   final List<String> improvementTips;
   final String? improvedSampleAnswer;
   final List<String> nextSteps;
+  final List<SkillAssessmentItem> skillAssessments;
+  final List<String> strongAnswers;
+  final List<WeakAnswerUpgrade> weakAnswerUpgrades;
 
   const SessionEvaluationResult({
     required this.overallScore,
@@ -44,6 +71,9 @@ class SessionEvaluationResult {
     required this.improvementTips,
     this.improvedSampleAnswer,
     this.nextSteps = const [],
+    this.skillAssessments = const [],
+    this.strongAnswers = const [],
+    this.weakAnswerUpgrades = const [],
   });
 }
 
@@ -1117,6 +1147,15 @@ class TranscriptEvaluator {
       metric('Conversation Skills', communication),
       metric('Filler Word Control', fillerControl),
     ];
+  }
+
+  static FeedbackMetric emptyMetric(String title, String status) {
+    return FeedbackMetric(
+      title: title,
+      score: 0,
+      icon: FeedbackMetric.iconForTitle(title),
+      status: status,
+    );
   }
 
   static List<FeedbackMetric> _emptyInterviewMetrics() {

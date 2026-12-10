@@ -229,27 +229,31 @@ void main() {
         );
         await tester.pump();
 
-        // Before first sentence: shimmer + 1 thinking bubble + mic says Thinking (NOT ready)
+        // Before first token: shimmer + 1 thinking bubble + mic says Thinking (NOT ready)
         expect(find.byKey(const ValueKey('question_shimmer_placeholder')), findsOneWidget);
         expect(find.text('AI Thinking...'), findsOneWidget);
         expect(find.text('Thinking'), findsOneWidget);
         expect(find.text('Microphone ready — Tap to speak'), findsNothing);
 
-        // Emit partial sentences while keeping stream open:
-        // No partial text should appear in UI and TTS must NOT start yet!
+        // Emit first completed sentence while stream is still open:
+        // Live streaming MUST immediately display text on screen AND start TTS!
         mockAi.activeStreamController!.add("That's fantastic! ");
         await tester.pump();
         mockAi.activeStreamController!.add("Beutel - it's a really cool name. ");
         await tester.pump();
 
         expect(
-          find.textContaining("That's fantastic!"),
-          findsNothing,
+          find.descendant(
+            of: find.byType(InterviewMainPanel),
+            matching: find.textContaining("That's fantastic!"),
+          ),
+          findsOneWidget,
         );
-        expect(tts.isPlaying.value, isFalse);
-        expect(find.byKey(const ValueKey('question_shimmer_placeholder')), findsOneWidget);
-        expect(find.text('AI Thinking...'), findsOneWidget);
+        expect(tts.isPlaying.value, isTrue);
+        expect(find.byKey(const ValueKey('question_shimmer_placeholder')), findsNothing);
+        expect(find.text('AI Thinking...'), findsNothing);
         expect(find.text('Thinking of next question...'), findsNothing);
+        expect(find.text('Typing...'), findsOneWidget);
         expect(find.text('Thinking'), findsOneWidget);
         expect(find.text('Microphone ready — Tap to speak'), findsNothing);
 

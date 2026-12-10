@@ -131,6 +131,11 @@ class ReviewFeedbackController extends GetxController {
   final RxList<String> keyStrengths = <String>[].obs;
   final RxList<String> areasToImprove = <String>[].obs;
   final RxList<String> improvementTips = <String>[].obs;
+  final RxList<SkillAssessmentItem> skillAssessments =
+      <SkillAssessmentItem>[].obs;
+  final RxList<String> strongAnswers = <String>[].obs;
+  final RxList<WeakAnswerUpgrade> weakAnswerUpgrades =
+      <WeakAnswerUpgrade>[].obs;
 
   String get formattedStartTime =>
       DateTimeUtils.formatTime(sessionStartTime.value);
@@ -476,6 +481,9 @@ class ReviewFeedbackController extends GetxController {
     keyStrengths.value = eval.keyStrengths;
     areasToImprove.value = eval.areasToImprove;
     improvementTips.value = eval.improvementTips;
+    skillAssessments.value = eval.skillAssessments;
+    strongAnswers.value = eval.strongAnswers;
+    weakAnswerUpgrades.value = eval.weakAnswerUpgrades;
   }
 
   /// Persists the currently loaded metrics to SQLite for [sessionId].

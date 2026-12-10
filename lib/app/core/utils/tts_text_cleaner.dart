@@ -136,7 +136,7 @@ class TtsTextCleaner {
 
     text = text.replaceAll(_nonTtsCharsRegex, ' ');
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-    text = text.replaceAll(RegExp(r'\s+([,.!?:])'), r'$1');
+    text = text.replaceAllMapped(RegExp(r'\s+([,.!?:])'), (m) => m[1]!);
     text = text.replaceAll(RegExp(r'[,;:\s]+$'), '').trim();
 
     if (text.isNotEmpty && !RegExp(r'[.!?]$').hasMatch(text)) {

@@ -219,6 +219,7 @@ class TtsService extends GetxService {
   bool _isDrainingQueue = false;
   bool _notifyOnSingleComplete = false;
   Completer<void>? _activeUtteranceCompleter;
+  final StringBuffer _queuedTurnDisplayBuffer = StringBuffer();
 
   /// Hook invoked immediately before TTS speaks so the session controller can enforce mic/TTS mutual exclusion.
   VoidCallback? onBeforeSpeak;
@@ -735,13 +736,41 @@ class TtsService extends GetxService {
 
   /// Starts a streamed AI speaking turn. Clears any prior playback and opens
   /// the sentence queue until [endTurnSpeech] is called.
-  Future<void> beginTurnSpeech() async {
+  Future<void> beginTurnSpeech({
+    String? utteranceId,
+    String? displayText,
+  }) async {
     onBeforeSpeak?.call();
     final int reqEpoch = ++_speechRequestEpoch;
     await _stopInternal(cancelPendingRequests: false);
     if (reqEpoch != _speechRequestEpoch) return;
     _isQueueMode = true;
     _isStreamOpen = true;
+    _queuedTurnDisplayBuffer.clear();
+    activeProgressUtteranceId.value = utteranceId;
+    currentlySpeakingId.value = utteranceId;
+    currentWordIndex.value = -1;
+    isUtteranceCompleted.value = false;
+    if (displayText != null && displayText.trim().isNotEmpty) {
+      final clean = displayText.trim();
+      _activeWordMapper = KaraokeWordMapper(clean);
+      activeSpokenDisplayText.value = clean;
+    } else {
+      _activeWordMapper = null;
+      activeSpokenDisplayText.value = '';
+    }
+  }
+
+  /// Updates the full visible display text for an active streamed AI turn so
+  /// karaoke highlighting tracks words continuously across streamed sentences.
+  void updateTurnDisplayText(String displayText, {String? utteranceId}) {
+    final clean = displayText.trim();
+    if (clean.isEmpty) return;
+    if (utteranceId != null) {
+      activeProgressUtteranceId.value = utteranceId;
+    }
+    _activeWordMapper = KaraokeWordMapper(clean);
+    activeSpokenDisplayText.value = clean;
   }
 
   /// Cleans [sentence] via [TtsTextCleaner] and queues it to speak sequentially
@@ -764,8 +793,23 @@ class TtsService extends GetxService {
       await _stopInternal(cancelPendingRequests: false);
       if (resetEpoch != _speechRequestEpoch) return;
       _isQueueMode = true;
+      _queuedTurnDisplayBuffer.clear();
+      activeProgressUtteranceId.value = utteranceId;
+      currentlySpeakingId.value = utteranceId;
+      currentWordIndex.value = -1;
+      isUtteranceCompleted.value = false;
     } else if (reqEpoch != _speechRequestEpoch) {
       return;
+    }
+
+    if (_queuedTurnDisplayBuffer.isNotEmpty) {
+      _queuedTurnDisplayBuffer.write(' ');
+    }
+    _queuedTurnDisplayBuffer.write(sentence.trim());
+    final fallbackTurnText = _queuedTurnDisplayBuffer.toString();
+    if (activeSpokenDisplayText.value.length < fallbackTurnText.length) {
+      _activeWordMapper = KaraokeWordMapper(fallbackTurnText);
+      activeSpokenDisplayText.value = fallbackTurnText;
     }
 
     _speechQueue.add(
@@ -790,6 +834,10 @@ class TtsService extends GetxService {
     _isStreamOpen = false;
     if (!_isDrainingQueue && _speechQueue.isEmpty && !isPlaying.value && _isQueueMode) {
       _isQueueMode = false;
+      if (_activeWordMapper != null) {
+        currentWordIndex.value = _activeWordMapper!.wordCount;
+        isUtteranceCompleted.value = true;
+      }
       _resetPlaybackState();
       onTurnSpeechCompleted?.call();
     }
@@ -817,6 +865,7 @@ class TtsService extends GetxService {
           volume: next.volume,
           speed: next.speed,
           generation: queueGen,
+          isQueuedTurn: true,
         );
 
         if (queueGen != _speechGeneration) break;
@@ -826,6 +875,10 @@ class TtsService extends GetxService {
       _isDrainingQueue = false;
       if (_isQueueMode && !_isStreamOpen && _speechQueue.isEmpty && queueGen == _speechGeneration) {
         _isQueueMode = false;
+        if (_activeWordMapper != null) {
+          currentWordIndex.value = _activeWordMapper!.wordCount;
+          isUtteranceCompleted.value = true;
+        }
         _resetPlaybackState();
         onTurnSpeechCompleted?.call();
       }
@@ -877,6 +930,7 @@ class TtsService extends GetxService {
     required double? volume,
     required double? speed,
     required int generation,
+    bool isQueuedTurn = false,
   }) async {
     if (generation != _speechGeneration) return;
 
@@ -884,13 +938,21 @@ class TtsService extends GetxService {
     final effectiveVolume = isMuted.value ? 0.0 : (volume ?? voiceVolume.value);
     final effectiveSpeed = speed ?? speechSpeed.value;
 
-    final effectiveDisplayText =
-        displayText.trim().isNotEmpty ? displayText.trim() : speechText;
-    _activeWordMapper = KaraokeWordMapper(effectiveDisplayText);
-    activeSpokenDisplayText.value = effectiveDisplayText;
-    activeProgressUtteranceId.value = utteranceId;
-    currentWordIndex.value = -1;
-    isUtteranceCompleted.value = false;
+    if (!isQueuedTurn) {
+      final effectiveDisplayText =
+          displayText.trim().isNotEmpty ? displayText.trim() : speechText;
+      _activeWordMapper = KaraokeWordMapper(effectiveDisplayText);
+      activeSpokenDisplayText.value = effectiveDisplayText;
+      activeProgressUtteranceId.value = utteranceId;
+      currentWordIndex.value = -1;
+      isUtteranceCompleted.value = false;
+    } else if (_activeWordMapper == null) {
+      final effectiveDisplayText =
+          displayText.trim().isNotEmpty ? displayText.trim() : speechText;
+      _activeWordMapper = KaraokeWordMapper(effectiveDisplayText);
+      activeSpokenDisplayText.value = effectiveDisplayText;
+      activeProgressUtteranceId.value = utteranceId;
+    }
 
     currentlySpeakingId.value = utteranceId;
     isPlaying.value = true;
@@ -1003,7 +1065,7 @@ class TtsService extends GetxService {
   }
 
   void _completeActiveUtterance({required bool naturalCompletion}) {
-    if (naturalCompletion && _activeWordMapper != null) {
+    if (naturalCompletion && !_isQueueMode && _activeWordMapper != null) {
       currentWordIndex.value = _activeWordMapper!.wordCount;
       isUtteranceCompleted.value = true;
     }

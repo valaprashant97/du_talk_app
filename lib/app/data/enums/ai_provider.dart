@@ -65,8 +65,10 @@ enum AiProvider {
         ];
       case AiProvider.openRouter:
         return const [
+          'nvidia/nemotron-3.5-lightning:free',
           'google/gemma-4-26b-a4b-it:free',
           'google/gemma-4-31b-it:free',
+          'openrouter/free',
         ];
     }
   }

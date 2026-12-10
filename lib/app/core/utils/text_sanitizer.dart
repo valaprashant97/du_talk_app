@@ -195,6 +195,7 @@ class TextSanitizer {
     text = _stripStageParentheticals(text);
 
     // 9. Collapse newlines/whitespace and strip wrapping quotes + robotic openers
+    text = text.replaceAll(RegExp(r'\s+"\s+'), ' ');
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     text = _stripWrappingQuotes(text);
 
@@ -317,11 +318,11 @@ class TextSanitizer {
   static String _cleanupPunctuationAndWhitespace(String input) {
     var text = input.replaceAll(RegExp(r'\s+'), ' ').trim();
     // Fix orphaned comma before terminal punctuation (e.g. "Good morning, !" -> "Good morning!")
-    text = text.replaceAll(RegExp(r',\s*([.!?])'), r'$1');
+    text = text.replaceAllMapped(RegExp(r',\s*([.!?])'), (m) => m[1]!);
     // Fix whitespace right before punctuation
-    text = text.replaceAll(RegExp(r'\s+([,.!?;:])'), r'$1');
+    text = text.replaceAllMapped(RegExp(r'\s+([,.!?;:])'), (m) => m[1]!);
     // Collapse repeated identical punctuation (except '...')
-    text = text.replaceAll(RegExp(r'([,!?;:])\1+'), r'$1');
+    text = text.replaceAllMapped(RegExp(r'([,!?;:])\1+'), (m) => m[1]!);
     text = text.replaceAll(RegExp(r'\.{4,}'), '...');
     // Remove leading stray punctuation left behind after stripping opener/placeholder
     text = text.replaceAll(RegExp(r'^[,;:\-\s]+'), '').trim();
@@ -398,6 +399,45 @@ class StreamingTextSanitizer {
   List<String> get emittedSentences => List.unmodifiable(_emittedSentences);
 
   String get currentSanitizedText => _emittedSentences.join(' ').trim();
+
+  /// Returns live sanitized text for incremental UI streaming before the stream
+  /// completes, holding back unclosed `<think>` tags or partial delimiters.
+  String get currentLiveDisplayText {
+    final raw = _rawBuffer.toString();
+    if (raw.trim().isEmpty) return '';
+
+    final lower = raw.toLowerCase();
+    final openThinkIdx = lower.lastIndexOf('<think>');
+    if (openThinkIdx != -1 &&
+        lower.indexOf('</think>', openThinkIdx) == -1) {
+      final beforeThink = raw.substring(0, openThinkIdx);
+      final cleanedBefore = TextSanitizer.sanitize(
+        beforeThink,
+        enforceSentenceLimit: false,
+        stripOpener: _emittedSentences.isEmpty,
+      );
+      if (_emittedSentences.isEmpty) return cleanedBefore;
+      return cleanedBefore.isEmpty
+          ? currentSanitizedText
+          : '${_emittedSentences.join(' ')} $cleanedBefore'.trim();
+    }
+
+    final safeEnd = _computeSafeBoundaryIndex(raw);
+    final tailStart = _processedRawLength.clamp(0, safeEnd);
+    final tailClean = TextSanitizer.sanitize(
+      raw.substring(tailStart, safeEnd),
+      enforceSentenceLimit: false,
+      stripOpener: _emittedSentences.isEmpty,
+    );
+
+    if (_emittedSentences.isEmpty) {
+      return tailClean;
+    }
+    if (tailClean.isEmpty || _emittedSentences.length >= 3) {
+      return currentSanitizedText;
+    }
+    return '${_emittedSentences.join(' ')} $tailClean'.trim();
+  }
 
   /// Feeds a raw streamed token delta and returns any newly completed,
   /// sanitized sentences ready for TTS/display.
