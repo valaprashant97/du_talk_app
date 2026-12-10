@@ -8,6 +8,7 @@ import 'package:du_talk_app/app/modules/profile/views/profile_view.dart';
 import 'package:du_talk_app/app/modules/profile/widgets/profile_activity_heatmap.dart';
 import 'package:du_talk_app/app/modules/profile/widgets/profile_avatar_card.dart';
 import 'package:du_talk_app/app/modules/profile/widgets/profile_details_section.dart';
+import 'package:du_talk_app/app/modules/profile/widgets/first_time_profile_setup_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -270,30 +271,29 @@ void main() {
     await tester.tap(editButton);
     await tester.pumpAndSettle();
 
-    // Verify Dialog rendered
-    expect(find.byType(Dialog), findsOneWidget);
-    expect(find.text('Student Academic Profile'), findsOneWidget);
-    expect(find.text('Modify academic records and student identification.'),
-        findsOneWidget);
+    // Verify unified glassmorphic Students Profile dialog rendered
+    expect(find.byType(FirstTimeProfileSetupDialog), findsOneWidget);
+    expect(find.text('Students Profile'), findsOneWidget);
+    expect(find.text('Please enter your academic information'), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
-    // Verify all input fields exist
-    expect(find.widgetWithText(TextField, 'Full Name'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Programme'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Semester'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Batch'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Roll No'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Enrollment Number'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Email Address'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Phone Number'), findsOneWidget);
+    // Verify all 8 input fields exist
+    expect(find.byKey(const Key('setup_full_name_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_semester_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_programme_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_batch_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_enrollment_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_roll_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_email_field')), findsOneWidget);
+    expect(find.byKey(const Key('setup_phone_field')), findsOneWidget);
 
-    // Verify Cancel and Confirm buttons
+    // Verify Cancel and Save Changes buttons
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Confirm'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
 
     // Tap Cancel to dismiss
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(FirstTimeProfileSetupDialog), findsNothing);
   });
 }

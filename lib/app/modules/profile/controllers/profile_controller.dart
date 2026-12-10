@@ -3,9 +3,8 @@ import 'package:contribution_heatmap/contribution_heatmap.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../core/colors/app_colors.dart';
-import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/app_snackbar.dart';
+import '../widgets/first_time_profile_setup_dialog.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/enums/practice_enums.dart';
 import '../../../data/models/chat_session_item.dart';
@@ -72,6 +71,9 @@ class ProfileController extends GetxController {
       <DateTime, DailyActivitySummary>{}.obs;
 
   final RxBool isLoadingSessions = false.obs;
+  final RxBool isProfileCheckComplete = false.obs;
+  final RxBool requiresInitialSetup = false.obs;
+  final RxBool isSavingInitialProfile = false.obs;
   Future<void>? _profileLoadFuture;
   Future<void>? get profileLoadFuture => _profileLoadFuture;
 
@@ -99,7 +101,10 @@ class ProfileController extends GetxController {
 
   /// Public accessor to reload profile from SQLite database at any time.
   Future<void> loadProfileFromDatabase() async {
-    if (_isTestEnv && !AppDatabase.instance.isInitialized) return;
+    if (_isTestEnv && !AppDatabase.instance.isInitialized) {
+      isProfileCheckComplete.value = true;
+      return;
+    }
     try {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
@@ -108,8 +113,40 @@ class ProfileController extends GetxController {
       if (loaded != null) {
         profile.value = loaded;
       }
+      requiresInitialSetup.value =
+          !ProfileValidator.isProfileComplete(profile.value);
     } catch (e) {
       debugPrint('[ProfileController] Note loading profile from SQLite: $e');
+      requiresInitialSetup.value =
+          !ProfileValidator.isProfileComplete(profile.value);
+    } finally {
+      isProfileCheckComplete.value = true;
+    }
+  }
+
+  /// Validates, saves, and unlocks the main app on first-time profile setup.
+  Future<bool> saveInitialProfile(ProfileModel updated) async {
+    if (!ProfileValidator.isProfileComplete(updated)) {
+      return false;
+    }
+    isSavingInitialProfile.value = true;
+    try {
+      profile.value = updated;
+      if (!_isTestEnv || AppDatabase.instance.isInitialized) {
+        if (!AppDatabase.instance.isInitialized) {
+          await AppDatabase.instance.init();
+        }
+        await AppDatabase.instance.userProfileDao.insertOrUpdateProfile(updated);
+      }
+      requiresInitialSetup.value = false;
+      isProfileCheckComplete.value = true;
+      return true;
+    } catch (e) {
+      debugPrint('[ProfileController] Error saving initial profile to SQLite: $e');
+      AppSnackbar.show('Could not save profile to local database. Please retry.');
+      return false;
+    } finally {
+      isSavingInitialProfile.value = false;
     }
   }
 
@@ -337,404 +374,12 @@ class ProfileController extends GetxController {
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 
-  /// Opens dialog to modify student profile information.
+  /// Opens the unified Students Profile form dialog in edit mode.
   void openEditProfileDialog() {
-    final current = profile.value;
-    final nameCtrl = TextEditingController(text: current.fullName == 'Student User' ? '' : current.fullName);
-    final progCtrl = TextEditingController(text: current.programme == 'Not Specified' ? '' : current.programme);
-    final semCtrl = TextEditingController(text: current.semester == '-' ? '' : current.semester);
-    final batchCtrl = TextEditingController(text: current.batch == '-' ? '' : current.batch);
-    final enCtrl = TextEditingController(text: current.enrollmentNo == 'Not Set' ? '' : current.enrollmentNo);
-    final rollCtrl = TextEditingController(text: current.rollNo == '-' ? '' : current.rollNo);
-    final emailCtrl = TextEditingController(text: current.email);
-    final phoneCtrl = TextEditingController(text: current.phoneNumber);
-
-    final context = Get.context;
-    final isDark = context != null ? AppColors.isDark(context) : false;
-
-    final cardBg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final primaryTextColor =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final inputFillColor = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final iconColor = isDark ? AppColors.primaryLight : AppColors.primary;
-
-    InputDecoration buildDecoration({
-      required String label,
-      required IconData icon,
-    }) {
-      return InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: secondaryTextColor,
-        ),
-        prefixIcon: Icon(
-          icon,
-          size: 19,
-          color: iconColor,
-        ),
-        filled: true,
-        fillColor: inputFillColor,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          borderSide: BorderSide(color: borderColor, width: 1),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          borderSide: BorderSide(color: borderColor, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          borderSide: BorderSide(
-            color: isDark ? AppColors.primaryLight : AppColors.primary,
-            width: 1.5,
-          ),
-        ),
-      );
-    }
-
     Get.dialog(
-      Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          side: BorderSide(color: borderColor, width: 1),
-        ),
-        backgroundColor: cardBg,
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Dialog Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: (isDark
-                                ? AppColors.primaryLight
-                                : AppColors.primary)
-                            .withValues(alpha: isDark ? 0.15 : 0.08),
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.radiusSm),
-                        border: Border.all(
-                          color: (isDark
-                                  ? AppColors.primaryLight
-                                  : AppColors.primary)
-                              .withValues(alpha: isDark ? 0.3 : 0.15),
-                          width: 1,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.badge_outlined,
-                        color:
-                            isDark ? AppColors.primaryLight : AppColors.primary,
-                        size: 20,
-                      ),
-                    ),
-                    AppSpacing.w12,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Student Academic Profile',
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                              color: primaryTextColor,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Modify academic records and student identification.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: secondaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.close_rounded,
-                        color: secondaryTextColor,
-                        size: 20,
-                      ),
-                      tooltip: 'Close',
-                      onPressed: () => Get.back(),
-                    ),
-                  ],
-                ),
-              ),
-
-              Divider(height: 1, thickness: 1, color: borderColor),
-
-              // Dialog Form Inputs
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 18,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Full Name
-                      TextField(
-                        controller: nameCtrl,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: primaryTextColor,
-                        ),
-                        decoration: buildDecoration(
-                          label: 'Full Name',
-                          icon: Icons.person_outline_rounded,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Programme & Semester
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: TextField(
-                              controller: progCtrl,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: primaryTextColor,
-                              ),
-                              decoration: buildDecoration(
-                                label: 'Programme',
-                                icon: Icons.school_outlined,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            flex: 1,
-                            child: TextField(
-                              controller: semCtrl,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: primaryTextColor,
-                              ),
-                              decoration: buildDecoration(
-                                label: 'Semester',
-                                icon: Icons.auto_stories_outlined,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Batch & Roll No.
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: batchCtrl,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: primaryTextColor,
-                              ),
-                              decoration: buildDecoration(
-                                label: 'Batch',
-                                icon: Icons.group_work_outlined,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: TextField(
-                              controller: rollCtrl,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: primaryTextColor,
-                              ),
-                              decoration: buildDecoration(
-                                label: 'Roll No',
-                                icon: Icons.format_list_numbered_rounded,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Enrollment Number
-                      TextField(
-                        controller: enCtrl,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: primaryTextColor,
-                        ),
-                        decoration: buildDecoration(
-                          label: 'Enrollment Number',
-                          icon: Icons.badge_outlined,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Email Address
-                      TextField(
-                        controller: emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: primaryTextColor,
-                        ),
-                        decoration: buildDecoration(
-                          label: 'Email Address',
-                          icon: Icons.mail_outline_rounded,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Phone Number
-                      TextField(
-                        controller: phoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: primaryTextColor,
-                        ),
-                        decoration: buildDecoration(
-                          label: 'Phone Number',
-                          icon: Icons.phone_outlined,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              Divider(height: 1, thickness: 1, color: borderColor),
-
-              // Dialog Action Buttons
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => Get.back(),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: secondaryTextColor,
-                        side: BorderSide(color: borderColor, width: 1),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.radiusSm),
-                        ),
-                      ),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        final validationError =
-                            ProfileValidator.validateFullName(nameCtrl.text) ??
-                            ProfileValidator.validateProgramme(progCtrl.text) ??
-                            ProfileValidator.validateSemester(semCtrl.text) ??
-                            ProfileValidator.validateBatch(batchCtrl.text) ??
-                            ProfileValidator.validateEnrollmentNo(enCtrl.text) ??
-                            ProfileValidator.validateRollNo(rollCtrl.text) ??
-                            ProfileValidator.validateEmail(emailCtrl.text) ??
-                            ProfileValidator.validatePhoneNumber(phoneCtrl.text);
-                        if (validationError != null) {
-                          AppSnackbar.show(validationError);
-                          return;
-                        }
-
-                        final updated = ProfileModel(
-                          fullName: nameCtrl.text.trim(),
-                          programme: progCtrl.text.trim(),
-                          semester: semCtrl.text.trim(),
-                          batch: batchCtrl.text.trim(),
-                          rollNo: rollCtrl.text.trim(),
-                          enrollmentNo: enCtrl.text.trim(),
-                          email: emailCtrl.text.trim(),
-                          phoneNumber: phoneCtrl.text.trim(),
-                        );
-                        updateProfile(updated);
-                        Get.back();
-                        AppSnackbar.show('Academic profile updated successfully.');
-                      },
-                      icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text(
-                        'Confirm',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDark
-                            ? AppColors.darkActiveItemBg
-                            : AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        side: BorderSide(
-                          color: isDark
-                              ? AppColors.darkBorderSelected
-                              : AppColors.primary,
-                          width: 1,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.radiusSm),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      const FirstTimeProfileSetupDialog(isOnboarding: false),
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
     );
   }
 }

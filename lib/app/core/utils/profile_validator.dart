@@ -1,3 +1,5 @@
+import '../../data/models/profile_model.dart';
+
 /// Validation rules and utilities for student profile fields.
 class ProfileValidator {
   ProfileValidator._();
@@ -30,16 +32,19 @@ class ProfileValidator {
     return null;
   }
 
-  /// Validates Phone Number (Optional, but if filled, must be 7-15 digits with optional leading +).
-  static String? validatePhoneNumber(String? value) {
+  /// Validates Phone Number (7-15 digits with optional leading +).
+  /// When [required] is true, blank input returns an error message.
+  static String? validatePhoneNumber(String? value, {bool required = false}) {
     if (value == null || value.trim().isEmpty) {
-      return null; // Optional
+      return required ? 'Phone Number is required.' : null;
     }
     final trimmed = value.trim();
     final digitsOnly = trimmed.replaceAll(RegExp(r'[\s\-\(\)\.]'), '');
     final phoneRegex = RegExp(r'^\+?[0-9]{7,15}$');
     if (!phoneRegex.hasMatch(digitsOnly)) {
-      return 'Please enter a valid phone number (7–15 digits) or leave blank.';
+      return required
+          ? 'Please enter a valid phone number (7–15 digits).'
+          : 'Please enter a valid phone number (7–15 digits) or leave blank.';
     }
     return null;
   }
@@ -82,6 +87,31 @@ class ProfileValidator {
       return 'Roll Number is required.';
     }
     return null;
+  }
+
+  /// Returns true only when all 8 required student profile fields contain real,
+  /// non-placeholder, valid values.
+  static bool isProfileComplete(ProfileModel profile) {
+    final name = profile.fullName.trim();
+    final prog = profile.programme.trim();
+    final sem = profile.semester.trim();
+    final batch = profile.batch.trim();
+    final en = profile.enrollmentNo.trim();
+    final roll = profile.rollNo.trim();
+
+    if (name.toLowerCase() == 'student user') return false;
+    if (prog.toLowerCase() == 'not specified') return false;
+    if (en.toLowerCase() == 'not set') return false;
+    if (sem == '-' || batch == '-' || roll == '-') return false;
+
+    return validateFullName(name) == null &&
+        validateSemester(sem) == null &&
+        validateProgramme(prog) == null &&
+        validateBatch(batch) == null &&
+        validateEnrollmentNo(en) == null &&
+        validateRollNo(roll) == null &&
+        validateEmail(profile.email) == null &&
+        validatePhoneNumber(profile.phoneNumber, required: true) == null;
   }
 
   /// Computes student initials from Full Name.
