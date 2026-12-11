@@ -180,12 +180,10 @@ class _StatCardState extends State<StatCard> {
 
   Widget _buildTrendBadge(bool isDark) {
     final isPos = widget.trendPositive;
-    final badgeColor = isPos
-        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
-        : AppColors.error;
-    final badgeBg = isPos
-        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
-        : AppColors.error.withValues(alpha: 0.12);
+    final badgeColor =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final badgeBg =
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

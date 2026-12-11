@@ -192,9 +192,25 @@ class ProgressController extends GetxController {
 
     final isAllTime = selectedPeriod.value == TimePeriod.allTime;
 
+    // When the prior calendar window has no sessions (e.g., new user with
+    // multiple sessions in the current period), compare against the baseline
+    // before the latest session so trends reflect real progress.
+    final List<ChatSessionItem> baseline;
+    if (!isAllTime && previous.isEmpty && current.length >= 2) {
+      final sorted = List<ChatSessionItem>.from(current)
+        ..sort((a, b) {
+          final aDate = a.endTime ?? a.updatedAt;
+          final bDate = b.endTime ?? b.updatedAt;
+          return aDate.compareTo(bDate);
+        });
+      baseline = sorted.sublist(0, sorted.length - 1);
+    } else {
+      baseline = previous;
+    }
+
     // 1. Total Completed Sessions
     final total = current.length;
-    final prevTotal = previous.length;
+    final prevTotal = baseline.length;
     final totalTrend = _calculateTrend(
       total.toDouble(),
       prevTotal.toDouble(),
@@ -221,7 +237,7 @@ class ProgressController extends GetxController {
     // Previous period avg duration
     int prevSeconds = 0;
     int prevTimedCount = 0;
-    for (final s in previous) {
+    for (final s in baseline) {
       final sec = s.duration.isNegative ? 0 : s.duration.inSeconds;
       if (sec > 0) {
         prevSeconds += sec;
@@ -245,11 +261,11 @@ class ProgressController extends GetxController {
         current.isNotEmpty ? (totalMessages / current.length).round() : 0;
 
     int prevMessages = 0;
-    for (final s in previous) {
+    for (final s in baseline) {
       prevMessages += (s.messageCount ?? 0);
     }
-    final prevAvgMessages = previous.isNotEmpty
-        ? (prevMessages / previous.length).round()
+    final prevAvgMessages = baseline.isNotEmpty
+        ? (prevMessages / baseline.length).round()
         : 0;
     final messagesTrend = _calculateTrend(
       avgMessages.toDouble(),
@@ -266,11 +282,11 @@ class ProgressController extends GetxController {
         current.isNotEmpty ? (totalScore / current.length).round() : 0;
 
     int prevScore = 0;
-    for (final s in previous) {
+    for (final s in baseline) {
       prevScore += (s.score ?? 0);
     }
-    final prevAvgScore = previous.isNotEmpty
-        ? (prevScore / previous.length).round()
+    final prevAvgScore = baseline.isNotEmpty
+        ? (prevScore / baseline.length).round()
         : 0;
     final scoreTrend = _calculateTrend(
       avgScore.toDouble(),

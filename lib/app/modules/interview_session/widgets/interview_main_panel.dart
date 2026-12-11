@@ -570,17 +570,27 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: accentColor,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.0,
+                    fontWeight: FontWeight.w600,
+                    color: accentColor,
+                  ),
+                ),
+                _BouncingDots(color: accentColor),
+              ],
             ),
           ),
-          _BouncingDots(color: accentColor),
         ],
       ),
     );
@@ -994,19 +1004,19 @@ class _BouncingDotsState extends State<_BouncingDots>
           children: List.generate(3, (index) {
             final phase = (_controller.value * 2 * math.pi) - (index * 0.6);
             final bounce = math.sin(phase);
-            final offsetY = bounce > 0 ? -bounce * 4.5 : 0.0;
+            final offsetY = bounce > 0 ? -bounce * 2.5 : 0.0;
 
             return Container(
               margin: EdgeInsets.only(
                 left: index == 0 ? 3.0 : 2.0,
-                right: 2.0,
-                bottom: 2.5,
+                right: 1.5,
+                bottom: 1.0,
               ),
               child: Transform.translate(
                 offset: Offset(0, offsetY),
                 child: Container(
-                  width: 3.5,
-                  height: 3.5,
+                  width: 3.0,
+                  height: 3.0,
                   decoration: BoxDecoration(
                     color: widget.color,
                     shape: BoxShape.circle,
