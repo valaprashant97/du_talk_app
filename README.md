@@ -10,6 +10,52 @@ Download the latest Windows installer (`DuTalk_Setup.exe`) from Google Drive:
 
 - **Windows Setup Folder:** [Download DuTalk for Windows](https://drive.google.com/drive/folders/1ajyeHf9vQDOZM2b1_dUcrLKW9LoJTwba)
 
+Run `DuTalk_Setup.exe` and follow the installer wizard to install DuTalk on Windows.
+
+---
+
+## Post-Installation Setup (Windows)
+
+After installing and launching DuTalk, open **Settings** from the left sidebar to configure your AI provider and offline Voice Recognition (STT):
+
+### 1. AI Intelligence Provider Setup (Choose Ollama or OpenRouter)
+
+#### Option A: Ollama (Local On-Device AI)
+
+1. Download and install [Ollama for Windows](https://ollama.com/download).
+2. Open PowerShell or Command Prompt and pull a model (for example):
+   ```bash
+   ollama pull llama3.2:1b
+   ```
+3. Make sure Ollama is running locally (default URL: `http://localhost:11434`).
+4. In DuTalk, go to **Settings → AI Intelligence Provider** and select **Ollama**.
+5. Keep **Base URL** as `http://localhost:11434` (or enter your custom Ollama URL).
+6. Click **Refresh** beside **Model Name** to detect installed models, or type your model tag (e.g., `llama3.2:1b`).
+7. Click **Test Connection** to verify the model is reachable, then click **Save Settings**.
+
+#### Option B: OpenRouter (Cloud API)
+
+1. Sign in at [OpenRouter](https://openrouter.ai/) and create an API key (`sk-or-v1-...`).
+2. In DuTalk, go to **Settings → AI Intelligence Provider** and select **OpenRouter**.
+3. Enter your key in the **API Key** field (stored with local encryption).
+4. Enter or confirm the **Model Name** (e.g., `google/gemma-4-26b-a4b-it:free`).
+5. Click **Test Connection** to verify your key and model, then click **Save Settings**.
+
+---
+
+### 2. Voice Recognition (STT) Setup
+
+DuTalk uses offline Whisper models for speech-to-text:
+
+1. Go to **Settings → Voice Recognition**.
+2. Select your preferred quality tier:
+   - **Low** (`tiny.en`) — fastest, smallest download
+   - **Medium** (`base.en`) — balanced speed and accuracy
+   - **High** (`small.en`) — highest accuracy, larger download
+3. Click **Download** on the model status bar to download the selected Whisper model.
+4. Wait for the download to complete until the status shows **Ready**.
+5. Allow **Microphone access** for DuTalk in Windows Privacy Settings if prompted.
+
 ---
 
 ## Features
