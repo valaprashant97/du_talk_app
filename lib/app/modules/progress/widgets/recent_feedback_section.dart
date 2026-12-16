@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../../../core/widgets/responsive_section_header.dart';
 import '../controllers/progress_controller.dart';
 import '../models/progress_models.dart';
 import 'empty_progress_state.dart';
@@ -18,61 +19,25 @@ class RecentFeedbackSection extends GetView<ProgressController> {
 
     final primaryTextColor =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Section Header + Filter Tabs
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isCompact = constraints.maxWidth < 720;
-
-            final titleColumn = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Recent Feedback',
-                  style: AppTypography.sectionTitle.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: primaryTextColor,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'Review your latest English conversation and interview performance.',
-                  style: AppTypography.settingsHeaderSubtitle.copyWith(
-                    color: secondaryTextColor,
-                  ),
-                ),
-              ],
-            );
-
-            final filterTabs = _buildFilterTabs(isDark);
-
-            if (isCompact) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  titleColumn,
-                  AppSpacing.h16,
-                  filterTabs,
-                ],
-              );
-            }
-
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(child: titleColumn),
-                AppSpacing.w16,
-                filterTabs,
-              ],
-            );
-          },
+        ResponsiveSectionHeader(
+          title: Text(
+            'Recent Feedback',
+            style: AppTypography.sectionTitle.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: primaryTextColor,
+            ),
+          ),
+          subtitle:
+              'Review your latest English conversation and interview performance.',
+          titleSubtitleGap: 3.0,
+          trailing: _buildFilterTabs(isDark),
+          compactBreakpoint: 520.0,
         ),
 
         AppSpacing.h24,
