@@ -122,3 +122,55 @@ lib/
 ```
 
 ---
+
+## Getting Started
+
+### Prerequisites
+
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart `^3.12.2`)
+- Visual Studio with **Desktop development with C++** (for Windows builds)
+- *(Optional for local AI)* [Ollama](https://ollama.com/) running locally, or an [OpenRouter](https://openrouter.ai/) API key
+
+### Installation
+
+```bash
+git clone https://github.com/valaprashant97/du_talk_app.git
+cd du_talk_app
+flutter pub get
+```
+
+### Run the App (Windows)
+
+```bash
+flutter run -d windows
+```
+
+---
+
+## Development & Build
+
+### Run Tests
+
+```bash
+flutter test
+```
+
+### Static Analysis
+
+```bash
+flutter analyze
+```
+
+### Build Windows Release
+
+```bash
+flutter build windows --release
+```
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
+---
