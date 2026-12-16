@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../../../core/widgets/responsive_section_header.dart';
 import '../controllers/progress_controller.dart';
 import '../models/progress_models.dart';
 
@@ -16,55 +17,17 @@ class ProgressHeader extends GetView<ProgressController> {
 
     final primaryTextColor =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 640;
-
-        final titleSection = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              controller.screenTitle,
-              style: AppTypography.settingsHeaderTitle.copyWith(
-                color: primaryTextColor,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              controller.screenSubtitle,
-              style: AppTypography.settingsHeaderSubtitle.copyWith(
-                color: secondaryTextColor,
-              ),
-            ),
-          ],
-        );
-
-        final periodSelector = _buildPeriodSelector(context, isDark);
-
-        if (isCompact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              titleSection,
-              AppSpacing.h16,
-              periodSelector,
-            ],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: titleSection),
-            AppSpacing.w16,
-            periodSelector,
-          ],
-        );
-      },
+    return ResponsiveSectionHeader(
+      title: Text(
+        controller.screenTitle,
+        style: AppTypography.settingsHeaderTitle.copyWith(
+          color: primaryTextColor,
+        ),
+      ),
+      subtitle: controller.screenSubtitle,
+      trailing: _buildPeriodSelector(context, isDark),
+      compactBreakpoint: 560.0,
     );
   }
 

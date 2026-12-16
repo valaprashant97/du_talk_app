@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
+import '../../../core/widgets/responsive_section_header.dart';
 import '../../../data/enums/practice_enums.dart';
 
 class SessionHeader extends StatelessWidget {
@@ -20,96 +21,64 @@ class SessionHeader extends StatelessWidget {
 
     final primaryTextColor =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    final titleSection = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final titleWidget = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 6,
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 6,
-          children: [
-            Text(
-              'Start Practice Session',
-              style: AppTypography.settingsHeaderTitle.copyWith(
+        Text(
+          'Start Practice Session',
+          style: AppTypography.settingsHeaderTitle.copyWith(
+            color: primaryTextColor,
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 4,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkCard : AppColors.lightCard,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.auto_awesome_rounded,
+                size: 13,
                 color: primaryTextColor,
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-                border: Border.all(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              const SizedBox(width: 4),
+              Text(
+                'AI Coach',
+                style: AppTypography.badgeText.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: primaryTextColor,
+                  letterSpacing: 0.2,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 13,
-                    color: primaryTextColor,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'AI Coach',
-                    style: AppTypography.badgeText.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: primaryTextColor,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Choose your practice mode and personalize your AI learning session.',
-          style: AppTypography.settingsHeaderSubtitle.copyWith(
-            color: secondaryTextColor,
+            ],
           ),
         ),
       ],
     );
 
-    final modeSwitcher = _HeaderModeSwitcher(
-      selectedModule: selectedModule,
-      onSelectModule: onSelectModule,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 760) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              titleSection,
-              AppSpacing.h16,
-              modeSwitcher,
-            ],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: titleSection),
-            AppSpacing.w20,
-            modeSwitcher,
-          ],
-        );
-      },
+    return ResponsiveSectionHeader(
+      title: titleWidget,
+      subtitle:
+          'Choose your practice mode and personalize your AI learning session.',
+      trailing: _HeaderModeSwitcher(
+        selectedModule: selectedModule,
+        onSelectModule: onSelectModule,
+      ),
+      compactBreakpoint: 560.0,
+      trailingSpacing: AppSpacing.xl,
     );
   }
 }
