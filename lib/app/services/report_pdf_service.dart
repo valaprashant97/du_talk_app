@@ -447,9 +447,10 @@ class ReportPdfService {
   }
 
   static pw.Widget _buildMetricRow(FeedbackMetric metric) {
-    final clamped = metric.score.clamp(0, 100);
-    final fillFraction = clamped / 100.0;
-    final barColor = _colorForScore(clamped);
+    final maxScore = metric.maxScore > 0 ? metric.maxScore : 100;
+    final clamped = metric.score.clamp(0, maxScore);
+    final fillFraction = metric.progressRatio;
+    final barColor = _colorForScore((fillFraction * 100).round());
 
     return pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 8),
@@ -498,7 +499,7 @@ class ReportPdfService {
                     pw.SizedBox(width: 8),
                   ],
                   pw.Text(
-                    '$clamped%',
+                    '$clamped/$maxScore',
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight: pw.FontWeight.bold,

@@ -51,14 +51,16 @@ void main() {
         durationText: '4m 56s',
         metrics: const [
           FeedbackMetric(
-            title: 'Confidence',
-            score: 69,
-            icon: Icons.psychology_outlined,
-            status: 'Needs Focus',
+            title: 'Response Relevance',
+            score: 11,
+            maxScore: 15,
+            icon: Icons.track_changes_rounded,
+            status: 'Strong',
           ),
           FeedbackMetric(
             title: 'Communication Skills',
-            score: 83,
+            score: 8,
+            maxScore: 10,
             icon: Icons.forum_outlined,
             status: 'Strong',
           ),
@@ -148,10 +150,11 @@ void main() {
       ctrl.sessionDuration.value = const Duration(minutes: 5, seconds: 15);
       ctrl.metrics.assignAll(const [
         FeedbackMetric(
-          title: 'Technical Knowledge',
-          score: 90,
+          title: 'Subject Knowledge',
+          score: 18,
+          maxScore: 20,
           icon: Icons.code_rounded,
-          status: 'Strong',
+          status: 'Excellent',
         ),
       ]);
 

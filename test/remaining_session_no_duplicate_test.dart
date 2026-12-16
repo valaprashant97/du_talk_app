@@ -13,7 +13,8 @@ import 'package:du_talk_app/app/modules/progress/controllers/progress_controller
 import 'package:du_talk_app/app/modules/review_feedback/controllers/review_feedback_controller.dart';
 import 'package:du_talk_app/app/modules/session/controllers/session_controller.dart';
 import 'package:du_talk_app/app/services/ai_service.dart';
-import 'package:du_talk_app/app/services/transcript_evaluator.dart';
+import 'package:du_talk_app/app/services/evaluation_config.dart';
+import 'package:du_talk_app/app/services/transcript_evaluator.dart' show SessionEvaluationResult;
 import 'package:du_talk_app/app/services/tts_service.dart';
 import 'package:du_talk_app/app/services/whisper_stt_service.dart';
 
@@ -62,24 +63,20 @@ class _ScriptedEvalAiService extends AiService {
       overallScore: evalScore,
       overallGrade: evalScore >= 80 ? 'Strong' : 'Good',
       summary: evalSummary,
-      metrics: TranscriptEvaluator.buildMetricsFromCoreScores(
-        module: module,
-        overallScore: evalScore,
-        communication: evalScore,
-        fluency: evalScore,
-        grammar: evalScore,
-        confidence: evalScore,
-        technicalRelevance: evalScore,
-        speakingMetrics: const SpeakingMetricsSummary(
-          wordsPerMinute: 120,
-          fillerCount: 0,
-          answerCount: 2,
-          avgAnswerWords: 12,
-          minAnswerWords: 8,
-          maxAnswerWords: 16,
-          weakestAnswer: '',
-        ),
-      ),
+      metrics: EvaluationConfig.metricsForModule(module)
+          .map(
+            (def) => FeedbackMetric(
+              title: def.name,
+              score: (def.maxMarks * (evalScore / 100.0)).round(),
+              maxScore: def.maxMarks,
+              icon: FeedbackMetric.iconForTitle(def.name),
+              status: EvaluationConfig.statusForScore(
+                (def.maxMarks * (evalScore / 100.0)).round(),
+                def.maxMarks,
+              ),
+            ),
+          )
+          .toList(),
       keyStrengths: const ['Clear communication'],
       areasToImprove: const ['Add concrete metrics'],
       improvementTips: const ['Practice STAR stories'],
@@ -216,7 +213,7 @@ void main() {
       expect(dbMessages.length, equals(firstMsgCount + 2));
 
       final dbMetrics = await dbService.getSessionMetrics(originalSessionId);
-      expect(dbMetrics.length, equals(10));
+      expect(dbMetrics.length, equals(7));
 
       // 4. Simulate app restart / DB reload -> Progress stats & list remain deduplicated & updated
       await homeCtrl.reloadSessionsFromDatabase();

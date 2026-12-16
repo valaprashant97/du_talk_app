@@ -53,22 +53,19 @@ void main() {
     expect(find.text('SESSION START'), findsNothing);
     expect(find.text('SESSION END'), findsNothing);
 
-    // Verify Interview mode specific 10 metrics
-    expect(find.text('Confidence'), findsOneWidget);
-    expect(find.text('Communication Skills'), findsOneWidget);
+    // Verify Interview mode specific 7 metrics
+    expect(find.text('Response Relevance'), findsOneWidget);
     expect(find.text('Answer Quality'), findsOneWidget);
-    expect(find.text('Technical Knowledge'), findsOneWidget);
+    expect(find.text('Subject Knowledge'), findsOneWidget);
     expect(find.text('Problem-Solving Skills'), findsOneWidget);
     expect(find.text('Answer Structure'), findsOneWidget);
-    expect(find.text('English Fluency'), findsOneWidget);
+    expect(find.text('Communication Skills'), findsOneWidget);
     expect(find.text('Professionalism'), findsOneWidget);
-    expect(find.text('Interview Readiness'), findsOneWidget);
-    expect(find.text('Response Relevance'), findsOneWidget);
 
     // Verify Insights
     expect(find.text('Key Strengths'), findsOneWidget);
     expect(find.text('Areas to Improve'), findsOneWidget);
-    expect(find.text('Improvement Tips'), findsOneWidget);
+    expect(find.text('Important Tips'), findsOneWidget);
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
@@ -110,22 +107,18 @@ void main() {
     expect(find.text('SESSION START'), findsNothing);
     expect(find.text('SESSION END'), findsNothing);
 
-    // Verify English Conversation mode specific 10 metrics
-    expect(find.text('English Fluency'), findsOneWidget);
+    // Verify English Conversation mode specific 6 metrics
     expect(find.text('Grammar'), findsOneWidget);
-    expect(find.text('Vocabulary'), findsOneWidget);
-    expect(find.text('Pronunciation'), findsOneWidget);
-    expect(find.text('Confidence'), findsOneWidget);
     expect(find.text('Sentence Formation'), findsOneWidget);
-    expect(find.text('Speaking Clarity'), findsOneWidget);
-    expect(find.text('Comprehension'), findsOneWidget);
+    expect(find.text('Vocabulary'), findsOneWidget);
     expect(find.text('Conversation Skills'), findsOneWidget);
-    expect(find.text('Filler Word Control'), findsOneWidget);
+    expect(find.text('Comprehension'), findsOneWidget);
+    expect(find.text('Response Relevance'), findsOneWidget);
 
     // Verify Insights
     expect(find.text('Key Strengths'), findsOneWidget);
     expect(find.text('Areas to Improve'), findsOneWidget);
-    expect(find.text('Improvement Tips'), findsOneWidget);
+    expect(find.text('Important Tips'), findsOneWidget);
 
     // Verify Navigation Actions
     expect(find.text('Back to Home'), findsWidgets);
@@ -170,22 +163,23 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify dynamic scores and grades are populated from real conversation data
-    expect(reviewCtrl.overallScore.value, greaterThan(60));
+    expect(reviewCtrl.overallScore.value, greaterThan(50));
     expect(reviewCtrl.overallGrade.value, isNotEmpty);
     expect(reviewCtrl.performanceSummary.value, isNotEmpty);
-    expect(reviewCtrl.metrics.length, equals(10));
+    expect(reviewCtrl.metrics.length, equals(7));
 
     // Verify dynamic metrics reflect the conversation
-    final techMetric = reviewCtrl.metrics.firstWhere((m) => m.title == 'Technical Knowledge');
-    expect(techMetric.score, greaterThanOrEqualTo(75));
+    final subjectMetric = reviewCtrl.metrics.firstWhere((m) => m.title == 'Subject Knowledge');
+    expect(subjectMetric.maxScore, equals(20));
+    expect(subjectMetric.score, greaterThanOrEqualTo(10));
 
     // Verify key strengths, areas to improve, and tips are dynamically generated
     expect(reviewCtrl.keyStrengths.isNotEmpty, isTrue);
     expect(reviewCtrl.areasToImprove.isNotEmpty, isTrue);
     expect(reviewCtrl.improvementTips.isNotEmpty, isTrue);
 
-    // Verify UI displays the dynamic score and topic
-    expect(find.text('${reviewCtrl.overallScore.value}'), findsOneWidget);
+    // Verify UI displays the dynamic score out of 100 and topic
+    expect(find.text('${reviewCtrl.overallScore.value}/100'), findsOneWidget);
     expect(find.text('Flutter Developer Interview'), findsWidgets);
   });
 
@@ -228,9 +222,10 @@ void main() {
 
     // Verify English conversation metrics are generated from conversation
     expect(reviewCtrl.currentModule.value, equals(PracticeModule.englishConversation));
-    expect(reviewCtrl.metrics.length, equals(10));
-    expect(reviewCtrl.metrics.any((m) => m.title == 'English Fluency'), isTrue);
-    expect(reviewCtrl.metrics.any((m) => m.title == 'Filler Word Control'), isTrue);
+    expect(reviewCtrl.metrics.length, equals(6));
+    expect(reviewCtrl.metrics.any((m) => m.title == 'Grammar'), isTrue);
+    expect(reviewCtrl.metrics.any((m) => m.title == 'Sentence Formation'), isTrue);
+    expect(reviewCtrl.metrics.any((m) => m.title == 'Comprehension'), isTrue);
 
     // Verify insights are generated
     expect(reviewCtrl.keyStrengths.isNotEmpty, isTrue);

@@ -2291,10 +2291,7 @@ class AiService extends GetxService {
       );
     }
 
-    final speakingMetrics = TranscriptEvaluator.computeSpeakingMetrics(
-      transcriptHistory,
-      sessionDuration: sessionDuration,
-    );
+    final textSummary = TranscriptEvaluator.summarizeTranscript(transcriptHistory);
 
     if (module == PracticeModule.mockInterview) {
       final config = InterviewConfig(
@@ -2327,7 +2324,7 @@ class AiService extends GetxService {
         config: config,
         memory: agent.memory,
         transcriptHistory: transcriptHistory,
-        metrics: speakingMetrics,
+        textSummary: textSummary,
       );
 
       final rawReply = await sendChatMessage(
@@ -2347,7 +2344,7 @@ class AiService extends GetxService {
       final evaluation = EvaluationReportParser.parse(
         rawReply,
         module,
-        speakingMetrics: speakingMetrics,
+        textSummary: textSummary,
         expectedSelectedSkills: [...config.technicalSkills, ...config.softSkills],
         untestedTopics: agent.memory.remainingTopics,
         transcriptHistory: transcriptHistory,
@@ -2381,7 +2378,7 @@ class AiService extends GetxService {
     final evalPrompts = const EnglishPromptBuilder().buildFeedbackReportPrompts(
       config: engConfig,
       transcriptHistory: transcriptHistory,
-      metrics: speakingMetrics,
+      textSummary: textSummary,
     );
 
     final rawReply = await sendChatMessage(
@@ -2401,7 +2398,7 @@ class AiService extends GetxService {
     final evaluation = EvaluationReportParser.parse(
       rawReply,
       module,
-      speakingMetrics: speakingMetrics,
+      textSummary: textSummary,
       transcriptHistory: transcriptHistory,
     );
     if (evaluation == null) {

@@ -1,6 +1,7 @@
 import '../../data/enums/practice_enums.dart';
 import '../../data/models/transcript_message.dart';
-import '../../services/transcript_evaluator.dart' show SpeakingMetricsSummary;
+import '../../services/evaluation_config.dart';
+import '../../services/transcript_evaluator.dart' show TranscriptTextSummary;
 import '../configs/interview_config.dart';
 import '../memory/interview_memory.dart';
 
@@ -248,25 +249,28 @@ class InterviewPromptBuilder {
     required InterviewConfig config,
     required InterviewMemory memory,
     required List<TranscriptMessage> transcriptHistory,
-    required SpeakingMetricsSummary metrics,
+    required TranscriptTextSummary textSummary,
   }) {
     final allSelectedSkills = <String>[
       ...config.technicalSkills,
       ...config.softSkills,
     ];
+    final metricSchemaLines = EvaluationConfig.mockInterviewMetrics
+        .map((m) => '    "${m.name}": <integer 0-${m.maxMarks}>')
+        .join(',\n');
+    final metricGuidelines = EvaluationConfig.mockInterviewMetrics
+        .map((m) => '- ${m.name} (0-${m.maxMarks}): ${m.guideline}')
+        .join('\n');
 
     final systemPrompt = '''
-Evaluate this completed mock interview strictly from the transcript, tracked evidence, and speaking metrics below.
+Evaluate this completed mock interview using ONLY the complete text transcript and tracked context below.
 Return ONLY valid JSON (no markdown fences or extra text):
 {
-  "overall_score": <0-100>,
-  "overall_grade": "<short grade>",
-  "summary": "<2 concise sentences giving overall assessment>",
-  "communication": <0-100>,
-  "fluency": <0-100>,
-  "grammar": <0-100>,
-  "confidence": <0-100>,
-  "technical_relevance": <0-100>,
+  "summary": "<2 concise sentences grounded in actual candidate answers>",
+  "metrics": {
+$metricSchemaLines
+  },
+  "insufficient_evidence_metrics": ["<exact metric name if evidence is insufficient>"],
   "selected_skills": [
     {"skill": "<exact selected skill>", "assessed": true, "score": <0-100 or null>, "note": "<evidence or not assessed>"}
   ],
@@ -274,15 +278,24 @@ Return ONLY valid JSON (no markdown fences or extra text):
   "weak_answers": [
     {"weak_point": "<what was weak or missing>", "better_version": "<concise stronger answer>"}
   ],
-  "strengths": ["<s1>", "<s2>", "<s3>"],
-  "improvements": ["<i1>", "<i2>", "<i3>"],
-  "improved_sample_answer": "<1 concise upgraded version of the candidate's weakest answer>",
-  "next_steps": ["<step 1>", "<step 2>"]
+  "key_strengths": ["<specific evidence-based strength from candidate answers>"],
+  "areas_to_improve": ["<specific weakness with example from candidate answers>"],
+  "important_tips": ["<practical personalized recommendation targeting observed weaknesses>"]
 }
-Rules:
-- For any selected skill that was NOT discussed in the transcript, set "assessed": false, "score": null, and "note": "not assessed".
-- Ground every strength and weakness in actual candidate replies.
-- Keep summary and each string concise (under 18 words) so all JSON fields complete cleanly.''';
+
+Metric Guidelines (total = 100 marks):
+$metricGuidelines
+
+Strict Evaluation Rules:
+1. Read and analyze the COMPLETE conversation transcript before assigning any score.
+2. Use Interviewer messages only to understand questions, context, and conversation flow; evaluate ONLY the Candidate's responses.
+3. Evaluate all Candidate responses together (consistency, improvement, repeated mistakes), not just the last answer.
+4. Assign integer marks strictly within each metric's maximum marks based on actual evidence.
+5. Never invent, estimate, or inflate scores; do not award marks for information the candidate never demonstrated.
+6. If there is not enough evidence for a metric, score it low/0 and include its exact name in "insufficient_evidence_metrics".
+7. Do NOT evaluate pronunciation, voice confidence, speaking clarity, or any audio-dependent trait from text.
+8. For any selected skill that was NOT discussed in the transcript, set "assessed": false, "score": null, and "note": "not assessed".
+9. Ground every strength, area to improve, and tip in actual candidate text from the transcript.''';
 
     final details = StringBuffer()
       ..writeln(
@@ -299,24 +312,12 @@ Rules:
       'Covered Topics: ${memory.coveredTopics.isEmpty ? "None" : memory.coveredTopics.join(", ")} | '
       'Untested Remaining Topics: ${memory.remainingTopics.isEmpty ? "None" : memory.remainingTopics.join(", ")}',
     );
-    if (memory.strengths.isNotEmpty) {
-      details.writeln('Tracked Strengths: ${memory.strengths.join(" ; ")}');
-    }
-    if (memory.gaps.isNotEmpty) {
-      details.writeln('Tracked Gaps: ${memory.gaps.join(" ; ")}');
-    }
     details.writeln(
-      'Code Metrics: wpm=${metrics.wordsPerMinute.round()}, '
-      'fillers=${metrics.fillerCount}, answers=${metrics.answerCount}, '
-      'avg_words=${metrics.avgAnswerWords.round()}',
+      'Text Summary: candidate_turns=${textSummary.userTurnCount}, '
+      'total_candidate_words=${textSummary.totalUserWords}, '
+      'avg_words_per_turn=${textSummary.avgWordsPerTurn.round()}',
     );
-    if (metrics.weakestAnswer.isNotEmpty) {
-      details.writeln(
-        'Weakest Answer: "${sanitizePromptField(metrics.weakestAnswer)}"',
-      );
-    }
-
-    details.writeln('Transcript:');
+    details.writeln('Complete Transcript:');
     for (final m in transcriptHistory) {
       final clean = sanitizePromptField(m.text);
       if (clean.isEmpty) continue;

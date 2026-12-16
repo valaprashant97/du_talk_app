@@ -143,7 +143,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
+                      'Comprehensive text-based evaluation of your practice performance and key metrics.',
                       style: AppTypography.settingsHeaderSubtitle.copyWith(
                         color: secondaryTextColor,
                       ),
@@ -171,7 +171,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Comprehensive evaluation of your practice performance, fluency, and key metrics.',
+                'Comprehensive text-based evaluation of your practice performance and key metrics.',
                 style: AppTypography.settingsHeaderSubtitle.copyWith(
                   color: secondaryTextColor,
                 ),
@@ -479,13 +479,13 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              '$score',
+              '$score/100',
               style: TextStyle(
-                fontSize: 34,
+                fontSize: 24,
                 fontWeight: FontWeight.w900,
                 color: scoreColor,
                 height: 1.0,
-                letterSpacing: -1,
+                letterSpacing: -0.5,
               ),
             ),
             const SizedBox(height: 3),
@@ -615,7 +615,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${metric.score}%',
+                        '${metric.score}/${metric.maxScore}',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
@@ -628,7 +628,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
                     child: LinearProgressIndicator(
-                      value: metric.score / 100.0,
+                      value: metric.progressRatio,
                       minHeight: 5,
                       backgroundColor: isDark
                           ? AppColors.darkActiveItemBg
@@ -679,7 +679,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
     );
 
     final tipsCard = _buildInsightCard(
-      title: 'Improvement Tips',
+      title: 'Important Tips',
       icon: Icons.lightbulb_outline_rounded,
       accentColor: isDark ? AppColors.primaryLight : AppColors.primary,
       items: controller.improvementTips,

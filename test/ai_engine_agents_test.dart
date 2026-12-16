@@ -571,14 +571,16 @@ void main() {
       () {
         const rawJson = '''
 {
-  "overall_score": 82,
-  "overall_grade": "Strong Hire",
   "summary": "Solid Flutter fundamentals with clear state management reasoning. Docker was not explored due to time.",
-  "communication": 84,
-  "fluency": 80,
-  "grammar": 85,
-  "confidence": 82,
-  "technical_relevance": 79,
+  "metrics": {
+    "Response Relevance": 13,
+    "Answer Quality": 16,
+    "Subject Knowledge": 17,
+    "Problem-Solving Skills": 12,
+    "Answer Structure": 8,
+    "Communication Skills": 8,
+    "Professionalism": 8
+  },
   "selected_skills": [
     {"skill": "Flutter", "assessed": true, "score": 86, "note": "Explained GetX reactive lifecycle clearly."},
     {"skill": "Docker", "assessed": true, "score": 70, "note": "Claimed assessed erroneously"}
@@ -590,9 +592,9 @@ void main() {
       "better_version": "I cache immutable API responses in SQLite with a 5-minute TTL and ETag validation."
     }
   ],
-  "strengths": ["Clear real project examples"],
-  "improvements": ["Quantify performance wins with latency numbers"],
-  "next_steps": ["Practice multi-stage Docker builds"]
+  "key_strengths": ["Clear real project examples"],
+  "areas_to_improve": ["Quantify performance wins with latency numbers"],
+  "important_tips": ["Practice multi-stage Docker builds"]
 }
 ''';
 
@@ -616,7 +618,7 @@ void main() {
         final result = EvaluationReportParser.parse(
           rawJson,
           PracticeModule.mockInterview,
-          speakingMetrics: TranscriptEvaluator.computeSpeakingMetrics(history),
+          textSummary: TranscriptEvaluator.summarizeTranscript(history),
           expectedSelectedSkills: const ['Flutter', 'Docker', 'Communication'],
           untestedTopics: const ['Docker'],
           transcriptHistory: history,
