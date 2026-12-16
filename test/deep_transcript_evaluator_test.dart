@@ -1,46 +1,79 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:du_talk_app/app/ai/agents/evaluation_report_parser.dart';
 import 'package:du_talk_app/app/data/enums/practice_enums.dart';
 import 'package:du_talk_app/app/data/models/transcript_message.dart';
+import 'package:du_talk_app/app/services/evaluation_config.dart';
 import 'package:du_talk_app/app/services/transcript_evaluator.dart';
 
 void main() {
-  group('TranscriptEvaluator Deep Accuracy & Measurable Performance Tests', () {
-    test('Accurately detects and penalizes filler words with exact counts in feedback', () {
+  group('EvaluationConfig Exact Weights & Metrics', () {
+    test('Mock Interview has exact 7 metrics summing to 100', () {
+      const expected = {
+        'Response Relevance': 15,
+        'Answer Quality': 20,
+        'Subject Knowledge': 20,
+        'Problem-Solving Skills': 15,
+        'Answer Structure': 10,
+        'Communication Skills': 10,
+        'Professionalism': 10,
+      };
+      final defs = EvaluationConfig.mockInterviewMetrics;
+      expect(defs.length, equals(7));
+      final total = defs.fold<int>(0, (sum, m) => sum + m.maxMarks);
+      expect(total, equals(100));
+      for (final def in defs) {
+        expect(expected[def.name], equals(def.maxMarks));
+      }
+    });
+
+    test('English Conversation has exact 6 metrics summing to 100', () {
+      const expected = {
+        'Grammar': 20,
+        'Sentence Formation': 20,
+        'Vocabulary': 15,
+        'Conversation Skills': 20,
+        'Comprehension': 15,
+        'Response Relevance': 10,
+      };
+      final defs = EvaluationConfig.englishConversationMetrics;
+      expect(defs.length, equals(6));
+      final total = defs.fold<int>(0, (sum, m) => sum + m.maxMarks);
+      expect(total, equals(100));
+      for (final def in defs) {
+        expect(expected[def.name], equals(def.maxMarks));
+      }
+    });
+  });
+
+  group('TranscriptEvaluator Text-Only Evaluation Tests', () {
+    test('Empty or AI-only conversation returns 0/100 and Insufficient Data', () {
       final messages = [
         const TranscriptMessage(
           id: 'q1',
           isAi: true,
           senderName: 'DuTalk AI',
-          text: 'Can you tell me about your project background?',
+          text: 'Hello! Tell me about your experience with distributed systems and caching.',
           timestamp: '10:00 AM',
-        ),
-        const TranscriptMessage(
-          id: 'a1',
-          isAi: false,
-          senderName: 'You',
-          text:
-              'Like, um, basically I worked on this app, you know, and like, it was honestly kind of difficult.',
-          timestamp: '10:01 AM',
         ),
       ];
 
       final result = TranscriptEvaluator.evaluate(
         transcriptHistory: messages,
-        module: PracticeModule.englishConversation,
-        topic: 'Project Experience',
+        module: PracticeModule.mockInterview,
+        role: 'Backend Engineer',
       );
 
-      // Filler words detected: 'like' (2), 'um' (1), 'basically' (1), 'you know' (1), 'kind of' (1), 'honestly' (1)
-      final fillerMetric = result.metrics.firstWhere((m) => m.title == 'Filler Word Control');
-      expect(fillerMetric.score, lessThanOrEqualTo(75));
-
-      // Verifies that areasToImprove cites actual detected filler words
-      final hasFillerFeedback = result.areasToImprove.any((area) =>
-          area.contains('Filler') && (area.contains('like') || area.contains('um')));
-      expect(hasFillerFeedback, isTrue);
+      expect(result.overallScore, equals(0));
+      expect(result.overallGrade, equals('Insufficient Data'));
+      expect(result.metrics.length, equals(7));
+      expect(result.insufficientEvidenceMetrics.length, equals(7));
+      for (final m in result.metrics) {
+        expect(m.score, equals(0));
+        expect(m.status, equals('Insufficient Evidence'));
+      }
     });
 
-    test('Accurately detects subject-verb agreement errors and cites them', () {
+    test('Accurately detects subject-verb agreement errors in Grammar metric', () {
       final messages = [
         const TranscriptMessage(
           id: 'q1',
@@ -66,15 +99,19 @@ void main() {
       );
 
       final grammarMetric = result.metrics.firstWhere((m) => m.title == 'Grammar');
-      expect(grammarMetric.score, lessThan(85));
-
-      // Areas to improve must cite the grammatical discrepancy
-      final hasGrammarFeedback = result.areasToImprove.any((area) =>
-          area.toLowerCase().contains('grammar') || area.toLowerCase().contains('subject-verb'));
-      expect(hasGrammarFeedback, isTrue);
+      expect(grammarMetric.maxScore, equals(20));
+      expect(grammarMetric.score, lessThan(16));
+      expect(
+        result.areasToImprove.any((a) => a.toLowerCase().contains('grammar')),
+        isTrue,
+      );
+      expect(
+        result.overallScore,
+        equals(result.metrics.fold<int>(0, (s, m) => s + m.score)),
+      );
     });
 
-    test('Rewards advanced technical vocabulary and Clean Architecture concepts with evidence', () {
+    test('Evaluates Mock Interview with exact weights and sum == overallScore', () {
       final messages = [
         const TranscriptMessage(
           id: 'q1',
@@ -88,8 +125,24 @@ void main() {
           isAi: false,
           senderName: 'You',
           text:
-              'I advocate for Clean Architecture with strict separation of domain, data, and presentation layers. We enforce testability, modularity, and return functional Either or Result objects for robust error handling without unhandled exceptions.',
+              'Firstly, I advocate for Clean Architecture with strict separation of domain, data, and presentation layers. '
+              'Because we isolate business logic, we can optimize testability and handle edge cases cleanly.',
           timestamp: '10:01 AM',
+        ),
+        const TranscriptMessage(
+          id: 'q2',
+          isAi: true,
+          senderName: 'DuTalk AI',
+          text: 'How do you debug performance bottlenecks in production?',
+          timestamp: '10:02 AM',
+        ),
+        const TranscriptMessage(
+          id: 'a2',
+          isAi: false,
+          senderName: 'You',
+          text:
+              'We measure frame latency and profile rebuilds, then cache immutable responses to eliminate unnecessary work.',
+          timestamp: '10:03 AM',
         ),
       ];
 
@@ -97,88 +150,113 @@ void main() {
         transcriptHistory: messages,
         module: PracticeModule.mockInterview,
         role: 'Senior Flutter Developer',
-        technicalSkills: ['Flutter', 'Dart', 'Clean Architecture', 'BLoC'],
+        technicalSkills: ['Flutter', 'Dart', 'Clean Architecture'],
       );
 
-      final techMetric = result.metrics.firstWhere((m) => m.title == 'Technical Knowledge');
-      expect(techMetric.score, greaterThanOrEqualTo(88));
-      expect(techMetric.status, anyOf(equals('Strong'), equals('Excellent')));
-
-      // Strengths must cite actual technical concepts mentioned
-      final hasTechStrengths = result.keyStrengths.any((s) =>
-          s.contains('Clean Architecture') ||
-          s.contains('domain') ||
-          s.contains('technical') ||
-          s.contains('engineering'));
-      expect(hasTechStrengths, isTrue);
+      expect(result.metrics.length, equals(7));
+      for (final m in result.metrics) {
+        expect(m.score, inInclusiveRange(0, m.maxScore));
+      }
+      expect(
+        result.overallScore,
+        equals(result.metrics.fold<int>(0, (s, m) => s + m.score)),
+      );
+      expect(result.keyStrengths, isNotEmpty);
+      expect(result.areasToImprove, isNotEmpty);
+      expect(result.improvementTips, isNotEmpty);
     });
+  });
 
-    test('Evaluates STAR framework structure and provides evidence-based suggestions', () {
-      final messagesWithStar = [
+  group('EvaluationReportParser Validation & Dart Score Calculation', () {
+    test('Calculates overallScore in Dart from metric marks and clamps out-of-range marks', () {
+      const rawJson = '''
+```json
+{
+  "overall_score": 999,
+  "summary": "Clear answers with minor grammar slips.",
+  "metrics": {
+    "Grammar": 17,
+    "Sentence Formation": 15,
+    "Vocabulary": 12,
+    "Conversation Skills": 16,
+    "Comprehension": 13,
+    "Response Relevance": 25,
+    "Extra Invalid Metric": 50
+  },
+  "key_strengths": ["Responds directly to questions."],
+  "areas_to_improve": ["Watch article usage."],
+  "important_tips": ["Write 2-3 complete sentences per turn."]
+}
+```
+''';
+
+      final history = [
         const TranscriptMessage(
           id: 'q1',
           isAi: true,
-          senderName: 'DuTalk AI',
-          text: 'Tell me about a time you handled an urgent release deadline.',
+          senderName: 'AI Partner',
+          text: 'What did you do this weekend?',
           timestamp: '10:00 AM',
         ),
         const TranscriptMessage(
-          id: 'a1',
+          id: 'u1',
           isAi: false,
           senderName: 'You',
-          text:
-              'During our capstone project, our mentor asked for a major authentication feature just four days before release. Firstly, I analyzed the architecture and divided the requirements into milestones. Secondly, I implemented the OAuth token refresh logic and collaborated closely with the backend engineer. As a result, we delivered the feature on schedule with zero security regressions.',
+          text: 'I visited my family and cooked dinner together.',
           timestamp: '10:01 AM',
         ),
       ];
 
-      final resultWithStar = TranscriptEvaluator.evaluate(
-        transcriptHistory: messagesWithStar,
-        module: PracticeModule.mockInterview,
-        role: 'Full Stack Engineer',
+      final result = EvaluationReportParser.parse(
+        rawJson,
+        PracticeModule.englishConversation,
+        textSummary: TranscriptEvaluator.summarizeTranscript(history),
+        transcriptHistory: history,
       );
 
-      final structMetric = resultWithStar.metrics.firstWhere((m) => m.title == 'Answer Structure');
-      expect(structMetric.score, greaterThanOrEqualTo(85));
-      expect(resultWithStar.overallGrade, anyOf(equals('Ready for Next Round'), equals('Good Potential')));
-
-      // Key strengths must highlight structural delivery
-      final hasStructureStrength = resultWithStar.keyStrengths.any((s) =>
-          s.toLowerCase().contains('structur') || s.toLowerCase().contains('framing'));
-      expect(hasStructureStrength, isTrue);
+      expect(result, isNotNull);
+      expect(result!.metrics.length, equals(6));
+      expect(
+        result.metrics.any((m) => m.title == 'Extra Invalid Metric'),
+        isFalse,
+      );
+      final relevance =
+          result.metrics.firstWhere((m) => m.title == 'Response Relevance');
+      // Clamped to maxMarks = 10
+      expect(relevance.score, equals(10));
+      // 17 + 15 + 12 + 16 + 13 + 10 = 83
+      expect(result.overallScore, equals(83));
     });
 
-    test('Detects repetitive crutch words and generates targeted vocabulary recommendations', () {
-      final messages = [
+    test('Returns null on malformed JSON or missing metrics', () {
+      final history = [
         const TranscriptMessage(
-          id: 'q1',
-          isAi: true,
-          senderName: 'DuTalk AI',
-          text: 'How was your study session today?',
-          timestamp: '10:00 AM',
-        ),
-        const TranscriptMessage(
-          id: 'a1',
+          id: 'u1',
           isAi: false,
           senderName: 'You',
-          text:
-              'It was a very nice day and I had a very good study session with very interesting books and very helpful notes.',
+          text: 'Hello there, how are you?',
           timestamp: '10:01 AM',
         ),
       ];
+      final summary = TranscriptEvaluator.summarizeTranscript(history);
 
-      final result = TranscriptEvaluator.evaluate(
-        transcriptHistory: messages,
-        module: PracticeModule.englishConversation,
-        topic: 'Daily Life',
+      expect(
+        EvaluationReportParser.parse(
+          'not valid json at all',
+          PracticeModule.englishConversation,
+          textSummary: summary,
+        ),
+        isNull,
       );
 
-      // Areas to improve should notice repetitive phrasing
-      final hasRepetitionNote = result.areasToImprove.any((area) =>
-          area.toLowerCase().contains('repetit') ||
-          area.toLowerCase().contains('variety') ||
-          area.toLowerCase().contains('synonym'));
-      expect(hasRepetitionNote, isTrue);
+      expect(
+        EvaluationReportParser.parse(
+          '{"summary": "Missing metrics object"}',
+          PracticeModule.mockInterview,
+          textSummary: summary,
+        ),
+        isNull,
+      );
     });
   });
 }

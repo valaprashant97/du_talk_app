@@ -18,6 +18,7 @@ import '../../interview_session/controllers/interview_session_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../profile/models/profile_model.dart';
 import '../../session/controllers/session_controller.dart';
+import '../../../services/evaluation_config.dart';
 import '../../../services/report_pdf_service.dart';
 import '../../../services/tts_service.dart';
 import '../../../services/transcript_evaluator.dart';
@@ -25,20 +26,26 @@ import '../../../services/transcript_evaluator.dart';
 class FeedbackMetric {
   final String title;
   final int score;
+  final int maxScore;
   final IconData icon;
   final String status;
 
   const FeedbackMetric({
     required this.title,
     required this.score,
+    required this.maxScore,
     required this.icon,
     required this.status,
   });
+
+  double get progressRatio =>
+      maxScore > 0 ? (score / maxScore).clamp(0.0, 1.0) : 0.0;
 
   Map<String, dynamic> toMap({String? sessionId}) {
     final map = <String, dynamic>{
       'title': title,
       'score': score,
+      'max_score': maxScore,
       'icon_code_point': icon.codePoint,
       'status': status,
     };
@@ -50,12 +57,16 @@ class FeedbackMetric {
 
   factory FeedbackMetric.fromMap(
     Map<String, dynamic> map, {
+    PracticeModule? module,
     IconData fallbackIcon = Icons.star_outline_rounded,
   }) {
     final title = map['title']?.toString() ?? '';
+    final maxScore = (map['max_score'] as int?) ??
+        EvaluationConfig.resolveMaxMarks(title, module: module);
     return FeedbackMetric(
       title: title,
-      score: (map['score'] as int?) ?? 0,
+      score: ((map['score'] as int?) ?? 0).clamp(0, maxScore),
+      maxScore: maxScore,
       icon: iconForTitle(title, fallback: fallbackIcon),
       status: map['status']?.toString() ?? '',
     );
@@ -66,42 +77,30 @@ class FeedbackMetric {
     IconData fallback = Icons.star_outline_rounded,
   }) {
     switch (title.toLowerCase().trim()) {
-      case 'confidence':
-        return Icons.psychology_outlined;
-      case 'communication skills':
-        return Icons.forum_outlined;
+      case 'response relevance':
+        return Icons.track_changes_rounded;
       case 'answer quality':
         return Icons.star_outline_rounded;
-      case 'technical knowledge':
+      case 'subject knowledge':
         return Icons.code_rounded;
       case 'problem-solving skills':
         return Icons.lightbulb_outline_rounded;
       case 'answer structure':
         return Icons.account_tree_outlined;
-      case 'english fluency':
-        return Icons.record_voice_over_outlined;
+      case 'communication skills':
+        return Icons.forum_outlined;
       case 'professionalism':
         return Icons.work_outline_rounded;
-      case 'interview readiness':
-        return Icons.check_circle_outline_rounded;
-      case 'response relevance':
-        return Icons.track_changes_rounded;
       case 'grammar':
         return Icons.spellcheck_rounded;
-      case 'vocabulary':
-        return Icons.menu_book_rounded;
-      case 'pronunciation':
-        return Icons.graphic_eq_rounded;
       case 'sentence formation':
         return Icons.format_align_left_rounded;
-      case 'speaking clarity':
-        return Icons.hearing_rounded;
-      case 'comprehension':
-        return Icons.insights_rounded;
+      case 'vocabulary':
+        return Icons.menu_book_rounded;
       case 'conversation skills':
         return Icons.chat_bubble_outline_rounded;
-      case 'filler word control':
-        return Icons.timelapse_rounded;
+      case 'comprehension':
+        return Icons.insights_rounded;
       default:
         return fallback;
     }
@@ -301,6 +300,50 @@ class ReviewFeedbackController extends GetxController {
       if (!AppDatabase.instance.isInitialized) {
         await AppDatabase.instance.init();
       }
+      final savedMetrics = await AppDatabase.instance.sessionMetricsDao
+          .getMetricsBySessionId(session.id);
+      if (savedMetrics.isNotEmpty &&
+          EvaluationConfig.matchesModuleMetrics(
+            session.module,
+            savedMetrics.map((m) => m.title),
+          )) {
+        final loadedMetrics = savedMetrics.map((item) {
+          final maxMarks = EvaluationConfig.maxMarksFor(
+            session.module,
+            item.title,
+          );
+          final clampedScore = item.score.clamp(0, maxMarks);
+          return FeedbackMetric(
+            title: item.title,
+            score: clampedScore,
+            maxScore: maxMarks,
+            icon: FeedbackMetric.iconForTitle(item.title),
+            status: item.status.isNotEmpty
+                ? item.status
+                : EvaluationConfig.statusForScore(clampedScore, maxMarks),
+          );
+        }).toList();
+        final totalScore =
+            loadedMetrics.fold<int>(0, (sum, m) => sum + m.score);
+        final savedEval = SessionEvaluationResult(
+          overallScore: totalScore,
+          overallGrade: EvaluationConfig.gradeForTotalScore(totalScore),
+          summary: session.summary?.isNotEmpty == true
+              ? session.summary!
+              : 'Loaded evaluated session results ($totalScore/100).',
+          metrics: loadedMetrics,
+          keyStrengths: session.strengths ?? const [],
+          areasToImprove: session.areasToImprove ?? const [],
+          improvementTips: _buildTipsFromSavedMetrics(
+            session.module,
+            loadedMetrics,
+            session.areasToImprove ?? const [],
+          ),
+        );
+        _applyEvaluation(savedEval, session);
+        return;
+      }
+
       final dbMessages = await AppDatabase.instance.transcriptMessageDao
           .getMessagesBySessionId(session.id);
       if (dbMessages.isNotEmpty) {
@@ -367,50 +410,42 @@ class ReviewFeedbackController extends GetxController {
     overallGrade.value = 'N/A';
     performanceSummary.value =
         'No completed practice sessions found yet. Start an English conversation or a mock interview practice session to view personalized analytics and feedback.';
-    metrics.value = isInterview
-        ? _buildEmptyMetrics(const [
-            'Confidence',
-            'Communication Skills',
-            'Answer Quality',
-            'Technical Knowledge',
-            'Problem-Solving Skills',
-            'Answer Structure',
-            'English Fluency',
-            'Professionalism',
-            'Interview Readiness',
-            'Response Relevance',
-          ])
-        : _buildEmptyMetrics(const [
-            'English Fluency',
-            'Grammar',
-            'Vocabulary',
-            'Pronunciation',
-            'Confidence',
-            'Sentence Formation',
-            'Speaking Clarity',
-            'Comprehension',
-            'Conversation Skills',
-            'Filler Word Control',
-          ]);
+    metrics.value = TranscriptEvaluator.buildEmptyMetrics(
+      module,
+      status: 'Pending Practice',
+    );
     keyStrengths.value = const [];
     areasToImprove.value = const [];
     improvementTips.value = const [
       'Start a practice session from the Sessions tab to begin practicing.',
-      'Speak clearly and answer questions thoroughly to generate detailed performance insights.',
+      'Write clear, complete responses to generate detailed text-based performance insights.',
     ];
   }
 
-  List<FeedbackMetric> _buildEmptyMetrics(List<String> titles) {
-    return titles
-        .map(
-          (t) => FeedbackMetric(
-            title: t,
-            score: 0,
-            icon: FeedbackMetric.iconForTitle(t),
-            status: 'Pending Practice',
-          ),
-        )
-        .toList();
+  List<String> _buildTipsFromSavedMetrics(
+    PracticeModule module,
+    List<FeedbackMetric> loadedMetrics,
+    List<String> areas,
+  ) {
+    final sortedLow = [...loadedMetrics]
+      ..sort((a, b) => a.progressRatio.compareTo(b.progressRatio));
+    final tips = <String>[];
+    for (final m in sortedLow.take(2)) {
+      if (m.progressRatio < 0.85) {
+        tips.add(
+          module == PracticeModule.mockInterview
+              ? 'Focus on strengthening ${m.title} (${m.score}/${m.maxScore}) with structured, evidence-backed answers.'
+              : 'Focus on improving ${m.title} (${m.score}/${m.maxScore}) by writing complete, varied sentences.',
+        );
+      }
+    }
+    if (tips.isEmpty && areas.isNotEmpty) {
+      tips.add('Continue practicing to address: ${areas.first}');
+    }
+    if (tips.isEmpty) {
+      tips.add('Maintain your strong performance by practicing regularly.');
+    }
+    return tips;
   }
 
   Future<void> _checkDbForLatestSession(

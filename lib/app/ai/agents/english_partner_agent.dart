@@ -197,45 +197,19 @@ class EnglishPartnerAgent implements ConversationAgent {
     );
 
     if (userMessages.isEmpty || totalUserWords < 3) {
-      return SessionEvaluationResult(
-        overallScore: 0,
-        overallGrade: 'Insufficient Data',
-        summary:
-            'Insufficient conversation data to evaluate. No substantive student turns were recorded during this session.',
-        metrics: const [
-          'English Fluency',
-          'Grammar',
-          'Vocabulary',
-          'Pronunciation',
-          'Confidence',
-          'Sentence Formation',
-          'Speaking Clarity',
-          'Comprehension',
-          'Conversation Skills',
-          'Filler Word Control',
-        ]
-            .map(
-              (title) => TranscriptEvaluator.emptyMetric(title, 'Insufficient Data'),
-            )
-            .toList(),
-        keyStrengths: const ['No evaluated student turns recorded.'],
-        areasToImprove: const [
-          'Speak or write a few responses to receive personalized English feedback.',
-        ],
-        improvementTips: const [
-          'Share 2 to 3 sentences per turn to get meaningful fluency and grammar insights.',
-        ],
+      return TranscriptEvaluator.evaluate(
+        transcriptHistory: history,
+        module: PracticeModule.englishConversation,
+        topic: config.topic,
+        difficulty: config.difficulty,
       );
     }
 
-    final speakingMetrics = TranscriptEvaluator.computeSpeakingMetrics(
-      history,
-      sessionDuration: sessionDuration,
-    );
+    final textSummary = TranscriptEvaluator.summarizeTranscript(history);
     final prompts = promptBuilder.buildFeedbackReportPrompts(
       config: config,
       transcriptHistory: history,
-      metrics: speakingMetrics,
+      textSummary: textSummary,
     );
 
     final handle = AiCancellationHandle();
@@ -266,7 +240,7 @@ class EnglishPartnerAgent implements ConversationAgent {
       final parsed = EvaluationReportParser.parse(
         rawReply,
         PracticeModule.englishConversation,
-        speakingMetrics: speakingMetrics,
+        textSummary: textSummary,
         transcriptHistory: history,
       );
       if (parsed != null) return parsed;

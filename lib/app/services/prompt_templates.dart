@@ -8,7 +8,7 @@ import '../ai/prompts/english_prompt_builder.dart';
 import '../ai/prompts/interview_prompt_builder.dart';
 import '../data/enums/practice_enums.dart';
 import '../data/models/transcript_message.dart';
-import 'transcript_evaluator.dart' show SpeakingMetricsSummary;
+import 'transcript_evaluator.dart' show TranscriptTextSummary;
 
 /// Stages of a structured mock interview controlled in code.
 enum InterviewStage {
@@ -504,7 +504,7 @@ class PromptTemplates {
   static ({String systemPrompt, String userPrompt}) buildEvaluationPrompts({
     required PracticeModule module,
     required List<TranscriptMessage> transcriptHistory,
-    required SpeakingMetricsSummary metrics,
+    required TranscriptTextSummary textSummary,
     String? role,
     String? topic,
     DifficultyLevel difficulty = DifficultyLevel.intermediate,
@@ -525,7 +525,7 @@ class PromptTemplates {
         config: cfg,
         memory: mem,
         transcriptHistory: transcriptHistory,
-        metrics: metrics,
+        textSummary: textSummary,
       );
     }
 
@@ -536,7 +536,7 @@ class PromptTemplates {
     return const EnglishPromptBuilder().buildFeedbackReportPrompts(
       config: cfg,
       transcriptHistory: transcriptHistory,
-      metrics: metrics,
+      textSummary: textSummary,
     );
   }
 }

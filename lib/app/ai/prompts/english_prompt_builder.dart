@@ -1,6 +1,7 @@
 import '../../data/enums/practice_enums.dart';
 import '../../data/models/transcript_message.dart';
-import '../../services/transcript_evaluator.dart' show SpeakingMetricsSummary;
+import '../../services/evaluation_config.dart';
+import '../../services/transcript_evaluator.dart' show TranscriptTextSummary;
 import '../configs/english_config.dart';
 import '../configs/interview_config.dart' show sanitizePromptField;
 import '../memory/english_memory.dart';
@@ -175,26 +176,41 @@ class EnglishPromptBuilder {
   ({String systemPrompt, String userPrompt}) buildFeedbackReportPrompts({
     required EnglishConfig config,
     required List<TranscriptMessage> transcriptHistory,
-    required SpeakingMetricsSummary metrics,
+    required TranscriptTextSummary textSummary,
   }) {
+    final metricSchemaLines = EvaluationConfig.englishConversationMetrics
+        .map((m) => '    "${m.name}": <integer 0-${m.maxMarks}>')
+        .join(',\n');
+    final metricGuidelines = EvaluationConfig.englishConversationMetrics
+        .map((m) => '- ${m.name} (0-${m.maxMarks}): ${m.guideline}')
+        .join('\n');
+
     final systemPrompt = '''
-Evaluate this English conversation practice session strictly from the transcript and speaking metrics below.
-Return ONLY valid JSON with no markdown or prose:
+Evaluate this English conversation practice session using ONLY the complete text transcript below.
+Return ONLY valid JSON with no markdown fences or extra prose:
 {
-  "overall_score": <0-100>,
-  "overall_grade": "<short grade>",
-  "summary": "<2 concise sentences>",
-  "communication": <0-100>,
-  "fluency": <0-100>,
-  "grammar": <0-100>,
-  "confidence": <0-100>,
-  "technical_relevance": <0-100>,
-  "strengths": ["<s1>", "<s2>", "<s3>"],
-  "improvements": ["<i1>", "<i2>", "<i3>"],
-  "improved_sample_answer": "<1 concise upgraded natural version of a student sentence>",
-  "next_steps": ["<step 1>", "<step 2>"]
+  "summary": "<2 concise sentences grounded in actual user responses>",
+  "metrics": {
+$metricSchemaLines
+  },
+  "insufficient_evidence_metrics": ["<exact metric name if evidence is insufficient>"],
+  "key_strengths": ["<specific evidence-based strength from user messages>"],
+  "areas_to_improve": ["<specific weakness with example from user messages>"],
+  "important_tips": ["<practical personalized recommendation targeting observed weaknesses>"]
 }
-Note: Never penalize speech-to-text punctuation or capitalization. Keep every string under 18 words so all JSON completes cleanly.''';
+
+Metric Guidelines (total = 100 marks):
+$metricGuidelines
+
+Strict Evaluation Rules:
+1. Read and analyze the COMPLETE conversation transcript before assigning any score.
+2. Use AI messages only to understand questions, context, and conversation flow; evaluate ONLY the learner's responses.
+3. Evaluate all learner responses together (consistency, improvement, repeated mistakes), not just the last message.
+4. Assign integer marks strictly within each metric's maximum marks based on actual evidence.
+5. Never invent, estimate, or inflate scores; do not award marks for undemonstrated skills.
+6. If there is not enough evidence for a metric, score it low/0 and include its exact name in "insufficient_evidence_metrics".
+7. Do NOT evaluate pronunciation, voice confidence, speaking clarity, or any audio-dependent trait from text.
+8. Ground every strength, area to improve, and tip in actual learner text from the transcript.''';
 
     final details = StringBuffer()
       ..writeln(
@@ -202,20 +218,15 @@ Note: Never penalize speech-to-text punctuation or capitalization. Keep every st
         'Correction Mode: ${config.correctionMode.label} | Dialect: ${config.dialect.label}',
       )
       ..writeln(
-        'Metrics: wpm=${metrics.wordsPerMinute.round()}, '
-        'fillers=${metrics.fillerCount}, answers=${metrics.answerCount}, '
-        'avg_words=${metrics.avgAnswerWords.round()}',
-      );
-    if (metrics.weakestAnswer.isNotEmpty) {
-      details.writeln(
-        'Sample Student Turn: "${sanitizePromptField(metrics.weakestAnswer)}"',
-      );
-    }
-    details.writeln('Transcript:');
+        'Text Summary: user_turns=${textSummary.userTurnCount}, '
+        'total_user_words=${textSummary.totalUserWords}, '
+        'avg_words_per_turn=${textSummary.avgWordsPerTurn.round()}',
+      )
+      ..writeln('Complete Transcript:');
     for (final m in transcriptHistory) {
       final clean = sanitizePromptField(m.text);
       if (clean.isEmpty) continue;
-      details.writeln('${m.isAi ? "Partner" : "Student"}: $clean');
+      details.writeln('${m.isAi ? "AI Partner" : "Learner"}: $clean');
     }
 
     return (systemPrompt: systemPrompt.trim(), userPrompt: details.toString().trim());

@@ -192,46 +192,25 @@ class InterviewAgent implements ConversationAgent {
     );
 
     if (userMessages.isEmpty || totalUserWords < 3) {
-      return SessionEvaluationResult(
-        overallScore: 0,
-        overallGrade: 'Insufficient Data',
-        summary:
-            'Insufficient conversation data to evaluate. No substantive candidate answers were recorded during this session.',
-        metrics: const [
-          'Confidence',
-          'Communication Skills',
-          'Answer Quality',
-          'Technical Knowledge',
-          'Problem-Solving Skills',
-          'Answer Structure',
-          'English Fluency',
-          'Professionalism',
-          'Interview Readiness',
-          'Response Relevance',
-        ]
-            .map(
-              (title) => TranscriptEvaluator.emptyMetric(title, 'Insufficient Data'),
-            )
-            .toList(),
-        keyStrengths: const ['No evaluated answers recorded.'],
-        areasToImprove: const [
-          'Provide spoken or written answers during the mock interview to receive detailed feedback.',
-        ],
-        improvementTips: const [
-          'Answer each question with 2 to 3 concrete sentences.',
-        ],
+      return TranscriptEvaluator.evaluate(
+        transcriptHistory: history,
+        module: PracticeModule.mockInterview,
+        role: config.jobRole,
+        difficulty: config.difficulty,
+        interviewType: config.interviewType,
+        technicalSkills: config.technicalSkills,
+        softSkills: config.softSkills,
+        targetCompany: config.targetCompany,
+        education: config.education,
       );
     }
 
-    final speakingMetrics = TranscriptEvaluator.computeSpeakingMetrics(
-      history,
-      sessionDuration: sessionDuration,
-    );
+    final textSummary = TranscriptEvaluator.summarizeTranscript(history);
     final prompts = promptBuilder.buildFeedbackReportPrompts(
       config: config,
       memory: memory,
       transcriptHistory: history,
-      metrics: speakingMetrics,
+      textSummary: textSummary,
     );
 
     final handle = AiCancellationHandle();
@@ -267,7 +246,7 @@ class InterviewAgent implements ConversationAgent {
       final parsed = EvaluationReportParser.parse(
         rawReply,
         PracticeModule.mockInterview,
-        speakingMetrics: speakingMetrics,
+        textSummary: textSummary,
         expectedSelectedSkills: expectedSkills,
         untestedTopics: memory.remainingTopics,
         transcriptHistory: history,

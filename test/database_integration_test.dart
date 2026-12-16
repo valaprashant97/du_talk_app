@@ -541,13 +541,13 @@ void main() {
 
       // Verify metrics loaded
       expect(reviewController.metrics.isNotEmpty, isTrue);
-      expect(reviewController.metrics.length, equals(10));
+      expect(reviewController.metrics.length, equals(7));
 
       // Verify metrics were persisted to SQLite for this session
       final dbMetrics = await appDatabase.sessionMetricsDao
           .getMetricsBySessionId(session.id);
       expect(dbMetrics.isNotEmpty, isTrue);
-      expect(dbMetrics.length, equals(10));
+      expect(dbMetrics.length, equals(7));
     });
   });
 }

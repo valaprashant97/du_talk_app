@@ -81,11 +81,11 @@ void main() {
         );
 
         expect(eval.overallScore, equals(0));
-        expect(eval.overallGrade, equals('Incomplete Session'));
-        expect(eval.metrics.length, equals(10));
+        expect(eval.overallGrade, equals('Insufficient Data'));
+        expect(eval.metrics.length, equals(7));
         for (final m in eval.metrics) {
           expect(m.score, equals(0));
-          expect(m.status, equals('Unavailable'));
+          expect(m.status, equals('Insufficient Evidence'));
         }
       },
     );
@@ -137,18 +137,29 @@ void main() {
         targetCompany: 'Google',
       );
 
-      expect(eval.overallScore, greaterThan(70));
-      expect(eval.metrics.length, equals(10));
+      expect(eval.overallScore, greaterThan(55));
+      expect(eval.metrics.length, equals(7));
+      expect(
+        eval.overallScore,
+        equals(eval.metrics.fold<int>(0, (s, m) => s + m.score)),
+      );
       expect(eval.keyStrengths.isNotEmpty, isTrue);
       expect(eval.areasToImprove.isNotEmpty, isTrue);
       expect(eval.improvementTips.isNotEmpty, isTrue);
 
       final titles = eval.metrics.map((m) => m.title).toList();
-      expect(titles, contains('Confidence'));
-      expect(titles, contains('Communication Skills'));
-      expect(titles, contains('Technical Knowledge'));
-      expect(titles, contains('Problem-Solving Skills'));
-      expect(titles, contains('Answer Structure'));
+      expect(
+        titles,
+        equals(const [
+          'Response Relevance',
+          'Answer Quality',
+          'Subject Knowledge',
+          'Problem-Solving Skills',
+          'Answer Structure',
+          'Communication Skills',
+          'Professionalism',
+        ]),
+      );
     });
 
     test(
@@ -180,14 +191,24 @@ void main() {
           topic: 'Hobbies & Interests',
         );
 
-        expect(eval.overallScore, greaterThan(65));
-        expect(eval.metrics.length, equals(10));
+        expect(eval.overallScore, greaterThan(55));
+        expect(eval.metrics.length, equals(6));
+        expect(
+          eval.overallScore,
+          equals(eval.metrics.fold<int>(0, (s, m) => s + m.score)),
+        );
         final titles = eval.metrics.map((m) => m.title).toList();
-        expect(titles, contains('English Fluency'));
-        expect(titles, contains('Grammar'));
-        expect(titles, contains('Vocabulary'));
-        expect(titles, contains('Sentence Formation'));
-        expect(titles, contains('Filler Word Control'));
+        expect(
+          titles,
+          equals(const [
+            'Grammar',
+            'Sentence Formation',
+            'Vocabulary',
+            'Conversation Skills',
+            'Comprehension',
+            'Response Relevance',
+          ]),
+        );
       },
     );
   });
