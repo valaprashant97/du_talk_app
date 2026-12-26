@@ -73,20 +73,6 @@ Run the downloaded installer and follow the on-screen steps to install DuTalk.
 
 ## Screenshots
 
-<!-- Replace these placeholders with actual app screenshots -->
-
-| Home & Session Setup | Live Voice Practice |
-| :---: | :---: |
-| ![Session Setup Screenshot](screenshots/session-setup.png) | ![Live Session Screenshot](screenshots/live-session.png) |
-
-| Review & Feedback Report | Progress & Analytics |
-| :---: | :---: |
-| ![Feedback Screenshot](screenshots/review-feedback.png) | ![Progress Screenshot](screenshots/progress.png) |
-
-| Student Profile & Activity | Settings |
-| :---: | :---: |
-| ![Profile Screenshot](screenshots/profile.png) | ![Settings Screenshot](screenshots/settings.png) |
-
 ---
 
 ## For Developers
