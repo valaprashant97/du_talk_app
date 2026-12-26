@@ -1,176 +1,96 @@
 # DuTalk
 
-An AI-powered desktop communication practice and mock interview platform built with Flutter. DuTalk helps students and job seekers practice **Mock Interviews** and **English Conversations** with real-time speech-to-text, text-to-speech AI coaching, detailed transcript evaluations, and progress analytics.
+**Your AI Language & Interview Practice Companion**
+
+DuTalk is a desktop app that helps you practice **Mock Interviews** and **English Conversations** using your voice. You talk naturally, the AI coach listens and replies out loud, and after each session you get clear feedback and a scorecard to help you improve.
 
 ---
 
-## Windows Setup Download
+## Who Is DuTalk For?
 
-Download the latest Windows installer (`DuTalk_Setup.exe`) from Google Drive:
+DuTalk is designed for:
 
-- **Windows Setup Folder:** [Download DuTalk for Windows](https://drive.google.com/drive/folders/1ajyeHf9vQDOZM2b1_dUcrLKW9LoJTwba)
-
-Run `DuTalk_Setup.exe` and follow the installer wizard to install DuTalk on Windows.
-
----
-
-## Post-Installation Setup (Windows)
-
-After installing and launching DuTalk, open **Settings** from the left sidebar to configure your AI provider and offline Voice Recognition (STT):
-
-### 1. AI Intelligence Provider Setup (Choose Ollama or OpenRouter)
-
-#### Option A: Ollama (Local On-Device AI)
-
-1. Download and install [Ollama for Windows](https://ollama.com/download).
-2. Open PowerShell or Command Prompt and pull a model (for example):
-   ```bash
-   ollama pull llama3.2:1b
-   ```
-3. Make sure Ollama is running locally (default URL: `http://localhost:11434`).
-4. In DuTalk, go to **Settings → AI Intelligence Provider** and select **Ollama**.
-5. Keep **Base URL** as `http://localhost:11434` (or enter your custom Ollama URL).
-6. Click **Refresh** beside **Model Name** to detect installed models, or type your model tag (e.g., `llama3.2:1b`).
-7. Click **Test Connection** to verify the model is reachable, then click **Save Settings**.
-
-#### Option B: OpenRouter (Cloud API)
-
-1. Sign in at [OpenRouter](https://openrouter.ai/) and create an API key (`sk-or-v1-...`).
-2. In DuTalk, go to **Settings → AI Intelligence Provider** and select **OpenRouter**.
-3. Enter your key in the **API Key** field (stored with local encryption).
-4. Enter or confirm the **Model Name** (e.g., `google/gemma-4-26b-a4b-it:free`).
-5. Click **Test Connection** to verify your key and model, then click **Save Settings**.
-
----
-
-### 2. Voice Recognition (STT) Setup
-
-DuTalk uses offline Whisper models for speech-to-text:
-
-1. Go to **Settings → Voice Recognition**.
-2. Select your preferred quality tier:
-   - **Low** (`tiny.en`) — fastest, smallest download
-   - **Medium** (`base.en`) — balanced speed and accuracy
-   - **High** (`small.en`) — highest accuracy, larger download
-3. Click **Download** on the model status bar to download the selected Whisper model.
-4. Wait for the download to complete until the status shows **Ready**.
-5. Allow **Microphone access** for DuTalk in Windows Privacy Settings if prompted.
+- **Students** preparing for college placements, internships, and vivas
+- **Job seekers** practicing technical, HR, and behavioral interviews
+- **English learners** who want a friendly, private space to build speaking confidence and fluency
 
 ---
 
 ## Features
 
-- **Two Practice Modes (`Start Practice Session`)**
-  - **Mock Interview:** Configure education/course, interview type, target job role, optional target company, and soft skills evaluation focus.
-  - **English Conversation:** Practice natural spoken English with an interactive AI coach.
-- **Flexible AI Intelligence Providers**
-  - **Ollama (Local):** Run on-device LLMs via configurable Base URL (default `http://localhost:11434`) with automatic installed-model detection and refresh.
-  - **OpenRouter (Cloud):** Connect using your OpenRouter API key.
-- **Offline Speech-to-Text (`Voice Recognition`)**
-  - Powered by `whisper_ggml` with selectable quality tiers: **Low** (`tiny.en`), **Medium** (`base.en`), and **High** (`small.en`), plus in-app model download and management.
-- **AI Coach Voice (Text-to-Speech)**
-  - Powered by `flutter_tts` with **Male Voice / Female Voice** selection, volume and speech-speed sliders, mute toggle, and live voice testing.
-- **Session Evaluation & PDF Reports**
-  - Detailed post-session scoring and feedback in **Review & Feedback**, with exportable PDF reports (`pdf` + `share_plus`).
-- **Progress Tracking & Student Profile**
-  - Track completed sessions, average overall score, practice time, and average messages across **Last 7 Days**, **Last 30 Days**, and **All Time**, and filter **Recent Feedback** by **All**, **Interviews**, or **English**.
-  - Onboarding and editable student profile persisted locally.
-- **Desktop-First UI**
-  - Frameless desktop window (`window_manager`, minimum `800x600`), responsive layouts, and **System Default**, **Light**, and **Dark** theme modes.
+- **Mock Interview Practice:** Practice technical, non-technical, HR, and internship/placement interviews tailored to your course, target role, company, skills, and difficulty level.
+- **English Conversation Practice:** Practice everyday speaking with customizable topics (or your own custom topic), AI personality, language dialect (English, Hinglish, or Gujarati + English), correction style, and difficulty level.
+- **Natural Voice Interaction:** Speak into your microphone using either **Manual Mode** or **Auto Mode** (automatically detects when you finish speaking), and switch modes by holding the mic button.
+- **Live Transcript & Word Highlighting:** Follow the conversation in real time as words light up while the AI coach speaks.
+- **Offline Speech Recognition:** Converts your voice to text right on your computer with your choice of **Low**, **Medium**, or **High** accuracy models.
+- **Flexible AI Options:** Choose between a private local AI on your computer (**Ollama**) or a cloud AI service (**OpenRouter**).
+- **Custom AI Voice:** Pick a **Male** or **Female** coach voice, adjust volume and speaking speed, mute anytime, and test the voice before starting.
+- **Detailed Feedback & Scorecard:** Get an overall score, skill-by-skill breakdown, key strengths, areas to improve, actionable tips, and strong/weak answer reviews after every session.
+- **PDF Reports & Sharing:** Download your performance report as a PDF or share a summary directly from the feedback screen.
+- **Progress Dashboard:** Track your total sessions, average practice time, average messages, and average score over the **Last 7 Days**, **Last 30 Days**, or **All Time**, with filters for Interviews and English.
+- **Activity Heatmap & Student Profile:** Save your academic profile details and view your daily practice consistency on a visual activity calendar.
+- **Session History Management:** View past sessions from the sidebar, open their analytics, rename them, or delete them anytime.
+- **Light, Dark & System Themes:** Switch the app appearance to match your comfort or system settings.
 
 ---
 
-## Tech Stack
+## Download (Windows)
 
-- **Framework:** Flutter (Dart SDK `^3.12.2`)
-- **State Management & Routing:** `get` (GetX), `get_storage`
-- **Local Database:** `sqflite`, `sqflite_common_ffi`
-- **Networking:** `dio`
-- **Speech & Audio:** `whisper_ggml`, `record`, `flutter_tts`, `permission_handler`
-- **Desktop & UI:** `window_manager`, `fl_chart`, `contribution_heatmap`, `flutter_svg`
-- **Reporting:** `pdf`, `share_plus`
+You can download the latest Windows installer (`DuTalk_Setup.exe`) from Google Drive:
+
+- **[Download DuTalk for Windows](https://drive.google.com/drive/folders/1ajyeHf9vQDOZM2b1_dUcrLKW9LoJTwba)**
+
+Run the downloaded installer and follow the on-screen steps to install DuTalk.
 
 ---
 
-## Project Structure
+## How to Use DuTalk
 
-```text
-lib/
-├── main.dart
-└── app/
-    ├── ai/                  # AI agents & prompt builders
-    ├── core/
-    │   ├── colors/          # Light & dark color palettes
-    │   ├── config/          # App configuration
-    │   ├── constants/       # Spacing, STT, and app constants
-    │   ├── theme/           # ThemeData definitions
-    │   ├── typography/      # Typography styles
-    │   ├── utils/           # Audio VAD & helpers
-    │   └── widgets/         # Shared UI components (ResponsiveSectionHeader, dropdowns, dialogs, snackbars)
-    ├── data/                # Database, models, and enums
-    ├── modules/
-    │   ├── home/            # Navigation shell & chat history sidebar
-    │   ├── interview_session/
-    │   ├── profile/
-    │   ├── progress/
-    │   ├── review_feedback/
-    │   ├── session/
-    │   ├── settings/
-    │   └── splash/
-    ├── routes/              # GetX route definitions
-    └── services/            # AI, STT, TTS, evaluation, and PDF services
-```
+1. **Set Up Your Profile**  
+   When you open DuTalk for the first time, fill in your basic student/profile details. You can edit these anytime from the **Profile** tab.
+
+2. **Connect an AI Assistant (Settings)**  
+   Open **Settings** from the left sidebar and pick one option under **AI Intelligence Provider**:
+   - **Ollama (On Your Computer):** Select **Ollama** if you already have Ollama installed and running on your PC, choose your model, click **Test Connection**, and save.
+   - **OpenRouter (Online):** Select **OpenRouter**, paste your OpenRouter API key, choose a model, click **Test Connection**, and save.
+
+3. **Download Voice Recognition (Settings)**  
+   Under **Voice Recognition**, pick **Low** (fastest), **Medium** (balanced), or **High** (most accurate), and click **Download**. Once it says **Ready**, DuTalk can understand your voice offline. Make sure microphone permission is allowed in Windows privacy settings.
+
+4. **Customize the Coach Voice (Optional)**  
+   Under **AI Voice**, choose a Male or Female voice, adjust volume and speed, and use **Test Voice** to preview it.
+
+5. **Start a Practice Session**  
+   Go to **Sessions**, choose either **Mock Interview** or **English Conversation**, pick your preferences, and click to start.
+
+6. **Speak & Practice**  
+   Use the microphone button to answer questions and listen to the AI coach's replies. Press **End Session** when you are done.
+
+7. **Review Feedback & Track Progress**  
+   Read your score, strengths, and tips on the **Review & Feedback** screen. You can download or share your report as a PDF, and check your growth over time in the **Progress** and **Profile** tabs.
 
 ---
 
-## Getting Started
+## Screenshots
 
-### Prerequisites
+<!-- Replace these placeholders with actual app screenshots -->
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart `^3.12.2`)
-- Visual Studio with **Desktop development with C++** (for Windows builds)
-- *(Optional for local AI)* [Ollama](https://ollama.com/) running locally, or an [OpenRouter](https://openrouter.ai/) API key
+| Home & Session Setup | Live Voice Practice |
+| :---: | :---: |
+| ![Session Setup Screenshot](screenshots/session-setup.png) | ![Live Session Screenshot](screenshots/live-session.png) |
 
-### Installation
+| Review & Feedback Report | Progress & Analytics |
+| :---: | :---: |
+| ![Feedback Screenshot](screenshots/review-feedback.png) | ![Progress Screenshot](screenshots/progress.png) |
 
-```bash
-git clone https://github.com/valaprashant97/du_talk_app.git
-cd du_talk_app
-flutter pub get
-```
-
-### Run the App (Windows)
-
-```bash
-flutter run -d windows
-```
+| Student Profile & Activity | Settings |
+| :---: | :---: |
+| ![Profile Screenshot](screenshots/profile.png) | ![Settings Screenshot](screenshots/settings.png) |
 
 ---
 
-## Development & Build
+## For Developers
 
-### Run Tests
+Looking for the tech stack, project structure, architecture, database schema, or build instructions?
 
-```bash
-flutter test
-```
-
-### Static Analysis
-
-```bash
-flutter analyze
-```
-
-### Build Windows Release
-
-```bash
-flutter build windows --release
-```
-
----
-
-## License
-
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
-
----
+👉 Read [TECHNICAL.md](TECHNICAL.md)
