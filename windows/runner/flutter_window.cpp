@@ -27,6 +27,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   windows_tts_channel_ = std::make_unique<WindowsTtsChannel>(
       flutter_controller_->engine()->messenger(), GetHandle());
+  windows_mic_channel_ = std::make_unique<WindowsMicChannel>(
+      flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -42,6 +44,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  windows_mic_channel_.reset();
   windows_tts_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

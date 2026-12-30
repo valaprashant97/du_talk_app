@@ -132,8 +132,31 @@ enum SttState {
   bool get isBusy => isRecording || isTranscribing;
 }
 
+/// Result of checking microphone access and hardware availability.
+enum MicrophoneAvailabilityStatus {
+  available,
+  disabledOrUnavailable,
+  permissionDenied,
+}
+
 class WhisperSttService extends GetxService {
   static WhisperSttService get to => Get.find<WhisperSttService>();
+
+  static const MethodChannel _micStatusChannel =
+      MethodChannel('com.dutalk/microphone_status');
+
+  /// Checks whether an error thrown while starting capture indicates that the
+  /// microphone is muted, disabled, missing, or blocked by permissions.
+  static bool isMicrophoneUnavailableError(Object? error) {
+    final msg = error?.toString().toLowerCase() ?? '';
+    return msg.contains('no_input_device') ||
+        msg.contains('no input device') ||
+        msg.contains('access is denied') ||
+        msg.contains('0x80070005') ||
+        msg.contains('0x80070490') ||
+        msg.contains('permission denied') ||
+        msg.contains('microphone access is disabled');
+  }
 
   WhisperSttService({
     AudioRecorder? customRecorder,
@@ -724,8 +747,105 @@ class WhisperSttService extends GetxService {
     }
   }
 
+  /// Queries native Windows microphone availability (privacy consent, active
+  /// capture endpoint, and endpoint mute flag). Returns null if the native
+  /// channel is unavailable so callers can fall back cleanly.
+  static Future<MicrophoneAvailabilityStatus?>
+      queryWindowsMicrophoneStatus() async {
+    if (kIsWeb || !Platform.isWindows) return null;
+    try {
+      final result = await _micStatusChannel
+          .invokeMethod<Map<Object?, Object?>>('checkMicrophoneStatus');
+      if (result == null) return null;
+      final available = result['available'] == true;
+      if (available) return MicrophoneAvailabilityStatus.available;
+      final reason = result['reason']?.toString();
+      if (reason == 'permission_denied') {
+        return MicrophoneAvailabilityStatus.permissionDenied;
+      }
+      return MicrophoneAvailabilityStatus.disabledOrUnavailable;
+    } on MissingPluginException {
+      return null;
+    } catch (e) {
+      debugPrint('[WhisperSttService] Windows mic status check error: $e');
+      return null;
+    }
+  }
+
+  /// Checks current microphone availability without showing any UI.
+  Future<MicrophoneAvailabilityStatus> checkMicrophoneAvailability() async {
+    if (_isTestEnv) return MicrophoneAvailabilityStatus.available;
+
+    if (!kIsWeb && Platform.isWindows) {
+      final nativeStatus = await queryWindowsMicrophoneStatus();
+      if (nativeStatus != null) {
+        if (nativeStatus == MicrophoneAvailabilityStatus.available) {
+          clearMicrophoneUnavailableError();
+        }
+        return nativeStatus;
+      }
+
+      try {
+        final devices = await _audioRecorder.listInputDevices();
+        if (devices.isEmpty) {
+          return MicrophoneAvailabilityStatus.disabledOrUnavailable;
+        }
+        if (await _audioRecorder.hasPermission()) {
+          clearMicrophoneUnavailableError();
+          return MicrophoneAvailabilityStatus.available;
+        }
+        return MicrophoneAvailabilityStatus.permissionDenied;
+      } catch (e) {
+        debugPrint('[WhisperSttService] Windows device check error: $e');
+        if (isMicrophoneUnavailableError(e)) {
+          return MicrophoneAvailabilityStatus.disabledOrUnavailable;
+        }
+        return MicrophoneAvailabilityStatus.available;
+      }
+    }
+
+    try {
+      if (await _audioRecorder.hasPermission()) {
+        clearMicrophoneUnavailableError();
+        return MicrophoneAvailabilityStatus.available;
+      }
+      final status = await Permission.microphone.status;
+      if (status.isGranted) {
+        clearMicrophoneUnavailableError();
+        return MicrophoneAvailabilityStatus.available;
+      }
+      return MicrophoneAvailabilityStatus.permissionDenied;
+    } catch (e) {
+      debugPrint('[WhisperSttService] Availability check error: $e');
+      return MicrophoneAvailabilityStatus.permissionDenied;
+    }
+  }
+
+  /// Clears a prior microphone-disabled error once access is restored.
+  void clearMicrophoneUnavailableError() {
+    if (errorMessage.value == SttConstants.microphoneDisabledMessage) {
+      errorMessage.value = null;
+      if (sttState.value == SttState.error) {
+        sttState.value = SttState.idle;
+        statusMessage.value = isModelReady.value
+            ? '${selectedModel.value.label} ready (Offline)'
+            : '${selectedModel.value.label} not downloaded';
+      }
+    }
+  }
+
   /// Request and verify microphone permissions.
   Future<bool> checkMicrophonePermission() async {
+    if (!kIsWeb && Platform.isWindows && !_isTestEnv) {
+      final status = await checkMicrophoneAvailability();
+      if (status == MicrophoneAvailabilityStatus.available) {
+        clearMicrophoneUnavailableError();
+        return true;
+      }
+      errorMessage.value = SttConstants.microphoneDisabledMessage;
+      return false;
+    }
+
     try {
       if (await _audioRecorder.hasPermission()) {
         return true;
@@ -904,7 +1024,10 @@ class WhisperSttService extends GetxService {
       return true;
     } catch (e) {
       debugPrint('[WhisperSttService] startRecording error: $e');
-      errorMessage.value = 'Failed to start recording: $e';
+      errorMessage.value =
+          (!kIsWeb && Platform.isWindows && isMicrophoneUnavailableError(e))
+              ? SttConstants.microphoneDisabledMessage
+              : 'Failed to start recording: $e';
       sttState.value = SttState.error;
       _liveVadBuffer?.clear();
       _liveVadBuffer = null;

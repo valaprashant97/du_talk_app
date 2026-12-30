@@ -22,7 +22,8 @@ class InterviewSessionView extends StatefulWidget {
   State<InterviewSessionView> createState() => _InterviewSessionViewState();
 }
 
-class _InterviewSessionViewState extends State<InterviewSessionView> {
+class _InterviewSessionViewState extends State<InterviewSessionView>
+    with WidgetsBindingObserver {
   InterviewSessionController get controller =>
       Get.find<InterviewSessionController>();
 
@@ -38,6 +39,7 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_rootFocusNode.hasFocus) {
@@ -47,7 +49,15 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      controller.onAppResumed();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cancelSpaceHoldTimers();
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _rootFocusNode.dispose();
@@ -110,6 +120,14 @@ class _InterviewSessionViewState extends State<InterviewSessionView> {
 
     // Only process initial key down to prevent duplicate/repeated triggers
     if (event is! KeyDownEvent) {
+      return false;
+    }
+
+    // Recheck mic availability after hardware mute keys without blocking the OS.
+    if (event.logicalKey == LogicalKeyboardKey.f4 ||
+        event.logicalKey == LogicalKeyboardKey.microphoneToggle ||
+        event.logicalKey == LogicalKeyboardKey.microphoneVolumeMute) {
+      controller.onMicrophoneHardwareKeyPressed();
       return false;
     }
 

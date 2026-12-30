@@ -51,6 +51,9 @@ class SttConstants {
   static const String silenceTimeoutHint =
       'I did not hear anything. Tap the mic and try again.';
 
+  static const String microphoneDisabledMessage =
+      'Microphone access is disabled. Press F4 or Fn + F4 to enable your microphone, then try again.';
+
   /// Trailing silence duration after real speech before Auto Mode stops and submits.
   static const int autoEndOfSpeechSilenceMs = 1500;
 

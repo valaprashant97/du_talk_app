@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "win32_window.h"
+#include "windows_mic_channel.h"
 #include "windows_tts_channel.h"
 
 // A window that does nothing but host a Flutter view.
@@ -32,6 +33,9 @@ class FlutterWindow : public Win32Window {
 
   // Native Windows TTS channel with real-time word-boundary progress events.
   std::unique_ptr<WindowsTtsChannel> windows_tts_channel_;
+
+  // Native Windows microphone privacy/device/mute status channel.
+  std::unique_ptr<WindowsMicChannel> windows_mic_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
