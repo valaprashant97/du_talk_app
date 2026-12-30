@@ -9,12 +9,18 @@ class InterviewSessionHeader extends StatelessWidget {
   final VoidCallback? onEndSession;
   final VoidCallback? onCancelSession;
   final String? elapsedTimeText;
+  final bool canEndSession;
+  final int userMessageCount;
+  final int minUserMessages;
 
   const InterviewSessionHeader({
     super.key,
     this.onEndSession,
     this.onCancelSession,
     this.elapsedTimeText,
+    this.canEndSession = true,
+    this.userMessageCount = 0,
+    this.minUserMessages = 10,
   });
 
   void _showEndSessionDialog(BuildContext context) {
@@ -23,6 +29,9 @@ class InterviewSessionHeader extends StatelessWidget {
     }
     showEndSessionConfirmationDialog(
       context: context,
+      canEndSession: canEndSession,
+      userMessageCount: userMessageCount,
+      minUserMessages: minUserMessages,
       onContinuePractice: () {},
       onCancelSession: () {
         if (Get.isRegistered<TtsService>()) {

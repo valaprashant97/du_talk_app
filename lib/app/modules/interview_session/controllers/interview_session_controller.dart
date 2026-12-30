@@ -37,6 +37,8 @@ import '../../../services/tts_service.dart';
 import '../../../services/whisper_stt_service.dart';
 
 class InterviewSessionController extends GetxController {
+  static const int minUserMessagesForFeedback = 10;
+
   final RxBool isListening = false.obs;
   final RxBool isTranscribing = false.obs;
   final Rx<DateTime> sessionStartTime = DateTime.now().obs;
@@ -1580,8 +1582,26 @@ class InterviewSessionController extends GetxController {
     }
   }
 
+  int get userMessageCount => transcriptMessages
+      .where((m) => !m.isAi && m.text.trim().isNotEmpty)
+      .length;
+
+  bool get canEndSessionForFeedback =>
+      userMessageCount >= minUserMessagesForFeedback;
+
+  String get minMessagesRequirementMessage {
+    final remaining = minUserMessagesForFeedback - userMessageCount;
+    return 'Send at least $minUserMessagesForFeedback messages to end the session and generate feedback ($userMessageCount/$minUserMessagesForFeedback sent, $remaining more needed).';
+  }
+
   Future<void> endSession() async {
     if (isEndingSession.value) return;
+    if (!canEndSessionForFeedback) {
+      if (!_isTestEnv) {
+        AppSnackbar.show(minMessagesRequirementMessage);
+      }
+      return;
+    }
     isEndingSession.value = true;
     _micSessionGeneration++;
     _cancelPendingMicStart = true;

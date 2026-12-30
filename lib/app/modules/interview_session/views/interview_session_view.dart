@@ -218,6 +218,9 @@ class _InterviewSessionViewState extends State<InterviewSessionView>
     }
     showEndSessionConfirmationDialog(
       context: context,
+      canEndSession: controller.canEndSessionForFeedback,
+      userMessageCount: controller.userMessageCount,
+      minUserMessages: InterviewSessionController.minUserMessagesForFeedback,
       onContinuePractice: () {
         // Closes dialog and resumes practice
       },
@@ -299,6 +302,8 @@ class _InterviewSessionViewState extends State<InterviewSessionView>
         timerText: controller.formattedElapsedTimer,
         onEndSession: controller.endSession,
         onCancelSession: controller.cancelSession,
+        canEndSession: controller.canEndSessionForFeedback,
+        minUserMessages: InterviewSessionController.minUserMessagesForFeedback,
         isGenerating: controller.isAiGenerating.value,
         isConversationMode: isConversationMode,
         onSendMessage: controller.sendUserMessage,
