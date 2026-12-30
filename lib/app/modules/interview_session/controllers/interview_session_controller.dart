@@ -72,9 +72,13 @@ class InterviewSessionController extends GetxController {
   String activeSessionId = '';
   int _sessionInitGeneration = 0;
   final RxnString transientMicHint = RxnString();
+  final RxBool isMicrophoneAvailable = true.obs;
   final Rx<MicrophoneMode> microphoneMode = MicrophoneMode.manual.obs;
   final RxnString modeSwitchFeedback = RxnString();
   Timer? _modeFeedbackTimer;
+  Timer? _micRecheckTimer;
+  Timer? _micKeyRecheckTimer;
+  bool _isRecheckingMic = false;
 
   bool get isAutoMicMode => microphoneMode.value == MicrophoneMode.auto;
 
@@ -146,6 +150,9 @@ class InterviewSessionController extends GetxController {
     super.onInit();
     _bindTtsVoiceCallbacks();
     _bindSttCallbacks();
+    if (!_isTestEnv && !kIsWeb && Platform.isWindows) {
+      unawaited(checkMicrophoneAvailability(showDisabledSnackbar: false));
+    }
 
     final args = Get.arguments;
     if (args is Map && args['isNewSession'] == true) {
@@ -1006,6 +1013,100 @@ class InterviewSessionController extends GetxController {
     }
   }
 
+  /// Verifies microphone permission and hardware availability.
+  /// On Windows, detects muted endpoints, missing/disabled capture devices,
+  /// and denied Privacy Consent Store entries. Starts lightweight automatic
+  /// rechecking while unavailable and stops as soon as access returns.
+  Future<bool> checkMicrophoneAvailability({
+    bool showDisabledSnackbar = false,
+  }) async {
+    if (_isTestEnv) return true;
+    if (_isRecheckingMic) {
+      if (showDisabledSnackbar && !isMicrophoneAvailable.value) {
+        AppSnackbar.show(SttConstants.microphoneDisabledMessage);
+      }
+      return isMicrophoneAvailable.value;
+    }
+
+    _isRecheckingMic = true;
+    try {
+      MicrophoneAvailabilityStatus status;
+      final sttService = stt;
+      if (sttService != null) {
+        status = await sttService.checkMicrophoneAvailability();
+      } else if (!kIsWeb && Platform.isWindows) {
+        status = (await WhisperSttService.queryWindowsMicrophoneStatus()) ??
+            MicrophoneAvailabilityStatus.available;
+      } else {
+        final permStatus = await Permission.microphone.status;
+        status = permStatus.isGranted
+            ? MicrophoneAvailabilityStatus.available
+            : MicrophoneAvailabilityStatus.permissionDenied;
+      }
+
+      if (isClosed) return false;
+
+      if (status == MicrophoneAvailabilityStatus.available) {
+        isMicrophoneAvailable.value = true;
+        _stopMicAvailabilityWatch();
+        sttService?.clearMicrophoneUnavailableError();
+        return true;
+      }
+
+      isMicrophoneAvailable.value = false;
+      _startMicAvailabilityWatch();
+      if (showDisabledSnackbar) {
+        AppSnackbar.show(SttConstants.microphoneDisabledMessage);
+      }
+      return false;
+    } catch (e) {
+      debugPrint('[InterviewSessionController] Mic availability note: $e');
+      return isMicrophoneAvailable.value;
+    } finally {
+      _isRecheckingMic = false;
+    }
+  }
+
+  void _startMicAvailabilityWatch() {
+    if (_micRecheckTimer != null || isClosed || _isTestEnv) return;
+    _micRecheckTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(_recheckMicrophoneSilently()),
+    );
+  }
+
+  void _stopMicAvailabilityWatch() {
+    _micRecheckTimer?.cancel();
+    _micRecheckTimer = null;
+  }
+
+  Future<void> _recheckMicrophoneSilently() async {
+    if (isClosed ||
+        isEndingSession.value ||
+        sessionEndTime.value != null ||
+        _isRecheckingMic) {
+      return;
+    }
+    await checkMicrophoneAvailability(showDisabledSnackbar: false);
+  }
+
+  /// Rechecks microphone availability shortly after a hardware mute key press
+  /// (F4 / Fn + F4 / mic mute key) so Windows finishes updating endpoint state.
+  void onMicrophoneHardwareKeyPressed() {
+    if (isClosed || _isTestEnv) return;
+    _micKeyRecheckTimer?.cancel();
+    _micKeyRecheckTimer = Timer(
+      const Duration(milliseconds: 250),
+      () => unawaited(checkMicrophoneAvailability(showDisabledSnackbar: false)),
+    );
+  }
+
+  /// Rechecks microphone availability when the app window regains focus.
+  void onAppResumed() {
+    if (isClosed || _isTestEnv) return;
+    unawaited(checkMicrophoneAvailability(showDisabledSnackbar: false));
+  }
+
   /// Start recording voice input with the selected offline Whisper model
   Future<void> startListening() async {
     if (isListening.value ||
@@ -1044,23 +1145,39 @@ class InterviewSessionController extends GetxController {
         stt ?? Get.put<WhisperSttService>(WhisperSttService(), permanent: true);
     _bindSttCallbacks();
 
-    try {
-      final status = await Permission.microphone.request();
+    if (!kIsWeb && Platform.isWindows) {
+      final isAvailable = await checkMicrophoneAvailability(
+        showDisabledSnackbar: true,
+      );
       if (_cancelPendingMicStart ||
           startGen != _micSessionGeneration ||
           isClosed) {
         isListening.value = false;
         return;
       }
-      if (status.isDenied || status.isPermanentlyDenied) {
+      if (!isAvailable) {
         isListening.value = false;
-        AppSnackbar.show(
-          'Please grant microphone permission in system settings to use voice input.',
-        );
         return;
       }
-    } catch (e) {
-      debugPrint('[InterviewSessionController] Permission check note: $e');
+    } else {
+      try {
+        final status = await Permission.microphone.request();
+        if (_cancelPendingMicStart ||
+            startGen != _micSessionGeneration ||
+            isClosed) {
+          isListening.value = false;
+          return;
+        }
+        if (status.isDenied || status.isPermanentlyDenied) {
+          isListening.value = false;
+          AppSnackbar.show(
+            'Please grant microphone permission in system settings to use voice input.',
+          );
+          return;
+        }
+      } catch (e) {
+        debugPrint('[InterviewSessionController] Permission check note: $e');
+      }
     }
 
     if (!sttService.isModelReady.value) {
@@ -1095,11 +1212,17 @@ class InterviewSessionController extends GetxController {
     }
 
     if (started) {
+      isMicrophoneAvailable.value = true;
+      _stopMicAvailabilityWatch();
       isListening.value = true;
     } else {
       isListening.value = false;
       final error =
           sttService.errorMessage.value ?? 'Could not start microphone.';
+      if (error == SttConstants.microphoneDisabledMessage) {
+        isMicrophoneAvailable.value = false;
+        _startMicAvailabilityWatch();
+      }
       AppSnackbar.show(error);
     }
   }
@@ -1763,6 +1886,8 @@ class InterviewSessionController extends GetxController {
     stopSpeech();
     _timer?.cancel();
     _modeFeedbackTimer?.cancel();
+    _stopMicAvailabilityWatch();
+    _micKeyRecheckTimer?.cancel();
     if (!_isTextInputDisposed) {
       _isTextInputDisposed = true;
       textInputController.dispose();
