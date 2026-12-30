@@ -9,14 +9,20 @@ Future<void> showEndSessionConfirmationDialog({
   required VoidCallback onEndSession,
   required VoidCallback onCancelSession,
   VoidCallback? onContinuePractice,
+  bool canEndSession = true,
+  int userMessageCount = 0,
+  int minUserMessages = 10,
   String title = 'End Session?',
-  String message =
-      'Are you sure you want to end this session? Your progress will be saved.',
+  String? message,
 }) {
   if (Get.isRegistered<TtsService>()) {
     TtsService.to.stop();
   }
   final isDark = AppColors.isDark(context);
+  final resolvedMessage = message ??
+      (canEndSession
+          ? 'Are you sure you want to end this session?\nYour progress will be saved.'
+          : 'You need to send at least $minUserMessages messages before ending the session and generating feedback ($userMessageCount/$minUserMessages sent).\nYou can continue practicing or cancel this session.');
 
   return showDialog<void>(
     context: context,
@@ -54,14 +60,17 @@ Future<void> showEndSessionConfirmationDialog({
           ),
         ],
       ),
-      content: Text(
-        message,
-        style: TextStyle(
-          fontSize: 13.5,
-          height: 1.45,
-          color: isDark
-              ? AppColors.darkTextSecondary
-              : AppColors.lightTextSecondary,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Text(
+          resolvedMessage,
+          style: TextStyle(
+            fontSize: 13.5,
+            height: 1.45,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
+          ),
         ),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -114,16 +123,22 @@ Future<void> showEndSessionConfirmationDialog({
           ),
         ),
         ElevatedButton(
-          onPressed: () {
-            if (Get.isRegistered<TtsService>()) {
-              TtsService.to.stop();
-            }
-            Navigator.of(ctx).pop();
-            onEndSession();
-          },
+          onPressed: canEndSession
+              ? () {
+                  if (Get.isRegistered<TtsService>()) {
+                    TtsService.to.stop();
+                  }
+                  Navigator.of(ctx).pop();
+                  onEndSession();
+                }
+              : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.error,
             foregroundColor: Colors.white,
+            disabledBackgroundColor:
+                isDark ? AppColors.darkActiveItemBg : AppColors.lightBorder,
+            disabledForegroundColor:
+                isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             shape: RoundedRectangleBorder(

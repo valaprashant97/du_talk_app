@@ -16,6 +16,8 @@ class InterviewTranscriptPanel extends StatefulWidget {
   final String? timerText;
   final VoidCallback? onEndSession;
   final VoidCallback? onCancelSession;
+  final bool? canEndSession;
+  final int minUserMessages;
   final ValueChanged<String>? onSendMessage;
   final TextEditingController? textController;
   final FocusNode? textFocusNode;
@@ -30,6 +32,8 @@ class InterviewTranscriptPanel extends StatefulWidget {
     this.timerText,
     this.onEndSession,
     this.onCancelSession,
+    this.canEndSession,
+    this.minUserMessages = 10,
     this.onSendMessage,
     this.textController,
     this.textFocusNode,
@@ -484,8 +488,15 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
     if (Get.isRegistered<TtsService>()) {
       TtsService.to.stop();
     }
+    final userCount = _messages
+        .where((m) => !m.isAi && m.text.trim().isNotEmpty)
+        .length;
+    final canEnd = widget.canEndSession ?? (userCount >= widget.minUserMessages);
     showEndSessionConfirmationDialog(
       context: context,
+      canEndSession: canEnd,
+      userMessageCount: userCount,
+      minUserMessages: widget.minUserMessages,
       onContinuePractice: () {},
       onCancelSession: () {
         if (Get.isRegistered<TtsService>()) {
