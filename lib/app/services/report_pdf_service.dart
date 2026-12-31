@@ -92,7 +92,6 @@ class ReportPdfService {
         cleanProfileValue(profile.enrollmentNo) ?? 'Not provided';
     final rollNo = cleanProfileValue(profile.rollNo) ?? 'Not provided';
     final email = cleanProfileValue(profile.email);
-    final phone = cleanProfileValue(profile.phoneNumber);
 
     final generatedLabel =
         '${DateTimeUtils.formatDate(now)} at ${DateTimeUtils.formatTime(now)}';
@@ -231,7 +230,7 @@ class ReportPdfService {
             child: pw.Column(
               children: [
                 _buildInfoRow(
-                  'Full Name',
+                  'Name',
                   fullName,
                   'Programme / Department',
                   programme,
@@ -250,13 +249,13 @@ class ReportPdfService {
                   'Roll Number',
                   rollNo,
                 ),
-                if (email != null || phone != null) ...[
+                if (email != null) ...[
                   pw.SizedBox(height: 10),
                   _buildInfoRow(
-                    email != null ? 'Email' : '',
-                    email ?? '',
-                    phone != null ? 'Phone Number' : '',
-                    phone ?? '',
+                    'Email',
+                    email,
+                    '',
+                    '',
                   ),
                 ],
               ],

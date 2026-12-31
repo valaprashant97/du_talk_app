@@ -8,6 +8,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../data/database/app_database.dart';
 import '../../../routes/app_routes.dart';
+import '../../onboarding/controllers/onboarding_controller.dart';
 
 class SplashController extends GetxController {
   final RxBool isLogoVisible = false.obs;
@@ -57,7 +58,8 @@ class SplashController extends GetxController {
     }
   }
 
-  /// Initializes the local database if needed and navigates directly to Home.
+  /// Initializes the local database if needed and navigates to Onboarding
+  /// (until setup is completed) or Home.
   Future<String> navigateToHome() async {
     if (_isNavigating) return Get.currentRoute;
     _isNavigating = true;
@@ -78,8 +80,18 @@ class SplashController extends GetxController {
       debugPrint('[SplashController] Database init note: $e');
     }
 
-    _safeNavigate(AppRoutes.home);
-    return AppRoutes.home;
+    String targetRoute = AppRoutes.home;
+    try {
+      if (AppDatabase.instance.isInitialized) {
+        final completed = await OnboardingController.isOnboardingCompleted();
+        targetRoute = completed ? AppRoutes.home : AppRoutes.onboarding;
+      }
+    } catch (e) {
+      debugPrint('[SplashController] Onboarding check note: $e');
+    }
+
+    _safeNavigate(targetRoute);
+    return targetRoute;
   }
 
   @override

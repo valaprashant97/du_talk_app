@@ -91,23 +91,27 @@ class ProfileDetailsSection extends GetView<ProfileController> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Column(
                 children: [
-                  // Row 1: Full Name & Sem
+                  // Row 1: First Name & Last Name
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: ProfileInfoTile(
                           icon: Icons.person_outline_rounded,
-                          label: 'Full Name',
-                          value: profile.fullName.isNotEmpty ? profile.fullName : 'Student User',
+                          label: 'First Name',
+                          value: profile.firstName.isNotEmpty
+                              ? profile.firstName
+                              : 'Not set',
                           showDivider: false,
                         ),
                       ),
                       Expanded(
                         child: ProfileInfoTile(
-                          icon: Icons.auto_stories_outlined,
-                          label: 'Sem',
-                          value: profile.semester.isNotEmpty ? profile.semester : '-',
+                          icon: Icons.person_outline_rounded,
+                          label: 'Last Name',
+                          value: profile.lastName.isNotEmpty
+                              ? profile.lastName
+                              : 'Not set',
                           showDivider: false,
                         ),
                       ),
@@ -121,7 +125,7 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                     color: borderColor,
                   ),
 
-                  // Row 2: Programme & Batch
+                  // Row 2: Programme & Sem
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -129,45 +133,52 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                         child: ProfileInfoTile(
                           icon: Icons.school_outlined,
                           label: 'Programme',
-                          value: profile.programme.isNotEmpty ? profile.programme : 'Not Specified',
+                          value: profile.programme.isNotEmpty
+                              ? profile.programme
+                              : 'Not Specified',
                           showDivider: false,
                         ),
                       ),
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.auto_stories_outlined,
+                          label: 'Sem',
+                          value: profile.semester.isNotEmpty
+                              ? profile.semester
+                              : '-',
+                          showDivider: false,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppSpacing.lg,
+                    endIndent: AppSpacing.lg,
+                    color: borderColor,
+                  ),
+
+                  // Row 3: Batch & En No.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
                       Expanded(
                         child: ProfileInfoTile(
                           icon: Icons.group_work_outlined,
                           label: 'Batch',
-                          value: profile.batch.isNotEmpty ? profile.batch : '-',
+                          value:
+                              profile.batch.isNotEmpty ? profile.batch : '-',
                           showDivider: false,
                         ),
                       ),
-                    ],
-                  ),
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: AppSpacing.lg,
-                    endIndent: AppSpacing.lg,
-                    color: borderColor,
-                  ),
-
-                  // Row 3: En No. & Roll No.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
                       Expanded(
                         child: ProfileInfoTile(
                           icon: Icons.badge_outlined,
                           label: 'En No.',
-                          value: profile.enrollmentNo.isNotEmpty ? profile.enrollmentNo : 'Not Set',
-                          showDivider: false,
-                        ),
-                      ),
-                      Expanded(
-                        child: ProfileInfoTile(
-                          icon: Icons.format_list_numbered_rounded,
-                          label: 'Roll No.',
-                          value: profile.rollNo.isNotEmpty ? profile.rollNo : '-',
+                          value: profile.enrollmentNo.isNotEmpty
+                              ? profile.enrollmentNo
+                              : 'Not Set',
                           showDivider: false,
                         ),
                       ),
@@ -181,26 +192,25 @@ class ProfileDetailsSection extends GetView<ProfileController> {
                     color: borderColor,
                   ),
 
-                  // Row 4: Email & Phone Number
+                  // Row 4: Roll No. & Email
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      Expanded(
+                        child: ProfileInfoTile(
+                          icon: Icons.format_list_numbered_rounded,
+                          label: 'Roll No.',
+                          value:
+                              profile.rollNo.isNotEmpty ? profile.rollNo : '-',
+                          showDivider: false,
+                        ),
+                      ),
                       Expanded(
                         child: ProfileInfoTile(
                           icon: Icons.mail_outline_rounded,
                           label: 'Email',
                           value: profile.email.isNotEmpty
                               ? profile.email
-                              : 'Not set',
-                          showDivider: false,
-                        ),
-                      ),
-                      Expanded(
-                        child: ProfileInfoTile(
-                          icon: Icons.phone_outlined,
-                          label: 'Phone Number',
-                          value: profile.phoneNumber.isNotEmpty
-                              ? profile.phoneNumber
                               : 'Not set',
                           showDivider: false,
                         ),

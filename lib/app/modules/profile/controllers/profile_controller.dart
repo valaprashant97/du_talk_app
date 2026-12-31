@@ -36,19 +36,21 @@ class ProfileController extends GetxController {
   static ProfileController get to => Get.find<ProfileController>();
 
   final Rx<ProfileModel> profile = const ProfileModel(
-    fullName: 'Student User',
+    firstName: 'Student',
+    lastName: 'User',
     programme: 'Not Specified',
     enrollmentNo: 'Not Set',
     semester: '-',
     batch: '-',
     rollNo: '-',
     email: '',
-    phoneNumber: '',
   ).obs;
 
   String get screenTitle => 'Profile';
   String get screenSubtitle => 'Student information & academic profile';
 
+  String get firstName => profile.value.firstName;
+  String get lastName => profile.value.lastName;
   String get fullName => profile.value.fullName;
   String get programme => profile.value.programme;
   String get enrollmentNo => profile.value.enrollmentNo;
@@ -56,7 +58,6 @@ class ProfileController extends GetxController {
   String get batch => profile.value.batch;
   String get rollNo => profile.value.rollNo;
   String get email => profile.value.email;
-  String get phoneNumber => profile.value.phoneNumber;
   String get initials => profile.value.initials;
 
   // --- HEATMAP STATE & CALCULATIONS ---

@@ -102,20 +102,9 @@ class AppDatabase {
         await seedDefaultData(db, seedDemoSessions: inMemory || isTest);
       },
       onOpen: (db) async {
-        // Ensure email & phone_number columns exist for existing databases
-        try {
-          final columns = await db.rawQuery(
-              'PRAGMA table_info(${DatabaseConstants.tableUserProfile});');
-          final colNames = columns.map((c) => c['name'].toString()).toSet();
-          if (!colNames.contains(DatabaseConstants.colProfileEmail)) {
-            await db.execute(
-                'ALTER TABLE ${DatabaseConstants.tableUserProfile} ADD COLUMN ${DatabaseConstants.colProfileEmail} TEXT;');
-          }
-          if (!colNames.contains(DatabaseConstants.colProfilePhoneNumber)) {
-            await db.execute(
-                'ALTER TABLE ${DatabaseConstants.tableUserProfile} ADD COLUMN ${DatabaseConstants.colProfilePhoneNumber} TEXT;');
-          }
-        } catch (_) {}
+        // Safely migrate user_profile schema (split full_name -> first_name/last_name,
+        // add email if missing, remove phone_number) without losing existing data.
+        await _migrateUserProfileIfNeeded(db);
 
         if (!inMemory && !isTest) {
           try {
@@ -128,7 +117,9 @@ class AppDatabase {
         }
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Migration hooks for future versions
+        if (oldVersion < 2) {
+          await _migrateUserProfileIfNeeded(db);
+        }
       },
     );
 
@@ -175,6 +166,102 @@ class AppDatabase {
     await database.execute(DatabaseConstants.createTableAppSettings);
   }
 
+  /// Safely migrates `user_profile` from legacy schema (`full_name`, `phone_number`)
+  /// to v2 schema (`first_name`, `last_name`, no `phone_number`) inside a transaction.
+  Future<void> _migrateUserProfileIfNeeded(Database database) async {
+    try {
+      final columns = await database.rawQuery(
+        'PRAGMA table_info(${DatabaseConstants.tableUserProfile});',
+      );
+      if (columns.isEmpty) return;
+
+      final colNames = columns.map((c) => c['name'].toString()).toSet();
+      final hasFirstName =
+          colNames.contains(DatabaseConstants.colProfileFirstName);
+      final hasLastName =
+          colNames.contains(DatabaseConstants.colProfileLastName);
+      final hasLegacyFullName = colNames.contains('full_name');
+      final hasLegacyPhone = colNames.contains('phone_number');
+      final hasEmail = colNames.contains(DatabaseConstants.colProfileEmail);
+
+      if (hasFirstName &&
+          hasLastName &&
+          hasEmail &&
+          !hasLegacyFullName &&
+          !hasLegacyPhone) {
+        return;
+      }
+
+      await database.transaction((txn) async {
+        const tempTable = 'user_profile_v2_tmp';
+        await txn.execute('DROP TABLE IF EXISTS $tempTable;');
+        await txn.execute('''
+          CREATE TABLE $tempTable (
+            ${DatabaseConstants.colProfileId} INTEGER PRIMARY KEY,
+            ${DatabaseConstants.colProfileFirstName} TEXT NOT NULL,
+            ${DatabaseConstants.colProfileLastName} TEXT NOT NULL DEFAULT '',
+            ${DatabaseConstants.colProfileProgramme} TEXT NOT NULL,
+            ${DatabaseConstants.colProfileEnrollmentNo} TEXT NOT NULL,
+            ${DatabaseConstants.colProfileSemester} TEXT NOT NULL,
+            ${DatabaseConstants.colProfileBatch} TEXT NOT NULL,
+            ${DatabaseConstants.colProfileRollNo} TEXT NOT NULL,
+            ${DatabaseConstants.colProfileEmail} TEXT,
+            ${DatabaseConstants.colProfileUpdatedAt} INTEGER NOT NULL
+          );
+        ''');
+
+        final existingRows =
+            await txn.query(DatabaseConstants.tableUserProfile);
+        for (final row in existingRows) {
+          final String firstName;
+          final String lastName;
+          if (hasFirstName && hasLastName) {
+            firstName =
+                (row[DatabaseConstants.colProfileFirstName] ?? '').toString().trim();
+            lastName =
+                (row[DatabaseConstants.colProfileLastName] ?? '').toString().trim();
+          } else {
+            final legacyName = (row['full_name'] ?? '').toString();
+            final split = ProfileModel.splitFullName(legacyName);
+            firstName = split.firstName;
+            lastName = split.lastName;
+          }
+
+          await txn.insert(tempTable, {
+            DatabaseConstants.colProfileId: row[DatabaseConstants.colProfileId],
+            DatabaseConstants.colProfileFirstName: firstName,
+            DatabaseConstants.colProfileLastName: lastName,
+            DatabaseConstants.colProfileProgramme:
+                (row[DatabaseConstants.colProfileProgramme] ?? 'Not Specified')
+                    .toString(),
+            DatabaseConstants.colProfileEnrollmentNo:
+                (row[DatabaseConstants.colProfileEnrollmentNo] ?? 'Not Set')
+                    .toString(),
+            DatabaseConstants.colProfileSemester:
+                (row[DatabaseConstants.colProfileSemester] ?? '-').toString(),
+            DatabaseConstants.colProfileBatch:
+                (row[DatabaseConstants.colProfileBatch] ?? '-').toString(),
+            DatabaseConstants.colProfileRollNo:
+                (row[DatabaseConstants.colProfileRollNo] ?? '-').toString(),
+            DatabaseConstants.colProfileEmail: hasEmail
+                ? (row[DatabaseConstants.colProfileEmail] ?? '').toString()
+                : '',
+            DatabaseConstants.colProfileUpdatedAt:
+                row[DatabaseConstants.colProfileUpdatedAt] ??
+                    DateTime.now().millisecondsSinceEpoch,
+          });
+        }
+
+        await txn.execute('DROP TABLE ${DatabaseConstants.tableUserProfile};');
+        await txn.execute(
+          'ALTER TABLE $tempTable RENAME TO ${DatabaseConstants.tableUserProfile};',
+        );
+      });
+    } catch (e) {
+      debugPrint('[AppDatabase] Note migrating user_profile table: $e');
+    }
+  }
+
   /// Seeds default application data (Student Profile, Seed Sessions, Default Transcripts, App Settings).
   Future<void> seedDefaultData(
     Database database, {
@@ -185,14 +272,14 @@ class AppDatabase {
       await txn.insert(
         DatabaseConstants.tableUserProfile,
         const ProfileModel(
-          fullName: 'Student User',
+          firstName: 'Student',
+          lastName: 'User',
           programme: 'Not Specified',
           enrollmentNo: 'Not Set',
           semester: '-',
           batch: '-',
           rollNo: '-',
           email: '',
-          phoneNumber: '',
         ).toMap(id: 1),
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );

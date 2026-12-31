@@ -44,14 +44,14 @@ class AppDatabaseService extends GetxService {
     final prof = await profileDao.getProfile();
     return prof ??
         const ProfileModel(
-          fullName: 'Student User',
+          firstName: 'Student',
+          lastName: 'User',
           programme: 'Not Specified',
           enrollmentNo: 'Not Set',
           semester: '-',
           batch: '-',
           rollNo: '-',
           email: '',
-          phoneNumber: '',
         );
   }
 
