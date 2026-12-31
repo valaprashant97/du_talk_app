@@ -164,7 +164,7 @@ class OnboardingAiStep extends GetView<OnboardingController> {
   Widget _buildOllamaFields(BuildContext context, bool isDark) {
     final isFetching = controller.isFetchingOllamaModels.value;
     final installed = controller.availableOllamaModels.toList();
-    final fillBg = isDark ? AppColors.darkBackground : AppColors.lightCard;
+    final fillBg = isDark ? AppColors.darkCard : AppColors.lightCard;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,7 +478,7 @@ class OnboardingAiStep extends GetView<OnboardingController> {
   }) {
     final isDark = AppColors.isDark(context);
     final borderColor = AppColors.border(context);
-    final fillBg = isDark ? AppColors.darkBackground : AppColors.lightCard;
+    final fillBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final accent = isDark ? AppColors.primaryLight : AppColors.primary;
 
     return TextField(

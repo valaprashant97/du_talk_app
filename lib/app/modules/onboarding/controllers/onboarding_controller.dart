@@ -538,11 +538,7 @@ class OnboardingController extends GetxController {
   Future<void> downloadSelectedWhisperModel() async {
     final stt = sttService;
     if (stt == null || stt.isDownloadingModel.value) return;
-    final model = selectedWhisperModel.value;
-    final ok = await stt.downloadModel(model);
-    if (ok) {
-      AppSnackbar.show('${model.label} downloaded and ready.');
-    }
+    await stt.downloadModel(selectedWhisperModel.value);
   }
 
   void cancelWhisperDownload() {

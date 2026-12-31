@@ -116,7 +116,7 @@ class OnboardingProfileStep extends GetView<OnboardingController> {
     final isDark = AppColors.isDark(context);
     final borderColor = AppColors.border(context);
     final inputFillColor =
-        isDark ? AppColors.darkBackground : AppColors.lightCard;
+        isDark ? AppColors.darkCard : AppColors.lightCard;
     final primaryTextColor = AppColors.textPrimary(context);
     final secondaryTextColor = AppColors.textSecondary(context);
 
@@ -219,7 +219,7 @@ class OnboardingProfileStep extends GetView<OnboardingController> {
                         fieldKey: const Key('onboarding_batch_field'),
                         textController: controller.batchCtrl,
                         label: 'Batch',
-                        hint: 'e.g. 2022-2026',
+                        hint: 'e.g. A1, A2, B3, C4',
                         icon: Icons.group_work_outlined,
                         validator: ProfileValidator.validateBatch,
                         isDark: isDark,

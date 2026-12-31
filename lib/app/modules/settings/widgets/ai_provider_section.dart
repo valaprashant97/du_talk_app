@@ -270,7 +270,7 @@ class AiProviderSection extends GetView<SettingsController> {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final fillBg = isDark ? AppColors.darkBackground : AppColors.lightCard;
+    final fillBg = isDark ? AppColors.darkCard : AppColors.lightCard;
 
     return TextField(
       controller: controller,
@@ -614,7 +614,7 @@ class _EditableOllamaModelFieldState extends State<_EditableOllamaModelField> {
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final fillBg = isDark ? AppColors.darkBackground : AppColors.lightCard;
+    final fillBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final textColor =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final mutedColor =
