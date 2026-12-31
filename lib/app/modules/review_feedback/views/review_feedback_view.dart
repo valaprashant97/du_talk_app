@@ -471,40 +471,77 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
   }
 
   Widget _buildScoreCircle(int score, Color scoreColor, bool isDark) {
-    return Container(
-      width: 110,
-      height: 110,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: scoreColor.withValues(alpha: 0.08),
-        border: Border.all(color: scoreColor.withValues(alpha: 0.35), width: 3),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              '$score/100',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: scoreColor,
-                height: 1.0,
-                letterSpacing: -0.5,
-              ),
+    final progress = (score / 100).clamp(0.0, 1.0);
+    final trackColor = isDark
+        ? AppColors.darkActiveItemBg
+        : AppColors.lightActiveItemBg;
+    final mutedColor =
+        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+    return SizedBox(
+      width: 116,
+      height: 116,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 112,
+            height: 112,
+            child: CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 7,
+              strokeCap: StrokeCap.round,
+              backgroundColor: trackColor,
+              valueColor: AlwaysStoppedAnimation<Color>(scoreColor),
             ),
-            const SizedBox(height: 3),
-            Text(
-              'OVERALL',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    '$score',
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary,
+                      height: 1.0,
+                      letterSpacing: -0.6,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '/100',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: mutedColor,
+                      height: 1.0,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
+              const SizedBox(height: 6),
+              Text(
+                'OVERALL',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.6,
+                  color: mutedColor,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
