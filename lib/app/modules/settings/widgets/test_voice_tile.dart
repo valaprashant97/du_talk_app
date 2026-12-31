@@ -177,27 +177,49 @@ class _TestVoiceTileState extends State<TestVoiceTile>
                       ? Icons.stop_rounded
                       : Icons.play_arrow_rounded,
                   size: 18,
-                  color: Colors.white,
+                  color: widget.isPlaying
+                      ? Colors.white
+                      : (isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary),
                 ),
                 label: Text(
                   widget.isPlaying ? 'Stop Voice' : 'Test Voice',
                   style: AppTypography.badgeText.copyWith(
-                    color: Colors.white,
+                    color: widget.isPlaying
+                        ? Colors.white
+                        : (isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: widget.isPlaying
                       ? AppColors.error
-                      : AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: widget.isPlaying ? 2 : 0,
+                      : (isDark
+                          ? AppColors.darkActiveItemBg
+                          : AppColors.lightActiveItemBg),
+                  foregroundColor: widget.isPlaying
+                      ? Colors.white
+                      : (isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary),
+                  elevation: 0,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
                     vertical: AppSpacing.md,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    side: widget.isPlaying
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: isDark
+                                ? AppColors.darkBorder
+                                : AppColors.lightBorderSelected
+                                    .withValues(alpha: 0.35),
+                          ),
                   ),
                 ),
               ),

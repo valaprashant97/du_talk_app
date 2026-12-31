@@ -301,8 +301,13 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   decoration: BoxDecoration(
                     color: isBlocked
                         ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightBorder)
-                        : (isDark ? AppColors.primaryLight : AppColors.primary),
+                        : (isDark ? AppColors.primaryLight : AppColors.lightActiveItemBg),
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    border: isBlocked || isDark
+                        ? null
+                        : Border.all(
+                            color: AppColors.lightBorderSelected.withValues(alpha: 0.35),
+                          ),
                   ),
                   child: Center(
                     child: Icon(
@@ -310,7 +315,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                       size: 18,
                       color: isBlocked
                           ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
-                          : (isDark ? AppColors.darkBackground : Colors.white),
+                          : (isDark ? AppColors.darkBackground : AppColors.lightTextPrimary),
                     ),
                   ),
                 ),
@@ -539,11 +544,11 @@ class _TranscriptBubble extends StatelessWidget {
 
     final bubbleBg = isAi
         ? (isDark ? AppColors.darkCard : AppColors.lightCard)
-        : (isDark ? AppColors.darkActiveItemBg : AppColors.primary);
+        : (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg);
 
     final textColor = isAi
         ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
-        : Colors.white;
+        : (isDark ? Colors.white : AppColors.lightTextPrimary);
 
     final metaColor = isDark
         ? AppColors.darkTextMuted

@@ -818,7 +818,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                       color: isBusy
                           ? (isDark
                                 ? AppColors.darkActiveItemBg
-                                : AppColors.primary.withValues(alpha: 0.6))
+                                : AppColors.lightCard)
                           : (_isListening
                                 ? AppColors.error
                                 : (isDark
@@ -826,20 +826,22 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                                             ? AppColors.darkActiveItemBg
                                             : AppColors.darkCard)
                                       : (_isMicHovered
-                                            ? AppColors.primaryDark
-                                            : AppColors.primary))),
+                                            ? AppColors.lightBorder
+                                            : AppColors.lightActiveItemBg))),
                       border: Border.all(
                         color: isBusy
                             ? (isDark
                                   ? AppColors.darkBorderSelected
-                                  : AppColors.lightBorderSelected)
+                                  : AppColors.lightBorder)
                             : (_isListening
                                   ? AppColors.error.withValues(alpha: 0.65)
                                   : (_isMicHovered
-                                        ? accentColor.withValues(alpha: 0.6)
+                                        ? (isDark
+                                              ? accentColor.withValues(alpha: 0.6)
+                                              : AppColors.lightBorderSelected.withValues(alpha: 0.6))
                                         : (isDark
                                               ? AppColors.darkBorder
-                                              : AppColors.lightBorder))),
+                                              : AppColors.lightBorderSelected.withValues(alpha: 0.35)))),
                         width: 1.5,
                       ),
                       boxShadow: _isListening
@@ -854,10 +856,10 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                               BoxShadow(
                                 color: isDark
                                     ? Colors.black.withValues(alpha: 0.4)
-                                    : AppColors.primary.withValues(
-                                        alpha: _isMicHovered ? 0.3 : 0.16,
+                                    : Colors.black.withValues(
+                                        alpha: _isMicHovered ? 0.1 : 0.05,
                                       ),
-                                blurRadius: _isMicHovered ? 14 : 8,
+                                blurRadius: _isMicHovered ? 12 : 6,
                                 offset: const Offset(0, 3),
                               ),
                             ],
@@ -866,9 +868,15 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                       child: Icon(
                         _isListening ? Icons.stop_rounded : Icons.mic_rounded,
                         size: 30,
-                        color: isBusy
-                            ? Colors.white.withValues(alpha: 0.55)
-                            : Colors.white,
+                        color: _isListening
+                            ? Colors.white
+                            : (isBusy
+                                ? (isDark
+                                      ? Colors.white.withValues(alpha: 0.55)
+                                      : AppColors.lightTextMuted)
+                                : (isDark
+                                      ? Colors.white
+                                      : AppColors.lightTextPrimary)),
                       ),
                     ),
                   ),

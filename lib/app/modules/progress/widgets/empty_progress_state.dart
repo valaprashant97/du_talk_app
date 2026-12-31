@@ -91,10 +91,12 @@ class EmptyProgressState extends StatelessWidget {
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
             label: const Text('Start Practice'),
             style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  isDark ? AppColors.darkActiveItemBg : AppColors.primary,
-              foregroundColor:
-                  isDark ? AppColors.darkTextPrimary : Colors.white,
+              backgroundColor: isDark
+                  ? AppColors.darkActiveItemBg
+                  : AppColors.lightActiveItemBg,
+              foregroundColor: isDark
+                  ? AppColors.darkTextPrimary
+                  : AppColors.lightTextPrimary,
               elevation: 0,
               padding: const EdgeInsets.symmetric(
                 horizontal: 20,
@@ -105,7 +107,7 @@ class EmptyProgressState extends StatelessWidget {
                 side: BorderSide(
                   color: isDark
                       ? AppColors.darkBorder
-                      : AppColors.lightBorder,
+                      : AppColors.lightBorderSelected.withValues(alpha: 0.35),
                 ),
               ),
             ),

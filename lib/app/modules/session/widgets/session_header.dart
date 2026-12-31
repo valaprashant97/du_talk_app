@@ -145,12 +145,12 @@ class _ModeSegmentState extends State<_ModeSegment> {
     final isSelected = widget.isSelected;
 
     final selectedBg =
-        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg;
     final hoverBg =
-        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
+        isDark ? AppColors.darkHover : AppColors.lightHover;
 
     final selectedTextColor =
-        isDark ? AppColors.darkTextPrimary : Colors.white;
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final idleTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 

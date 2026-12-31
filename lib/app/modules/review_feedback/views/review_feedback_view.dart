@@ -239,9 +239,10 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isDark
                             ? AppColors.darkActiveItemBg
-                            : AppColors.primary,
-                        foregroundColor:
-                            isDark ? AppColors.darkTextPrimary : Colors.white,
+                            : AppColors.lightActiveItemBg,
+                        foregroundColor: isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary,
                         disabledBackgroundColor: isDark
                             ? AppColors.darkCard.withValues(alpha: 0.6)
                             : AppColors.lightBorder,
@@ -261,7 +262,8 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                             color: isEnabled
                                 ? (isDark
                                     ? AppColors.darkBorder
-                                    : AppColors.lightBorder)
+                                    : AppColors.lightBorderSelected
+                                        .withValues(alpha: 0.35))
                                 : borderColor.withValues(alpha: 0.45),
                           ),
                         ),

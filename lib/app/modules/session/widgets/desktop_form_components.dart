@@ -434,26 +434,15 @@ class PillSegmentSelector<T> extends StatelessWidget {
                       curve: Curves.easeInOut,
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
+                            ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                         border: isSelected
                             ? Border.all(
                                 color: isDark
                                     ? AppColors.darkBorderSelected.withValues(alpha: 0.5)
-                                    : AppColors.lightBorderSelected.withValues(alpha: 0.3),
+                                    : AppColors.lightBorderSelected.withValues(alpha: 0.35),
                               )
-                            : null,
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: isDark
-                                      ? Colors.black.withValues(alpha: 0.3)
-                                      : AppColors.primary.withValues(alpha: 0.2),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                )
-                              ]
                             : null,
                       ),
                       alignment: Alignment.center,
@@ -465,7 +454,7 @@ class PillSegmentSelector<T> extends StatelessWidget {
                               opt.icon,
                               size: 14,
                               color: isSelected
-                                  ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+                                  ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
                                   : (isDark
                                       ? AppColors.darkTextSecondary
                                       : AppColors.lightTextSecondary),
@@ -480,7 +469,7 @@ class PillSegmentSelector<T> extends StatelessWidget {
                                 fontWeight:
                                     isSelected ? FontWeight.w600 : FontWeight.w500,
                                 color: isSelected
-                                    ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+                                    ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
                                     : (isDark
                                         ? AppColors.darkTextPrimary
                                         : AppColors.lightTextPrimary),
@@ -611,19 +600,21 @@ class _SelectableChipState extends State<_SelectableChip> {
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final bgColor = widget.isSelected
-        ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
+        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
         : (_isHovered
             ? (isDark ? AppColors.darkHover : AppColors.lightHover)
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? AppColors.darkBorderSelected : AppColors.primary)
+        ? (isDark
+            ? AppColors.darkBorderSelected
+            : AppColors.lightBorderSelected.withValues(alpha: 0.45))
         : (_isHovered
             ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
             : unselectedBorder);
 
     final textColor = widget.isSelected
-        ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : (_isHovered
             ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
             : unselectedText);

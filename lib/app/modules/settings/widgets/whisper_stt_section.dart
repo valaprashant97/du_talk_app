@@ -119,12 +119,12 @@ class _QualityTabItemState extends State<_QualityTabItem> {
     final isSelected = widget.isSelected;
 
     final selectedBg =
-        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg;
     final hoverBg =
-        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
+        isDark ? AppColors.darkHover : AppColors.lightHover;
 
     final selectedTextColor =
-        isDark ? AppColors.darkTextPrimary : Colors.white;
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final idleTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
@@ -407,21 +407,29 @@ class _ModelStatusBar extends StatelessWidget {
               else if (!isLoading)
                 ElevatedButton.icon(
                   onPressed: onDownload,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.download_rounded,
                     size: 15,
-                    color: Colors.white,
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                   ),
                   label: Text(
                     'Download',
                     style: AppTypography.badgeText.copyWith(
-                      color: Colors.white,
+                      color: isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDark
+                        ? AppColors.darkActiveItemBg
+                        : AppColors.lightActiveItemBg,
+                    foregroundColor: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                     elevation: 0,
                     minimumSize: const Size(0, 34),
                     padding: const EdgeInsets.symmetric(
@@ -430,6 +438,12 @@ class _ModelStatusBar extends StatelessWidget {
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : AppColors.lightBorderSelected
+                                .withValues(alpha: 0.35),
+                      ),
                     ),
                   ),
                 ),

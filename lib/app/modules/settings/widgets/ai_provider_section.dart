@@ -163,15 +163,25 @@ class AiProviderSection extends GetView<SettingsController> {
                           ? null
                           : () => controller.testAiConnection(),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                        backgroundColor: isDark
+                            ? AppColors.darkActiveItemBg
+                            : AppColors.lightActiveItemBg,
+                        foregroundColor: isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary,
+                        elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                          side: BorderSide(
+                            color: isDark
+                                ? AppColors.darkBorder
+                                : AppColors.lightBorderSelected.withValues(alpha: 0.35),
+                          ),
                         ),
                       ),
                       child: (controller.aiService?.isTestingConnection.value ?? false)
-                          ? const Row(
+                          ? Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 SizedBox(
@@ -179,11 +189,13 @@ class AiProviderSection extends GetView<SettingsController> {
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: isDark
+                                        ? AppColors.darkTextPrimary
+                                        : AppColors.lightTextPrimary,
                                   ),
                                 ),
-                                SizedBox(width: 8),
-                                Text(
+                                const SizedBox(width: 8),
+                                const Text(
                                   'Testing...',
                                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                                 ),
@@ -380,12 +392,12 @@ class _ProviderTabItemState extends State<_ProviderTabItem> {
     final isSelected = widget.isSelected;
 
     final selectedBg =
-        isDark ? AppColors.darkActiveItemBg : AppColors.primary;
+        isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg;
     final hoverBg =
-        isDark ? AppColors.darkHover : AppColors.lightActiveItemBg;
+        isDark ? AppColors.darkHover : AppColors.lightHover;
 
     final selectedTextColor =
-        isDark ? AppColors.darkTextPrimary : Colors.white;
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final idleTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
