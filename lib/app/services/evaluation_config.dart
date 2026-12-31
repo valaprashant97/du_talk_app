@@ -163,9 +163,13 @@ class EvaluationConfig {
   /// Computes an overall grade label from a total score out of 100.
   static String gradeForTotalScore(int totalScore) {
     if (totalScore <= 0) return 'Insufficient Data';
-    if (totalScore >= 85) return 'Excellent';
-    if (totalScore >= 70) return 'Strong';
-    if (totalScore >= 50) return 'Good';
-    return 'Developing';
+    if (totalScore >= 90) return 'Outstanding (A+)';
+    if (totalScore >= 80) return 'Excellent (A)';
+    if (totalScore >= 75) return 'Very Good (B+)';
+    if (totalScore >= 70) return 'Good (B)';
+    if (totalScore >= 60) return 'Average (C)';
+    if (totalScore >= 50) return 'Below Average (D)';
+    if (totalScore >= 40) return 'Poor (E)';
+    return 'Fail (F)';
   }
 }
