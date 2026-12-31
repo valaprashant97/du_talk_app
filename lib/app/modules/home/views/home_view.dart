@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/home_controller.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_durations.dart';
+import '../../../core/constants/app_spacing.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../profile/views/profile_view.dart';
 import '../../profile/widgets/first_time_profile_setup_dialog.dart';
@@ -29,7 +31,7 @@ class HomeView extends GetView<HomeController> {
   Widget _buildMainShell() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < AppConstants.minDesktopWidth) {
+        if (constraints.maxWidth < AppSpacing.compactBreakpoint) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             controller.setCollapsed(true);
           });
@@ -43,7 +45,7 @@ class HomeView extends GetView<HomeController> {
                 final currentTab = controller.selectedTab.value;
 
                 return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppDurations.resolve(context, AppDurations.page),
                   transitionBuilder: (child, animation) {
                     return FadeTransition(
                       opacity: animation,

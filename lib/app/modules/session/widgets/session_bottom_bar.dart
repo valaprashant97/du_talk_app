@@ -59,8 +59,12 @@ class _SessionBottomBarState extends State<SessionBottomBar> {
             child: ElevatedButton(
               onPressed: widget.onStart,
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? AppColors.darkActiveItemBg : AppColors.primary,
-                foregroundColor: isDark ? AppColors.darkTextPrimary : Colors.white,
+                backgroundColor: isDark
+                    ? AppColors.darkActiveItemBg
+                    : AppColors.lightActiveItemBg,
+                foregroundColor: isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.lightTextPrimary,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 16,
@@ -69,7 +73,9 @@ class _SessionBottomBarState extends State<SessionBottomBar> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   side: BorderSide(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorderSelected.withValues(alpha: 0.35),
                   ),
                 ),
               ),
@@ -83,14 +89,18 @@ class _SessionBottomBarState extends State<SessionBottomBar> {
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.2,
-                      color: isDark ? AppColors.darkTextPrimary : Colors.white,
+                      color: isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Icon(
                     Icons.arrow_forward_rounded,
                     size: 18,
-                    color: isDark ? AppColors.darkTextPrimary : Colors.white,
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                   ),
                 ],
               ),

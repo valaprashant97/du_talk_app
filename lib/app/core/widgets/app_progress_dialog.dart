@@ -246,7 +246,7 @@ class _AppProgressDialogState extends State<AppProgressDialog>
             padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
             decoration: BoxDecoration(
               color: dialogBg,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusDialog),
               border: Border.all(color: borderColor, width: 1.0),
               boxShadow: [
                 BoxShadow(
@@ -491,7 +491,7 @@ class _AppProgressDialogState extends State<AppProgressDialog>
               Text(
                 'Stage ${math.min(controller.currentStageIndex + 1, controller.stages.length)} of ${controller.stages.length}',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: mutedText,
                 ),
@@ -502,7 +502,7 @@ class _AppProgressDialogState extends State<AppProgressDialog>
               Text(
                 '${(currentProgress * 100).toInt()}%',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: primaryText,
                 ),
@@ -511,7 +511,7 @@ class _AppProgressDialogState extends State<AppProgressDialog>
               Text(
                 'Working...',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: mutedText,
                 ),

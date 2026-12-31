@@ -231,8 +231,12 @@ class _FirstTimeProfileSetupDialogState
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final secondaryTextColor =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final buttonBg = isDark ? AppColors.primaryLight : AppColors.primary;
-    final buttonFg = isDark ? AppColors.primaryDark : Colors.white;
+    final buttonBg = isDark
+        ? AppColors.darkActiveItemBg
+        : AppColors.lightActiveItemBg;
+    final buttonFg = isDark
+        ? AppColors.darkTextPrimary
+        : AppColors.lightTextPrimary;
 
     return PopScope(
       canPop: !widget.isOnboarding,
@@ -643,6 +647,13 @@ class _FirstTimeProfileSetupDialogState
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(
                                               AppSpacing.radiusSm,
+                                            ),
+                                            side: BorderSide(
+                                              color: isDark
+                                                  ? AppColors.darkBorder
+                                                  : AppColors
+                                                      .lightBorderSelected
+                                                      .withValues(alpha: 0.35),
                                             ),
                                           ),
                                           elevation: 0,

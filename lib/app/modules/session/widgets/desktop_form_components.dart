@@ -51,7 +51,7 @@ class DesktopDropdownField<T> extends StatelessWidget {
                   color: isDark
                       ? AppColors.darkTextMuted
                       : AppColors.lightTextMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
           ],
@@ -434,26 +434,15 @@ class PillSegmentSelector<T> extends StatelessWidget {
                       curve: Curves.easeInOut,
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
+                            ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                         border: isSelected
                             ? Border.all(
                                 color: isDark
                                     ? AppColors.darkBorderSelected.withValues(alpha: 0.5)
-                                    : AppColors.lightBorderSelected.withValues(alpha: 0.3),
+                                    : AppColors.lightBorderSelected.withValues(alpha: 0.35),
                               )
-                            : null,
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: isDark
-                                      ? Colors.black.withValues(alpha: 0.3)
-                                      : AppColors.primary.withValues(alpha: 0.2),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                )
-                              ]
                             : null,
                       ),
                       alignment: Alignment.center,
@@ -465,7 +454,7 @@ class PillSegmentSelector<T> extends StatelessWidget {
                               opt.icon,
                               size: 14,
                               color: isSelected
-                                  ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+                                  ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
                                   : (isDark
                                       ? AppColors.darkTextSecondary
                                       : AppColors.lightTextSecondary),
@@ -480,7 +469,7 @@ class PillSegmentSelector<T> extends StatelessWidget {
                                 fontWeight:
                                     isSelected ? FontWeight.w600 : FontWeight.w500,
                                 color: isSelected
-                                    ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+                                    ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
                                     : (isDark
                                         ? AppColors.darkTextPrimary
                                         : AppColors.lightTextPrimary),
@@ -558,7 +547,7 @@ class FilterChipGroup extends StatelessWidget {
                 subtitle!,
                 style: AppTypography.cardSubtitle.copyWith(
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
           ],
@@ -611,19 +600,21 @@ class _SelectableChipState extends State<_SelectableChip> {
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final bgColor = widget.isSelected
-        ? (isDark ? AppColors.darkActiveItemBg : AppColors.primary)
+        ? (isDark ? AppColors.darkActiveItemBg : AppColors.lightActiveItemBg)
         : (_isHovered
             ? (isDark ? AppColors.darkHover : AppColors.lightHover)
             : unselectedBg);
 
     final borderColor = widget.isSelected
-        ? (isDark ? AppColors.darkBorderSelected : AppColors.primary)
+        ? (isDark
+            ? AppColors.darkBorderSelected
+            : AppColors.lightBorderSelected.withValues(alpha: 0.45))
         : (_isHovered
             ? (isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover)
             : unselectedBorder);
 
     final textColor = widget.isSelected
-        ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
         : (_isHovered
             ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
             : unselectedText);
@@ -736,7 +727,7 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
                 widget.subtitle!,
                 style: AppTypography.cardSubtitle.copyWith(
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
           ],
@@ -746,31 +737,24 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
           onEnter: (_) => setState(() => _isHovered = true),
           onExit: (_) => setState(() => _isHovered = false),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 44,
+            duration: const Duration(milliseconds: 120),
+            height: AppSpacing.inputHeight,
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(color: borderColor, width: _isHovered ? 1.5 : 1),
-              boxShadow: _isHovered
-                  ? [
-                      BoxShadow(
-                        color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      )
-                    ]
-                  : null,
+              border: Border.all(color: borderColor, width: 1),
             ),
             child: TextField(
               controller: widget.controller,
               onChanged: widget.onChanged,
+              textAlignVertical: TextAlignVertical.center,
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
                 color: textColor,
               ),
               decoration: InputDecoration(
+                filled: false,
                 hintText: widget.hintText,
                 hintStyle: TextStyle(
                   fontSize: 13,
@@ -781,8 +765,13 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
                   size: 18,
                   color: _isHovered ? (isDark ? AppColors.darkTextPrimary : AppColors.primary) : labelColor,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
               ),
             ),
           ),

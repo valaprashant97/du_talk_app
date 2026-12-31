@@ -8,67 +8,83 @@ import '../widgets/english_conversation_form.dart';
 import '../widgets/mock_interview_form.dart';
 import '../widgets/session_header.dart';
 
-class SessionView extends StatelessWidget {
+class SessionView extends StatefulWidget {
   const SessionView({super.key});
+
+  @override
+  State<SessionView> createState() => _SessionViewState();
+}
+
+class _SessionViewState extends State<SessionView> {
+  final ScrollController _scrollController = ScrollController();
 
   SessionController get controller => Get.isRegistered<SessionController>()
       ? Get.find<SessionController>()
       : Get.put(SessionController());
 
   @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final scrollController = ScrollController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dividerColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final dividerColor = AppColors.border(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Scrollbar(
-        controller: scrollController,
-        thumbVisibility: true,
-        child: SingleChildScrollView(
-          controller: scrollController,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xxl,
-            vertical: AppSpacing.xl,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Obx(() {
-                    return SessionHeader(
-                      selectedModule: controller.selectedModule.value,
-                      onSelectModule: controller.selectModule,
-                    );
-                  }),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < AppSpacing.compactBreakpoint;
+          final padding = isCompact
+              ? AppSpacing.pagePaddingCompact
+              : AppSpacing.pagePaddingDesktop;
 
-                  AppSpacing.h24,
-                  Divider(height: 1, thickness: 1, color: dividerColor),
-                  AppSpacing.h24,
+          return Scrollbar(
+            controller: _scrollController,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              padding: EdgeInsets.all(padding),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.contentMaxWidth,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Obx(() {
+                        return SessionHeader(
+                          selectedModule: controller.selectedModule.value,
+                          onSelectModule: controller.selectModule,
+                        );
+                      }),
+                      AppSpacing.h24,
+                      Divider(height: 1, thickness: 1, color: dividerColor),
+                      AppSpacing.h24,
+                      Obx(() {
+                        final currentModule = controller.selectedModule.value;
 
-                  Obx(() {
-                    final currentModule = controller.selectedModule.value;
-
-                    if (currentModule == PracticeModule.mockInterview) {
-                      return const MockInterviewForm(
-                        key: ValueKey('mock_interview_form'),
-                      );
-                    } else {
-                      return const EnglishConversationForm(
-                        key: ValueKey('english_conversation_form'),
-                      );
-                    }
-                  }),
-
-                  AppSpacing.h32,
-                ],
+                        if (currentModule == PracticeModule.mockInterview) {
+                          return const MockInterviewForm(
+                            key: ValueKey('mock_interview_form'),
+                          );
+                        } else {
+                          return const EnglishConversationForm(
+                            key: ValueKey('english_conversation_form'),
+                          );
+                        }
+                      }),
+                      AppSpacing.h32,
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

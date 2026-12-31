@@ -29,10 +29,22 @@ Future<void> showEndSessionConfirmationDialog({
     builder: (ctx) => AlertDialog(
       backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusDialog),
         side: BorderSide(
           color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(
+        AppSpacing.xxl,
+        AppSpacing.xxl,
+        AppSpacing.xxl,
+        AppSpacing.md,
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.xxl,
+        0,
+        AppSpacing.xxl,
+        AppSpacing.xxl,
       ),
       title: Row(
         children: [
@@ -73,8 +85,13 @@ Future<void> showEndSessionConfirmationDialog({
           ),
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actionsOverflowButtonSpacing: 8,
+      actionsPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.xxl,
+        0,
+        AppSpacing.xxl,
+        AppSpacing.xxl,
+      ),
+      actionsOverflowButtonSpacing: AppSpacing.sm,
       actions: [
         TextButton(
           onPressed: () {

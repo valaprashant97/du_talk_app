@@ -81,7 +81,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
                         Text(
                           'Student',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
                             letterSpacing: 0.3,
@@ -232,7 +232,7 @@ class ProfileAvatarCard extends GetView<ProfileController> {
         Text(
           label.toUpperCase(),
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
             color: isDark

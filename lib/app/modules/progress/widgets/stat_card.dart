@@ -206,7 +206,7 @@ class _StatCardState extends State<StatCard> {
           Text(
             widget.trendText!,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: badgeColor,
             ),

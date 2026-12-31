@@ -24,7 +24,7 @@ class AppDropdown<T> extends StatefulWidget {
     required this.items,
     required this.onChanged,
     this.leadingIcon,
-    this.height = 44,
+    this.height = AppSpacing.inputHeight,
     this.maxMenuHeight = 280,
     this.backgroundColor,
     this.padding,
@@ -205,7 +205,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           child: GestureDetector(
             onTap: _toggleMenu,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+              duration: const Duration(milliseconds: 120),
               height: widget.height,
               padding: widget.padding ??
                   const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -214,18 +214,8 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 border: Border.all(
                   color: borderColor,
-                  width: (_isHovered || _isOpen) ? 1.5 : 1,
+                  width: _isOpen ? 1.5 : 1,
                 ),
-                boxShadow: (_isHovered || _isOpen)
-                    ? [
-                        BoxShadow(
-                          color: (isDark ? Colors.black : AppColors.primary)
-                              .withValues(alpha: isDark ? 0.25 : 0.06),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
               ),
               child: Row(
                 children: [

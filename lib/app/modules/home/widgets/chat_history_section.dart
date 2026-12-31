@@ -67,7 +67,7 @@ class ChatHistorySection extends StatelessWidget {
                 Text(
                   'RECENT CHATS',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
                     color: headerColor,
@@ -239,14 +239,18 @@ class _ChatSessionTileState extends State<_ChatSessionTile> {
                 Navigator.of(ctx).pop();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    isDark ? AppColors.darkActiveItemBg : AppColors.primary,
-                foregroundColor:
-                    isDark ? AppColors.darkTextPrimary : Colors.white,
+                backgroundColor: isDark
+                    ? AppColors.darkActiveItemBg
+                    : AppColors.lightActiveItemBg,
+                foregroundColor: isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.lightTextPrimary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   side: BorderSide(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorderSelected.withValues(alpha: 0.35),
                   ),
                 ),
                 elevation: 0,
