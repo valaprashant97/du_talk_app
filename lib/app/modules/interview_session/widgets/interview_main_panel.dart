@@ -888,15 +888,20 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                         return const SizedBox.shrink();
                       }
                       return SizedBox(
-                        width: 72,
-                        height: 72,
+                        width: 76,
+                        height: 76,
                         child: CircularProgressIndicator(
                           value: _holdController.value,
-                          strokeWidth: 3,
+                          strokeWidth: 3.5,
+                          strokeCap: StrokeCap.round,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white.withValues(alpha: 0.92),
+                            isDark
+                                ? AppColors.primaryLight
+                                : AppColors.primary,
                           ),
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                          backgroundColor: isDark
+                              ? AppColors.darkBorder.withValues(alpha: 0.7)
+                              : AppColors.lightBorder,
                         ),
                       );
                     },

@@ -198,24 +198,14 @@ class _FeedbackCardState extends State<FeedbackCard> {
                     color: scoreColor.withValues(alpha: 0.3),
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.star_rounded,
-                      size: 14,
-                      color: scoreColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      session.formattedScore,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: scoreColor,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  session.formattedScore,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: scoreColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
 
