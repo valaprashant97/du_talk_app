@@ -33,13 +33,16 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                 final isMedium = constraints.maxWidth >= 720;
 
                 return SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isMedium ? AppSpacing.xxl : AppSpacing.lg,
-                    vertical: AppSpacing.xl,
+                  padding: EdgeInsets.all(
+                    isMedium
+                        ? AppSpacing.pagePaddingDesktop
+                        : AppSpacing.pagePaddingCompact,
                   ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1180),
+                      constraints: const BoxConstraints(
+                        maxWidth: AppSpacing.contentMaxWidth,
+                      ),
                       child: Obx(() {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -424,7 +427,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               Text(
                 module.title,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: isDark ? AppColors.darkTextPrimary : AppColors.primary,
                 ),
@@ -453,7 +456,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
               Text(
                 controller.formattedDuration,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: isDark ? AppColors.primaryLight : AppColors.primary,
                 ),
@@ -492,7 +495,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
             Text(
               'OVERALL',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
                 color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
@@ -607,7 +610,7 @@ class ReviewFeedbackView extends GetView<ReviewFeedbackController> {
                         child: Text(
                           metric.status,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: scoreColor,
                           ),

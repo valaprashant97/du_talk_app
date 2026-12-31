@@ -67,7 +67,7 @@ class ChatHistorySection extends StatelessWidget {
                 Text(
                   'RECENT CHATS',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
                     color: headerColor,

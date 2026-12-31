@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/home_controller.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
 import '../../../services/tts_service.dart';
@@ -36,7 +37,7 @@ class DesktopSidebar extends GetView<HomeController> {
           : AppSpacing.sidebarExpandedWidth;
 
       return AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: AppDurations.resolve(context, AppDurations.selection),
         curve: Curves.easeInOut,
         width: targetWidth,
         decoration: BoxDecoration(
@@ -110,8 +111,8 @@ class DesktopSidebar extends GetView<HomeController> {
                                 splashRadius: 20,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
-                                  minWidth: 32,
-                                  minHeight: 32,
+                                  minWidth: AppSpacing.iconButtonSize,
+                                  minHeight: AppSpacing.iconButtonSize,
                                 ),
                               ),
                               AppSpacing.w4,
@@ -130,8 +131,8 @@ class DesktopSidebar extends GetView<HomeController> {
                                 splashRadius: 20,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
-                                  minWidth: 32,
-                                  minHeight: 32,
+                                  minWidth: AppSpacing.iconButtonSize,
+                                  minHeight: AppSpacing.iconButtonSize,
                                 ),
                               ),
                             ],

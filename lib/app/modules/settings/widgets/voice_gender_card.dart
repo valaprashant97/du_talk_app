@@ -164,7 +164,7 @@ class _VoiceGenderCardState extends State<VoiceGenderCard> {
                             child: Text(
                               widget.toneTag!,
                               style: AppTypography.badgeText.copyWith(
-                                fontSize: 10,
+                                fontSize: 12,
                                 color: widget.isSelected
                                     ? (isDark
                                         ? AppColors.primaryLight

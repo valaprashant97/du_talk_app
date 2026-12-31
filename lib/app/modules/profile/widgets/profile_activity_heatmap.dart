@@ -242,13 +242,13 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                 final availableWidth = constraints.maxWidth;
 
                 final weekdayStyle = TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   color: mutedTextColor,
                   fontWeight: FontWeight.w500,
                 );
 
                 final monthStyle = TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: isDark
                       ? AppColors.darkTextSecondary
                       : AppColors.lightTextSecondary,
@@ -462,7 +462,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                         _formatTooltipDate(_hoveredDate!),
                                         style: const TextStyle(
                                           color: Colors.white,
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -472,7 +472,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                           'No activity (Future date)',
                                           style: TextStyle(
                                             color: AppColors.darkTextMuted,
-                                            fontSize: 10,
+                                            fontSize: 12,
                                             fontStyle: FontStyle.italic,
                                           ),
                                         )
@@ -482,7 +482,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                           'No practice activity',
                                           style: TextStyle(
                                             color: AppColors.darkTextMuted,
-                                            fontSize: 10,
+                                            fontSize: 12,
                                           ),
                                         )
                                       else ...[
@@ -493,7 +493,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                             color: isDark
                                                 ? AppColors.primaryLight
                                                 : Colors.white,
-                                            fontSize: 10,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -507,7 +507,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                               style: TextStyle(
                                                 color:
                                                     AppColors.darkTextSecondary,
-                                                fontSize: 9.5,
+                                                fontSize: 12,
                                               ),
                                             ),
                                           )
@@ -521,7 +521,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                               style: TextStyle(
                                                 color:
                                                     AppColors.darkTextSecondary,
-                                                fontSize: 9.5,
+                                                fontSize: 12,
                                               ),
                                             ),
                                           )
@@ -534,7 +534,7 @@ class _ProfileActivityHeatmapState extends State<ProfileActivityHeatmap> {
                                               style: TextStyle(
                                                 color:
                                                     AppColors.darkTextSecondary,
-                                                fontSize: 9.5,
+                                                fontSize: 12,
                                               ),
                                             ),
                                           ),

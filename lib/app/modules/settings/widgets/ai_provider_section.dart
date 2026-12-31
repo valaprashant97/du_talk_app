@@ -239,7 +239,7 @@ class AiProviderSection extends GetView<SettingsController> {
           overflow: TextOverflow.ellipsis,
           maxLines: 1,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
           ),
         ),

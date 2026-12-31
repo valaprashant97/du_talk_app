@@ -382,7 +382,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                 Text(
                   'LIVE',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
                     color: liveColor,
@@ -417,7 +417,7 @@ class _InterviewTranscriptPanelState extends State<InterviewTranscriptPanel> {
                   Text(
                     widget.timerText!,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       fontFamily: 'monospace',
                       color: primaryTextColor,
@@ -564,7 +564,7 @@ class _TranscriptBubble extends StatelessWidget {
                 Text(
                   message.senderName,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: isDark
                         ? AppColors.darkTextSecondary
@@ -574,7 +574,7 @@ class _TranscriptBubble extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   message.timestamp,
-                  style: TextStyle(fontSize: 10.5, color: metaColor),
+                  style: TextStyle(fontSize: 12, color: metaColor),
                 ),
                 if (isAi) ...[
                   const SizedBox(width: 8),
@@ -596,7 +596,7 @@ class _TranscriptBubble extends StatelessWidget {
                       streamingLabel,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 12,
                         fontStyle: FontStyle.italic,
                         fontWeight: FontWeight.w600,
                         color: primaryAccent,
@@ -730,7 +730,7 @@ class _LiveTranscriptionBubble extends StatelessWidget {
                 child: Text(
                   headerTitle,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: themeColor,
                   ),
@@ -812,7 +812,7 @@ class _AiThinkingBubble extends StatelessWidget {
                 child: Text(
                   'DuTalk AI',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: themeColor,
                   ),

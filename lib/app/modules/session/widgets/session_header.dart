@@ -57,10 +57,10 @@ class SessionHeader extends StatelessWidget {
               Text(
                 'AI Coach',
                 style: AppTypography.badgeText.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                   color: primaryTextColor,
-                  letterSpacing: 0.2,
+                  letterSpacing: 0.1,
                 ),
               ),
             ],
@@ -163,39 +163,29 @@ class _ModeSegmentState extends State<_ModeSegment> {
         behavior: HitTestBehavior.opaque,
         child: Tooltip(
           message: widget.module.description,
-          waitDuration: const Duration(milliseconds: 500),
+          waitDuration: const Duration(milliseconds: 400),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 120),
             curve: Curves.easeInOut,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
               color: isSelected
                   ? selectedBg
                   : (_isHovered ? hoverBg : Colors.transparent),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
-              border: isSelected
-                  ? Border.all(
-                      color: isDark
-                          ? AppColors.darkBorderSelected.withValues(alpha: 0.45)
-                          : AppColors.lightBorderSelected.withValues(alpha: 0.3),
-                      width: 1,
-                    )
-                  : Border.all(color: Colors.transparent, width: 1),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color:
-                            Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
-                  : null,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusChip),
+              border: Border.all(
+                color: isSelected
+                    ? (isDark
+                        ? AppColors.darkBorderSelected.withValues(alpha: 0.45)
+                        : AppColors.lightBorderSelected.withValues(alpha: 0.3))
+                    : Colors.transparent,
+                width: 1,
+              ),
             ),
             child: Text(
               widget.module.title,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 color: isSelected
                     ? selectedTextColor

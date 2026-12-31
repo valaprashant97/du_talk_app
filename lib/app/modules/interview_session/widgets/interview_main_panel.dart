@@ -935,7 +935,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
                 Text(
                   widget.microphoneMode.label,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isAutoMode ? accentColor : secondaryTextColor,
                   ),
@@ -957,7 +957,7 @@ class _InterviewMainPanelState extends State<InterviewMainPanel>
       'Tip : Hold mic or Space 2s to switch mode • Space to toggle • Esc to end',
       textAlign: TextAlign.center,
       style: TextStyle(
-        fontSize: 11.5,
+        fontSize: 12,
         fontWeight: FontWeight.w400,
         color: mutedTextColor.withValues(alpha: 0.85),
       ),

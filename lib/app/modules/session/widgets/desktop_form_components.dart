@@ -51,7 +51,7 @@ class DesktopDropdownField<T> extends StatelessWidget {
                   color: isDark
                       ? AppColors.darkTextMuted
                       : AppColors.lightTextMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
           ],
@@ -558,7 +558,7 @@ class FilterChipGroup extends StatelessWidget {
                 subtitle!,
                 style: AppTypography.cardSubtitle.copyWith(
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
           ],
@@ -736,7 +736,7 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
                 widget.subtitle!,
                 style: AppTypography.cardSubtitle.copyWith(
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
           ],
@@ -746,31 +746,24 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
           onEnter: (_) => setState(() => _isHovered = true),
           onExit: (_) => setState(() => _isHovered = false),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 44,
+            duration: const Duration(milliseconds: 120),
+            height: AppSpacing.inputHeight,
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(color: borderColor, width: _isHovered ? 1.5 : 1),
-              boxShadow: _isHovered
-                  ? [
-                      BoxShadow(
-                        color: (isDark ? Colors.black : AppColors.primary).withValues(alpha: isDark ? 0.25 : 0.06),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      )
-                    ]
-                  : null,
+              border: Border.all(color: borderColor, width: 1),
             ),
             child: TextField(
               controller: widget.controller,
               onChanged: widget.onChanged,
+              textAlignVertical: TextAlignVertical.center,
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
                 color: textColor,
               ),
               decoration: InputDecoration(
+                filled: false,
                 hintText: widget.hintText,
                 hintStyle: TextStyle(
                   fontSize: 13,
@@ -781,8 +774,13 @@ class _DesktopTextFieldState extends State<DesktopTextField> {
                   size: 18,
                   color: _isHovered ? (isDark ? AppColors.darkTextPrimary : AppColors.primary) : labelColor,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
               ),
             ),
           ),

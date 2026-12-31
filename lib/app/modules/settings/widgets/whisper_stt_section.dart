@@ -339,7 +339,7 @@ class _ModelStatusBar extends StatelessWidget {
                       Text(
                         '${(progress * 100).toInt()}%',
                         style: AppTypography.badgeText.copyWith(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: activeColor,
                         ),
@@ -454,7 +454,7 @@ class _ModelStatusBar extends StatelessWidget {
             Text(
               error!,
               style: AppTypography.cardSubtitle.copyWith(
-                fontSize: 11.5,
+                fontSize: 12,
                 color: AppColors.error,
               ),
             ),

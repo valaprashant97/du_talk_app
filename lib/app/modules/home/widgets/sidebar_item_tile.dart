@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/colors/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/typography/app_typography.dart';
 
@@ -37,6 +38,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
     final idleTextColor = isDark
         ? AppColors.darkTextSecondary
         : AppColors.lightTextSecondary;
+    final showHover = !widget.isSelected && _isHovered;
 
     if (widget.isCollapsed) {
       return Tooltip(
@@ -51,7 +53,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
             onTap: widget.onTap,
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: AppDurations.resolve(context, AppDurations.hover),
               curve: Curves.easeInOut,
               height: AppSpacing.sidebarItemHeight,
               margin: const EdgeInsets.symmetric(
@@ -61,7 +63,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
               decoration: BoxDecoration(
                 color: widget.isSelected
                     ? activeBgColor
-                    : (_isHovered ? hoverBgColor : Colors.transparent),
+                    : (showHover ? hoverBgColor : Colors.transparent),
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 border: Border.all(
                   color: widget.isSelected
@@ -93,7 +95,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
         onTap: widget.onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: AppDurations.resolve(context, AppDurations.hover),
           curve: Curves.easeInOut,
           height: AppSpacing.sidebarItemHeight,
           margin: const EdgeInsets.symmetric(
@@ -104,7 +106,7 @@ class _SidebarItemTileState extends State<SidebarItemTile> {
           decoration: BoxDecoration(
             color: widget.isSelected
                 ? activeBgColor
-                : (_isHovered ? hoverBgColor : Colors.transparent),
+                : (showHover ? hoverBgColor : Colors.transparent),
             borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
             border: Border.all(
               color: widget.isSelected

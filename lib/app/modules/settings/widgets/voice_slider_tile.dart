@@ -127,21 +127,21 @@ class VoiceVolumeSliderTile extends StatelessWidget {
                 '0% (Mute)',
                 style: AppTypography.cardSubtitle.copyWith(
                   color: textSecondary,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
               Text(
                 '50%',
                 style: AppTypography.cardSubtitle.copyWith(
                   color: textSecondary,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
               Text(
                 '100% (Max)',
                 style: AppTypography.cardSubtitle.copyWith(
                   color: textSecondary,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
             ],
@@ -284,7 +284,7 @@ class SpeechSpeedSliderTile extends StatelessWidget {
                         : textSecondary,
                     fontWeight:
                         isCurrent ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 11,
+                    fontSize: 12,
                   ),
                 ),
               ),

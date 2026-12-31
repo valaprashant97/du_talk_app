@@ -15,9 +15,26 @@ class AppSpacing {
   static const double sidebarCollapsedWidth = 76.0;
   static const double sidebarItemHeight = 48.0;
 
+  static const double pagePaddingDesktop = 24.0;
+  static const double pagePaddingCompact = 16.0;
+  static const double contentMaxWidth = 1200.0;
+  static const double compactBreakpoint = 900.0;
+
+  static const double buttonHeight = 40.0;
+  static const double buttonHeightCompact = 32.0;
+  static const double buttonHeightPrimary = 48.0;
+  static const double buttonMinWidth = 88.0;
+  static const double iconButtonSize = 36.0;
+  static const double inputHeight = 40.0;
+  static const double listRowMinHeight = 44.0;
+
+  // Radii: chips 6, buttons & inputs 8, cards 12, dialogs 16
   static const double radiusXs = 4.0;
-  static const double radiusSm = 6.0;
-  static const double radiusMd = 8.0;
+  static const double radiusChip = 6.0;
+  static const double radiusSm = 8.0;
+  static const double radiusMd = 12.0;
+  static const double radiusCard = 12.0;
+  static const double radiusDialog = 16.0;
   static const double radiusFull = 999.0;
 
   static const SizedBox h4 = SizedBox(height: xs);

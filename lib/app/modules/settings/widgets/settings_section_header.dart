@@ -78,7 +78,7 @@ class SettingsSectionHeader extends StatelessWidget {
               badgeText!,
               style: AppTypography.badgeText.copyWith(
                 color: isDark ? AppColors.primaryLight : AppColors.primaryDark,
-                fontSize: 11,
+                fontSize: 12,
               ),
             ),
           ),

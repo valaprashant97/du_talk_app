@@ -164,7 +164,7 @@ class _TestVoiceTileState extends State<TestVoiceTile>
                       '$voiceName • $volText • $speedText',
                       style: AppTypography.cardSubtitle.copyWith(
                         color: textSecondary,
-                        fontSize: 11,
+                        fontSize: 12,
                       ),
                     ),
                   ],
