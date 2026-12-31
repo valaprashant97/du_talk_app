@@ -4,9 +4,7 @@ import '../controllers/home_controller.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_spacing.dart';
-import '../../profile/controllers/profile_controller.dart';
 import '../../profile/views/profile_view.dart';
-import '../../profile/widgets/first_time_profile_setup_dialog.dart';
 import '../../progress/views/progress_view.dart';
 import '../../session/views/session_view.dart';
 import '../../settings/views/settings_view.dart';
@@ -67,31 +65,6 @@ class HomeView extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
-    if (!Get.isRegistered<ProfileController>()) {
-      return Scaffold(body: _buildMainShell());
-    }
-
-    final profileCtrl = Get.find<ProfileController>();
-    return Scaffold(
-      body: Obx(() {
-        if (!profileCtrl.isProfileCheckComplete.value) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (profileCtrl.requiresInitialSetup.value) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              IgnorePointer(
-                child: ExcludeFocus(
-                  child: _buildMainShell(),
-                ),
-              ),
-              const FirstTimeProfileSetupDialog(isOnboarding: true),
-            ],
-          );
-        }
-        return _buildMainShell();
-      }),
-    );
+    return Scaffold(body: _buildMainShell());
   }
 }

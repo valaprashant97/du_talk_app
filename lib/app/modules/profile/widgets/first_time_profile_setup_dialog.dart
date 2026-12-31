@@ -29,14 +29,14 @@ class _FirstTimeProfileSetupDialogState
     extends State<FirstTimeProfileSetupDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController _nameCtrl;
+  late final TextEditingController _firstNameCtrl;
+  late final TextEditingController _lastNameCtrl;
   late final TextEditingController _semesterCtrl;
   late final TextEditingController _programmeCtrl;
   late final TextEditingController _batchCtrl;
   late final TextEditingController _enrollmentCtrl;
   late final TextEditingController _rollCtrl;
   late final TextEditingController _emailCtrl;
-  late final TextEditingController _phoneCtrl;
 
   AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
 
@@ -51,8 +51,14 @@ class _FirstTimeProfileSetupDialogState
       return trimmed;
     }
 
-    _nameCtrl = TextEditingController(
-      text: nonPlaceholder(current.fullName, const ['Student User']),
+    final isDefaultName =
+        current.firstName.trim().toLowerCase() == 'student' &&
+            current.lastName.trim().toLowerCase() == 'user';
+    _firstNameCtrl = TextEditingController(
+      text: isDefaultName ? '' : current.firstName.trim(),
+    );
+    _lastNameCtrl = TextEditingController(
+      text: isDefaultName ? '' : current.lastName.trim(),
     );
     _semesterCtrl = TextEditingController(
       text: nonPlaceholder(current.semester, const ['-']),
@@ -70,19 +76,24 @@ class _FirstTimeProfileSetupDialogState
       text: nonPlaceholder(current.rollNo, const ['-']),
     );
     _emailCtrl = TextEditingController(text: current.email.trim());
-    _phoneCtrl = TextEditingController(text: current.phoneNumber.trim());
+
+    if (!isDefaultName &&
+        _firstNameCtrl.text.isNotEmpty &&
+        _lastNameCtrl.text.isEmpty) {
+      _autovalidateMode = AutovalidateMode.always;
+    }
   }
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
+    _firstNameCtrl.dispose();
+    _lastNameCtrl.dispose();
     _semesterCtrl.dispose();
     _programmeCtrl.dispose();
     _batchCtrl.dispose();
     _enrollmentCtrl.dispose();
     _rollCtrl.dispose();
     _emailCtrl.dispose();
-    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -96,14 +107,14 @@ class _FirstTimeProfileSetupDialogState
     if (!isValid) return;
 
     final updated = ProfileModel(
-      fullName: _nameCtrl.text.trim(),
+      firstName: _firstNameCtrl.text.trim(),
+      lastName: _lastNameCtrl.text.trim(),
       semester: _semesterCtrl.text.trim(),
       programme: _programmeCtrl.text.trim(),
       batch: _batchCtrl.text.trim(),
       enrollmentNo: _enrollmentCtrl.text.trim(),
       rollNo: _rollCtrl.text.trim(),
       email: _emailCtrl.text.trim(),
-      phoneNumber: _phoneCtrl.text.trim(),
     );
 
     final saved = await ProfileController.to.saveInitialProfile(updated);
@@ -370,19 +381,59 @@ class _FirstTimeProfileSetupDialogState
                                   autovalidateMode: _autovalidateMode,
                                   child: Column(
                                     children: [
-                                      // Row 1: Full Name | Semester
+                                      // Row 1: First Name | Last Name
                                       _buildResponsiveRow(
                                         stackSingleColumn: stackSingleColumn,
                                         first: _buildField(
                                           fieldKey: const Key(
-                                            'setup_full_name_field',
+                                            'setup_first_name_field',
                                           ),
-                                          controller: _nameCtrl,
-                                          label: 'Full Name',
-                                          hint: 'Enter your full name',
+                                          controller: _firstNameCtrl,
+                                          label: 'First Name',
+                                          hint: 'Enter your first name',
+                                          icon: Icons.person_outline_rounded,
+                                          validator: ProfileValidator
+                                              .validateFirstName,
+                                          isDark: isDark,
+                                          primaryTextColor: primaryTextColor,
+                                          secondaryTextColor:
+                                              secondaryTextColor,
+                                          borderColor: borderColor,
+                                          inputFillColor: inputFillColor,
+                                        ),
+                                        second: _buildField(
+                                          fieldKey: const Key(
+                                            'setup_last_name_field',
+                                          ),
+                                          controller: _lastNameCtrl,
+                                          label: 'Last Name',
+                                          hint: 'Enter your last name',
                                           icon: Icons.person_outline_rounded,
                                           validator:
-                                              ProfileValidator.validateFullName,
+                                              ProfileValidator.validateLastName,
+                                          isDark: isDark,
+                                          primaryTextColor: primaryTextColor,
+                                          secondaryTextColor:
+                                              secondaryTextColor,
+                                          borderColor: borderColor,
+                                          inputFillColor: inputFillColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+
+                                      // Row 2: Programme | Semester
+                                      _buildResponsiveRow(
+                                        stackSingleColumn: stackSingleColumn,
+                                        first: _buildField(
+                                          fieldKey: const Key(
+                                            'setup_programme_field',
+                                          ),
+                                          controller: _programmeCtrl,
+                                          label: 'Programme',
+                                          hint: 'e.g. B.Tech (CSE)',
+                                          icon: Icons.school_outlined,
+                                          validator: ProfileValidator
+                                              .validateProgramme,
                                           isDark: isDark,
                                           primaryTextColor: primaryTextColor,
                                           secondaryTextColor:
@@ -410,27 +461,10 @@ class _FirstTimeProfileSetupDialogState
                                       ),
                                       const SizedBox(height: 16),
 
-                                      // Row 2: Programme | Batch
+                                      // Row 3: Batch | Enrollment Number
                                       _buildResponsiveRow(
                                         stackSingleColumn: stackSingleColumn,
                                         first: _buildField(
-                                          fieldKey: const Key(
-                                            'setup_programme_field',
-                                          ),
-                                          controller: _programmeCtrl,
-                                          label: 'Programme',
-                                          hint: 'e.g. B.Tech (CSE)',
-                                          icon: Icons.school_outlined,
-                                          validator: ProfileValidator
-                                              .validateProgramme,
-                                          isDark: isDark,
-                                          primaryTextColor: primaryTextColor,
-                                          secondaryTextColor:
-                                              secondaryTextColor,
-                                          borderColor: borderColor,
-                                          inputFillColor: inputFillColor,
-                                        ),
-                                        second: _buildField(
                                           fieldKey: const Key(
                                             'setup_batch_field',
                                           ),
@@ -447,13 +481,7 @@ class _FirstTimeProfileSetupDialogState
                                           borderColor: borderColor,
                                           inputFillColor: inputFillColor,
                                         ),
-                                      ),
-                                      const SizedBox(height: 16),
-
-                                      // Row 3: Enrollment Number | Roll Number
-                                      _buildResponsiveRow(
-                                        stackSingleColumn: stackSingleColumn,
-                                        first: _buildField(
+                                        second: _buildField(
                                           fieldKey: const Key(
                                             'setup_enrollment_field',
                                           ),
@@ -470,7 +498,13 @@ class _FirstTimeProfileSetupDialogState
                                           borderColor: borderColor,
                                           inputFillColor: inputFillColor,
                                         ),
-                                        second: _buildField(
+                                      ),
+                                      const SizedBox(height: 16),
+
+                                      // Row 4: Roll Number | Email Address
+                                      _buildResponsiveRow(
+                                        stackSingleColumn: stackSingleColumn,
+                                        first: _buildField(
                                           fieldKey: const Key(
                                             'setup_roll_field',
                                           ),
@@ -488,13 +522,7 @@ class _FirstTimeProfileSetupDialogState
                                           borderColor: borderColor,
                                           inputFillColor: inputFillColor,
                                         ),
-                                      ),
-                                      const SizedBox(height: 16),
-
-                                      // Row 4: Email Address | Phone Number
-                                      _buildResponsiveRow(
-                                        stackSingleColumn: stackSingleColumn,
-                                        first: _buildField(
+                                        second: _buildField(
                                           fieldKey: const Key(
                                             'setup_email_field',
                                           ),
@@ -504,31 +532,10 @@ class _FirstTimeProfileSetupDialogState
                                           icon: Icons.mail_outline_rounded,
                                           keyboardType:
                                               TextInputType.emailAddress,
-                                          validator:
-                                              ProfileValidator.validateEmail,
-                                          isDark: isDark,
-                                          primaryTextColor: primaryTextColor,
-                                          secondaryTextColor:
-                                              secondaryTextColor,
-                                          borderColor: borderColor,
-                                          inputFillColor: inputFillColor,
-                                        ),
-                                        second: _buildField(
-                                          fieldKey: const Key(
-                                            'setup_phone_field',
-                                          ),
-                                          controller: _phoneCtrl,
-                                          label: 'Phone Number',
-                                          hint: 'e.g. +91 9876543210',
-                                          icon: Icons.phone_outlined,
-                                          keyboardType: TextInputType.phone,
                                           textInputAction: TextInputAction.done,
                                           onFieldSubmitted: _submit,
-                                          validator: (v) =>
-                                              ProfileValidator.validatePhoneNumber(
-                                            v,
-                                            required: true,
-                                          ),
+                                          validator:
+                                              ProfileValidator.validateEmail,
                                           isDark: isDark,
                                           primaryTextColor: primaryTextColor,
                                           secondaryTextColor:

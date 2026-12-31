@@ -3,32 +3,32 @@ class DatabaseConstants {
   DatabaseConstants._();
 
   static const String databaseName = 'dutalk_app.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   // --- Table: user_profile ---
   static const String tableUserProfile = 'user_profile';
   static const String colProfileId = 'id';
-  static const String colProfileFullName = 'full_name';
+  static const String colProfileFirstName = 'first_name';
+  static const String colProfileLastName = 'last_name';
   static const String colProfileProgramme = 'programme';
   static const String colProfileEnrollmentNo = 'enrollment_no';
   static const String colProfileSemester = 'semester';
   static const String colProfileBatch = 'batch';
   static const String colProfileRollNo = 'roll_no';
   static const String colProfileEmail = 'email';
-  static const String colProfilePhoneNumber = 'phone_number';
   static const String colProfileUpdatedAt = 'updated_at';
 
   static const String createTableUserProfile = '''
     CREATE TABLE IF NOT EXISTS $tableUserProfile (
       $colProfileId INTEGER PRIMARY KEY,
-      $colProfileFullName TEXT NOT NULL,
+      $colProfileFirstName TEXT NOT NULL,
+      $colProfileLastName TEXT NOT NULL DEFAULT '',
       $colProfileProgramme TEXT NOT NULL,
       $colProfileEnrollmentNo TEXT NOT NULL,
       $colProfileSemester TEXT NOT NULL,
       $colProfileBatch TEXT NOT NULL,
       $colProfileRollNo TEXT NOT NULL,
       $colProfileEmail TEXT,
-      $colProfilePhoneNumber TEXT,
       $colProfileUpdatedAt INTEGER NOT NULL
     );
   ''';

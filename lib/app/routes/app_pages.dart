@@ -3,6 +3,8 @@ import '../middleware/auth_middleware.dart';
 import '../middleware/route_log_middleware.dart';
 import '../modules/home/bindings/home_binding.dart';
 import '../modules/home/views/home_view.dart';
+import '../modules/onboarding/bindings/onboarding_binding.dart';
+import '../modules/onboarding/views/onboarding_view.dart';
 import '../modules/interview_session/bindings/interview_session_binding.dart';
 import '../modules/interview_session/views/interview_session_view.dart';
 import '../modules/profile/bindings/profile_binding.dart';
@@ -32,6 +34,16 @@ class AppPages {
       middlewares: [
         RouteLogMiddleware(),
       ],
+    ),
+    GetPage(
+      name: AppRoutes.onboarding,
+      page: () => const OnboardingView(),
+      binding: OnboardingBinding(),
+      middlewares: [
+        RouteLogMiddleware(),
+      ],
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 300),
     ),
     GetPage(
       name: AppRoutes.home,
